@@ -35,15 +35,17 @@ git log -1 --format='%an <%ae>%n%cn <%ce>%n%B'
 
 ## Сборка релиза
 
-`manifest.json` должен оказаться в корне архива, без вложенной папки `app/`:
+Архив разворачивается в **одну папку `Home Desk`**. Человек скачал зип, распаковал — и получил папку с расширением, а не кучу файлов в текущем каталоге. Файлы из `app/` кладутся внутрь этой папки, без вложенной `app/`:
 
 ```bash
-cd /tmp && rm -rf hd_stage && mkdir hd_stage
-cp -r /q/4_cherry_studio_own_projects/app/* hd_stage/
-powershell -NoProfile -Command "Compress-Archive -Path 'C:\Users\Bogdan\AppData\Local\Temp\hd_stage\*' -DestinationPath 'C:\Users\Bogdan\AppData\Local\Temp\home_desk_vX_Y_Z.zip' -Force"
+cd /tmp && rm -rf hd_stage && mkdir -p "hd_stage/Home Desk"
+cp -r /q/4_cherry_studio_own_projects/app/* "hd_stage/Home Desk/"
+powershell -NoProfile -Command "Compress-Archive -Path 'C:\Users\Bogdan\AppData\Local\Temp\hd_stage\Home Desk' -DestinationPath 'C:\Users\Bogdan\AppData\Local\Temp\home_desk_vX_Y_Z.zip' -Force"
 ```
 
-Проверь после сборки: `manifest.json` в корне, папки `app/` внутри нет.
+Проверь после сборки: внутри архива ровно одна папка верхнего уровня `Home Desk`, в ней `manifest.json` и все остальные файлы. Ни `app/`, ни файлов россыпью в корне архива.
+
+Не копируй `app/` через `/tmp` с последующей чисткой после сборки. Если промежуточная папка соберётся неправильно, `rm -rf` по ней или по `app/` сотрёт исходники. Рабочее дерево восстанавливается через `git checkout -- app/`, но лучше до этого не доводить.
 
 ## Апдейтер
 
