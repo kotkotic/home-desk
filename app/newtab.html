@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="css/newtab.css">
   <link rel="stylesheet" href="css/theme_gta6.css">
   <link rel="stylesheet" href="css/theme_liquid.css">
+  <link rel="stylesheet" href="css/theme_nothing.css">
   <link rel="stylesheet" href="css/widget-previews.css">
+  <link rel="stylesheet" href="css/v6_upgrade.css">
 </head>
 <body data-grain="1">
   <div id="bgBackdrop" aria-hidden="true"></div>
@@ -34,7 +36,18 @@
           <button id="redoBtn" class="bar-btn icon-only" title="Повторить (Ctrl+Y)" aria-label="Повторить">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
           </button>
+          <button id="tidyBtn" class="bar-btn icon-only" title="Выровнять сетку · Bento (T)" aria-label="Выровнять сетку">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="5" rx="1.2"/><rect x="13" y="3" width="8" height="9" rx="1.2"/><rect x="3" y="10" width="8" height="11" rx="1.2"/><rect x="13" y="14" width="8" height="7" rx="1.2"/></svg>
+          </button>
         </div>
+        <button id="cmdkBtn" class="cmdk-trigger" title="Командная палитра (Ctrl+K)" aria-label="Командная палитра">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span class="cmdk-trigger-lbl">Команды</span>
+          <span class="cmdk-kbd">Ctrl+K</span>
+        </button>
+        <button id="zenBtn" class="bar-btn icon-only" title="Zen-режим фокуса (F)" aria-label="Zen-режим фокуса">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
         <button id="addWidgetBtn" class="bar-btn accent-btn" title="Добавить виджет (N)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span>Виджет</span>
@@ -57,6 +70,7 @@
   <aside id="gtaTimeDock" class="gta-time-dock" aria-label="Режим времени суток GTA VI" hidden></aside>
   <div id="netBadgeHost" class="net-badge-host" hidden></div>
   <div id="toastHost" aria-live="polite"></div>
+  <script src="js/zen_launcher_overlay.js"></script>
   <script type="module" src="js/newtab.js"></script>
 </body>
 </html>

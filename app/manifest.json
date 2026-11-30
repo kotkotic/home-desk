@@ -1,15 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Home Desk",
-  "version": "5.18.0",
-  "description": "Home Desk — личный рабочий стол в новой вкладке: Clay Studio, GTA VI Vice HUD & Liquid Glass, живые обои с OKLCH-палитрой, боковая панель, AI-поиск и 25+ виджетов",
+  "version": "6.4.1",
+  "description": "Home Desk — личный рабочий стол в новой вкладке и быстрый плавающий поиск (Alt+T) поверх любых сайтов: история, закладки, уравнения, конвертер, живые обои и 26 виджетов",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "sidePanel",
     "tabs",
     "scripting",
-    "nativeMessaging"
+    "nativeMessaging",
+    "history",
+    "bookmarks",
+    "topSites"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -25,8 +28,19 @@
     "https://cloudflare-dns.com/*",
     "https://dns.google/*",
     "https://dns.adguard-dns.com/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://suggestqueries.google.com/*",
+    "https://suggest.yandex.ru/*"
   ],
+  "commands": {
+    "open-zen-launcher": {
+      "suggested_key": {
+        "default": "Alt+T",
+        "mac": "Alt+T"
+      },
+      "description": "Открыть быстрый поиск Home Desk поверх сайтов"
+    }
+  },
   "action": {
     "default_title": "Открыть боковую панель"
   },
@@ -42,7 +56,8 @@
         "<all_urls>"
       ],
       "js": [
-        "js/pomodoro_overlay.js"
+        "js/pomodoro_overlay.js",
+        "js/zen_launcher_overlay.js"
       ],
       "run_at": "document_idle"
     }
@@ -50,6 +65,7 @@
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
+  "homepage_url": "https://github.com/kotkotic/home-desk",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

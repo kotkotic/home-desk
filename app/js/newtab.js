@@ -1,6 +1,10 @@
 import { loadState, saveState } from './storage.js';
+import { createCommandPalette } from './command_palette.js';
+import { createZenMode } from './zen_mode.js';
+import { createSmartContextMenu, openShortcutsModal } from './context_menu.js';
+import { computeAutoTidyLayout } from './auto_tidy.js';
 import {
-  DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig,
+  SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig,
   EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES,
   createItem, createPage, createStarterItems, createTemplateItems, STARTER_TEMPLATES, normalizeState, quoteOfDay, sizeOf, fixItemSpan, defOf, uid,
 } from './model.js';
@@ -282,13 +286,15 @@ const widgetCtx = { pushUndo, commit, saveOnly, rerenderCard, refreshProgressWid
 const defaultThemeStyles = () => Object.fromEntries(Object.values(THEMES).map((t) => [t.id, t.defaultStyle]));
 const THEME_TITLES = {
   clay: 'Home Desk · Clay Studio',
-  gta6: 'New Tab · GTA VI HUD',
+  gta6: 'Home Desk · GTA VI HUD',
   liquid: 'Home Desk · Liquid Glass',
+  nothing: 'Home Desk · Studio Matte',
 };
 const THEME_BG_LABELS = {
   clay: 'Стандартный (Clay)',
   gta6: 'Стандартный (GTA VI)',
   liquid: 'Стандартный (Liquid Glass)',
+  nothing: 'Стандартный (Studio Matte)',
 };
 
 // ---------- Clay Studio theme & background ----------
@@ -390,6 +396,7 @@ function applyTheme() {
   app.setAttribute('data-relief', s.relief === 'flat' ? 'flat' : 'tactile');
   app.setAttribute('data-press', s.press === false ? '0' : '1');
   body.setAttribute('data-grain', cfg.themeId === 'clay' && s.grain !== false ? '1' : '0');
+  body.removeAttribute('data-board-width');
   document.title = THEME_TITLES[cfg.themeId] || THEME_TITLES.clay;
 
   const d = D();
@@ -422,7 +429,7 @@ function applyTheme() {
 
 function isCurrentThemeDark(cfg) {
   if (!cfg) return false;
-  if (cfg.themeId === 'gta6' || cfg.themeId === 'liquid') return true;
+  if (cfg.themeId === 'gta6' || cfg.themeId === 'liquid' || cfg.themeId === 'nothing') return true;
   return cfg.palette === 'espresso' || cfg.effectiveStyle?.tone === 'dark';
 }
 
@@ -660,19 +667,79 @@ function render() {
   syncUndoUi();
 }
 
+let dragPageId = null;
+if (pageTabs && !pageTabs._wheelBound) {
+  pageTabs._wheelBound = true;
+  pageTabs.addEventListener('wheel', (e) => {
+    if (pageTabs.scrollWidth > pageTabs.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      pageTabs.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+}
+
 function renderPages() {
   pageTabs.innerHTML = '';
-  for (const page of state.pages) {
+  state.pages.forEach((page, idx) => {
+    const isAct = page.id === state.activePageId;
     const btn = document.createElement('button');
-    btn.className = `page-tab${page.id === state.activePageId ? ' active' : ''}`;
-    btn.innerHTML = `<span class="page-icon">${esc(page.icon || '🏠')}</span><span class="page-name">${esc(page.name)}</span>`;
-    btn.addEventListener('click', () => { if (page.id !== state.activePageId) { state.activePageId = page.id; commit(); } });
+    btn.type = 'button';
+    btn.className = `page-tab${isAct ? ' active' : ''}`;
+    btn.draggable = state.pages.length > 1;
+    btn.title = idx < 9 ? `${page.name} (${idx + 1})` : page.name;
+    btn.innerHTML = `<span class="page-icon">${esc(page.icon || '🏠')}</span><span class="page-name">${esc(page.name)}</span>${idx < 9 ? `<span class="page-idx">${idx + 1}</span>` : ''}`;
+    btn.addEventListener('click', () => {
+      if (page.id !== state.activePageId) {
+        state.activePageId = page.id;
+        commit();
+      } else {
+        boardWrap?.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
     btn.addEventListener('dblclick', (e) => {
       e.stopPropagation();
       openPageModal(page);
     });
-    btn.addEventListener('contextmenu', (e) => showPageMenu(e, page));
+    btn.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      smartCtx.openForPage(page, e.clientX, e.clientY);
+    });
+    btn.addEventListener('dragstart', (e) => {
+      dragPageId = page.id;
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', page.id); } catch (_) {}
+    });
+    btn.addEventListener('dragover', (e) => {
+      if (!dragPageId || dragPageId === page.id) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      btn.classList.add('drag-over');
+    });
+    btn.addEventListener('dragleave', () => btn.classList.remove('drag-over'));
+    btn.addEventListener('drop', (e) => {
+      e.preventDefault();
+      btn.classList.remove('drag-over');
+      if (!dragPageId || dragPageId === page.id) return;
+      const fromIdx = state.pages.findIndex((p) => p.id === dragPageId);
+      const toIdx = state.pages.findIndex((p) => p.id === page.id);
+      dragPageId = null;
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+      pushUndo();
+      const [moved] = state.pages.splice(fromIdx, 1);
+      state.pages.splice(toIdx, 0, moved);
+      commit();
+    });
+    btn.addEventListener('dragend', () => {
+      dragPageId = null;
+      pageTabs.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    });
     pageTabs.appendChild(btn);
+  });
+  const activeBtn = pageTabs.querySelector('.page-tab.active');
+  if (activeBtn && pageTabs.scrollWidth > pageTabs.clientWidth) {
+    activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }
 }
 
@@ -757,7 +824,13 @@ function renderBoard() {
 
     attachWidgets(card, item, false);
     if (EXPANDABLE_TYPES.has(item.type)) injectExpandBtn(card, item);
-    card.addEventListener('contextmenu', (e) => showItemMenu(e, item));
+    card.addEventListener('contextmenu', (e) => {
+      if (isTyping(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      smartCtx.openForCard(item, e.clientX, e.clientY);
+    });
     card.addEventListener('dblclick', (e) => {
       if (editing || isTyping(e.target) || e.target.closest('a, button, input, select, canvas')) return;
       if (['calc', 'pingpong', 'breathing', 'colorpicker', 'calendar', 'habits', 'market', 'ambient', 'sessions', 'converter', 'photo'].includes(item.type)) return;
@@ -3833,12 +3906,15 @@ function showItemMenu(e, item) {
       { sep: true },
     );
   }
+  const otherPages = (state.pages || []).filter((p) => p.id !== activePage?.id);
   items.push(
     { label: 'Настроить…', icon: CTX_ICONS.edit, action: () => openItemEditor(item) },
     { label: 'Переименовать…', icon: CTX_ICONS.rename, action: () => openRename('Название виджета', item.label || defOf(item.type).name, (name) => { pushUndo(); item.label = name; commit(); }) },
+    { label: 'Дублировать виджет', icon: CTX_ICONS.page, action: () => duplicateItem(item) },
+    ...(otherPages.slice(0, 3).map((p) => ({ label: `Перенести → ${p.name}`, icon: CTX_ICONS.page, action: () => moveItemToPage(item, p.id) }))),
     { sep: true },
     { label: 'Удалить виджет', icon: CTX_ICONS.trash, danger: true, action: () => {
-      pushUndo(); activePage.items = activePage.items.filter((x) => x.id !== item.id); commit();
+      pushUndo(); activePage.items = activePage.items.filter((x) => x.id !== item.id); commit(); toast('Виджет удалён (Ctrl+Z — вернуть)');
     } },
   );
   showMenu(e.clientX, e.clientY, items);
@@ -3900,7 +3976,9 @@ function openShortcutPresets(onPick) {
 }
 
 // ---------- Fullscreen Widget Gallery Overlay (Sprint 1 — Anti-Slop) ----------
-function openWidgetPicker() {
+let pendingAddPos = null;
+function openWidgetPicker(targetCell = null) {
+  pendingAddPos = Array.isArray(targetCell) && targetCell.length === 2 ? targetCell.slice() : null;
   closeDialog(true); closeMenu(); closeSettings();
   const back = document.createElement('div');
   back.className = 'dialog-back wg-gallery-back';
@@ -4153,7 +4231,12 @@ function addWidget(type, extra = {}) {
   if (!activePage) return;
   const item = createItem(type, extra);
   fixItemSpan(item, gridCols, maxRows);
-  item.pos = findFreeIn(occupiedCells(null), item.span[0], item.span[1]) || [0, 0];
+  if (pendingAddPos) {
+    item.pos = resolveDrop(pendingAddPos, item);
+    pendingAddPos = null;
+  } else {
+    item.pos = findFreeIn(occupiedCells(null), item.span[0], item.span[1]) || [0, 0];
+  }
   pushUndo();
   activePage.items.push(item);
   commit();
@@ -4992,6 +5075,7 @@ function openSettings(initialPane = 'pane-palette') {
     const styleDesk = curCfg.effectiveStyle?.preview?.desk;
     if (curCfg.themeId === 'gta6') return '#15161A';
     if (curCfg.themeId === 'liquid') return /^#[0-9a-f]{6}$/i.test(String(styleDesk || '')) ? styleDesk : '#101218';
+    if (curCfg.themeId === 'nothing') return '#0E0F12';
     return '#DFD3C5';
   };
 
@@ -5002,11 +5086,12 @@ function openSettings(initialPane = 'pane-palette') {
     clayStyle: THEMES.clay.styles.find((x) => x.id === s.themeStyles.clay) || THEMES.clay.styles[0],
     gtaEffStyle: resolveThemeConfig({ ...s, theme: 'gta6' }).effectiveStyle,
     liquidEffStyle: resolveThemeConfig({ ...s, theme: 'liquid' }).effectiveStyle,
+    nothingEffStyle: resolveThemeConfig({ ...s, theme: 'nothing' }).effectiveStyle,
   });
 
   const renderThemeCardsHtml = () => {
     const curTheme = resolveThemeConfig(s).themeId;
-    const { clayStyle, gtaEffStyle, liquidEffStyle } = getPreviewStyles();
+    const { clayStyle, gtaEffStyle, liquidEffStyle, nothingEffStyle } = getPreviewStyles();
     return `
       <button type="button" class="theme-card${curTheme === 'clay' ? ' active' : ''}" data-theme-id="clay">
         <div class="tc-stage stage-clay" style="--tc-desk:${clayStyle.preview.desk};--tc-panel:${clayStyle.preview.panel};--tc-card:${clayStyle.preview.card};--tc-accent:${clayStyle.preview.accent};--tc-note:${clayStyle.preview.note}">
@@ -5066,6 +5151,26 @@ function openSettings(initialPane = 'pane-palette') {
           <span class="tc-meta">
             <span class="tc-name">${esc(THEMES.liquid.name)}</span>
             <span class="tc-desc">${esc(THEMES.liquid.tagline)}</span>
+          </span>
+          <span class="tc-check">${checkSvg}</span>
+        </div>
+      </button>
+      <button type="button" class="theme-card${curTheme === 'nothing' ? ' active' : ''}" data-theme-id="nothing">
+        <div class="tc-stage stage-nothing" style="--tc-accent:${nothingEffStyle.accent}">
+          <div class="tc-mini-bar">
+            <div class="tc-mini-tabs"><span class="tc-mini-tab on"></span><span class="tc-mini-tab"></span></div>
+            <span class="tc-mini-cta"></span>
+          </div>
+          <div class="tc-mini-grid">
+            <span class="tc-mini-card dot"></span>
+            <span class="tc-mini-card"></span>
+            <span class="tc-mini-card"></span>
+          </div>
+        </div>
+        <div class="tc-foot">
+          <span class="tc-meta">
+            <span class="tc-name">${esc(THEMES.nothing.name)}</span>
+            <span class="tc-desc">${esc(THEMES.nothing.tagline)}</span>
           </span>
           <span class="tc-check">${checkSvg}</span>
         </div>
@@ -5165,6 +5270,18 @@ function openSettings(initialPane = 'pane-palette') {
           <div class="set-section">Обои и поверхность рабочего стола</div>
           <div class="host-wallpaper-studio"></div>
           <div class="host-theme-surface-opts"></div>
+          <div class="set-section">Плавающий поиск Home Desk</div>
+          <div class="settings-row">
+            <span>Горячая клавиша поверх сайтов</span>
+            <div class="host-launcher-key" style="display:flex;align-items:center;gap:8px">
+              <kbd class="launcher-cur-kbd" style="font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:7px;background:var(--well);border:1px solid var(--border);color:var(--ink)">Alt+T</kbd>
+              <button type="button" class="ghost set-change-launcher-key">Изменить…</button>
+            </div>
+          </div>
+          <div class="settings-row"><span>Открывать по Enter</span><div class="host-launcher-open"></div></div>
+          <div class="settings-row"><span>Поисковик по умолчанию</span><div class="host-launcher-engine"></div></div>
+          <div class="settings-row"><span>Живые подсказки поиска</span><div class="host-launcher-sugg"></div></div>
+          <div class="settings-row"><span>История и закладки Chrome</span><div class="host-launcher-hist"></div></div>
           <div class="set-section">Индикатор сети</div>
           <div class="settings-row"><span>Капсула в углу экрана</span><div class="host-net-badge"></div></div>
           <div class="settings-row"><span>Метрика в капсуле</span><div class="host-net-metric"></div></div>
@@ -5180,10 +5297,17 @@ function openSettings(initialPane = 'pane-palette') {
           </div>
           <div class="set-section">Горячие клавиши</div>
           <div class="kbd-list">
+            <div class="kbd-row"><span>Плавающий Zen-поиск (везде)</span><kbd>Alt+T</kbd></div>
+            <div class="kbd-row"><span>Командная палитра (доска)</span><kbd>Ctrl+K</kbd></div>
+            <div class="kbd-row"><span>Авто-выравнивание (Bento)</span><kbd>T</kbd></div>
+            <div class="kbd-row"><span>Zen-режим фокуса</span><kbd>F</kbd></div>
             <div class="kbd-row"><span>Добавить виджет</span><kbd>N</kbd></div>
             <div class="kbd-row"><span>Режим сетки</span><kbd>E</kbd></div>
+            <div class="kbd-row"><span>Фокус на поиске</span><kbd>/</kbd></div>
+            <div class="kbd-row"><span>Страница по номеру</span><kbd>1 – 9</kbd></div>
+            <div class="kbd-row"><span>Пред. / След. страница</span><kbd>[ / ]</kbd></div>
             <div class="kbd-row"><span>Отменить / Повторить</span><kbd>Ctrl+Z / Y</kbd></div>
-            <div class="kbd-row"><span>Свернуть полноэкранный виджет</span><kbd>Esc</kbd></div>
+            <div class="kbd-row"><span>Шпаргалка клавиш</span><kbd>?</kbd></div>
           </div>
           <div class="set-section">Знакомство с Home Desk</div>
           <div class="settings-row">
@@ -5701,6 +5825,51 @@ function openSettings(initialPane = 'pane-palette') {
     },
   });
   el.querySelector('.host-accent').appendChild(accentCtrl);
+
+  // Home Desk Quick Search settings controls
+  const curKbdEl = el.querySelector('.launcher-cur-kbd');
+  if (curKbdEl && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_GET_SHORTCUT' }, (r) => {
+      if (!chrome.runtime.lastError && r?.shortcut) curKbdEl.textContent = r.shortcut;
+    });
+  }
+  el.querySelector('.set-change-launcher-key')?.addEventListener('click', () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_OPEN_SHORTCUTS_PAGE' });
+    }
+  });
+  el.querySelector('.host-launcher-open')?.appendChild(createGlassSelect({
+    value: s.launcherOpenIn === 'current' ? 'current' : 'newtab',
+    options: [
+      { value: 'newtab', label: 'В новой вкладке (как в Zen)' },
+      { value: 'current', label: 'В текущей вкладке' },
+    ],
+    onChange: (val) => {
+      s.launcherOpenIn = val === 'current' ? 'current' : 'newtab';
+      saveOnly();
+    },
+  }));
+  el.querySelector('.host-launcher-engine')?.appendChild(createGlassSelect({
+    value: ['google', 'yandex', 'duckduckgo', 'perplexity'].includes(s.launcherEngine) ? s.launcherEngine : 'google',
+    options: [
+      { value: 'google', label: 'Google' },
+      { value: 'yandex', label: 'Яндекс' },
+      { value: 'duckduckgo', label: 'DuckDuckGo' },
+      { value: 'perplexity', label: 'Perplexity AI' },
+    ],
+    onChange: (val) => {
+      s.launcherEngine = val;
+      saveOnly();
+    },
+  }));
+  el.querySelector('.host-launcher-sugg')?.appendChild(createGlassSwitch({
+    checked: s.launcherSuggestions !== false,
+    onChange: (v) => { s.launcherSuggestions = v; saveOnly(); },
+  }));
+  el.querySelector('.host-launcher-hist')?.appendChild(createGlassSwitch({
+    checked: s.launcherHistory !== false,
+    onChange: (v) => { s.launcherHistory = v; saveOnly(); },
+  }));
 
   el.querySelector('.host-net-badge')?.appendChild(createGlassSwitch({
     checked: s.showNetBadge !== false,
@@ -6596,3 +6765,375 @@ window.addEventListener('beforeunload', flushSave);
     }).catch(() => {});
   }
 })();
+
+// =========================================================================
+// Home Desk v6.0.0 — Power-User Engine
+// =========================================================================
+function duplicateItem(item) {
+  if (!activePage || !item) return;
+  const clone = JSON.parse(JSON.stringify(item));
+  clone.id = uid();
+  fixItemSpan(clone, gridCols, maxRows);
+  clone.pos = findFreeIn(occupiedCells(null), clone.span[0], clone.span[1]) || [0, 0];
+  pushUndo();
+  activePage.items.push(clone);
+  commit();
+  toast(`Дублирован виджет «${clone.label || defOf(clone.type).name}»`);
+}
+
+function moveItemToPage(item, targetPageId) {
+  if (!activePage || !item) return;
+  const target = (state.pages || []).find((p) => p.id === targetPageId);
+  if (!target || target.id === activePage.id) return;
+  pushUndo();
+  activePage.items = activePage.items.filter((x) => x.id !== item.id);
+  const moved = { ...item, pos: null };
+  target.items.push(moved);
+  commit();
+  toast(`Перенесено на «${target.name}»`);
+}
+
+function quickResizeItem(item, szKey) {
+  if (!activePage || !item) return;
+  const def = defOf(item.type);
+  const preset = szKey === 'auto' ? def.span : SPAN[szKey];
+  if (!preset) return;
+  pushUndo();
+  item.span = [preset[0], preset[1]];
+  fixItemSpan(item, gridCols, maxRows);
+  if (Array.isArray(item.pos)) {
+    item.pos = resolveDrop(item.pos, item);
+  }
+  ensurePositions(activePage);
+  commit();
+}
+
+function gridCellFromClientPoint(clientX, clientY) {
+  if (!board) return null;
+  const rect = board.getBoundingClientRect();
+  const px = pitchX();
+  const py = pitchY();
+  if (!px || !py) return null;
+  const c = Math.max(0, Math.min(gridCols - 1, Math.floor((clientX - rect.left) / px)));
+  const r = Math.max(0, Math.min(maxRows - 1, Math.floor((clientY - rect.top) / py)));
+  return [c, r];
+}
+
+function autoTidyBoard(mode) {
+  if (!activePage || !activePage.items.length) return;
+  const resolvedMode = ['bento', 'wide', 'compact'].includes(mode)
+    ? mode
+    : (state?.settings?.tidyMode || 'bento');
+  if (state?.settings) state.settings.tidyMode = resolvedMode;
+
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Capture FLIP starting rects before layout changes
+  const beforeRects = new Map();
+  if (!reduceMotion && board) {
+    board.querySelectorAll('.card[data-id]').forEach((el) => {
+      beforeRects.set(el.dataset.id, el.getBoundingClientRect());
+    });
+  }
+
+  pushUndo();
+  const visRows = visibleGridRows();
+  const nextLayout = computeAutoTidyLayout(activePage.items, gridCols, maxRows, visRows, resolvedMode);
+  for (const it of activePage.items) {
+    const entry = nextLayout.get(it.id);
+    if (entry) {
+      it.pos = entry.pos;
+      if (Array.isArray(entry.span)) {
+        it.span = entry.span;
+        delete it.spanWant;
+      }
+    }
+  }
+  const tidyBtnEl = document.getElementById('tidyBtn');
+  if (tidyBtnEl) {
+    const lbl = resolvedMode === 'wide' ? 'Во всю' : (resolvedMode === 'compact' ? 'Сжать' : 'Bento');
+    tidyBtnEl.title = `Выровнять сетку · ${lbl} (T)`;
+  }
+  commit();
+
+  // Animate cards smoothly into their new Bento positions via FLIP
+  if (!reduceMotion && beforeRects.size && board) {
+    const cards = Array.from(board.querySelectorAll('.card[data-id]'));
+    const animated = [];
+    cards.forEach((el) => {
+      const prev = beforeRects.get(el.dataset.id);
+      if (!prev) return;
+      const cur = el.getBoundingClientRect();
+      const dx = prev.left - cur.left;
+      const dy = prev.top - cur.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.style.transition = 'none';
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      animated.push(el);
+    });
+    if (animated.length) {
+      void board.offsetWidth;
+      animated.forEach((el, idx) => {
+        const delay = Math.min(idx * 10, 80);
+        el.style.transition = `transform 280ms cubic-bezier(0.23, 1, 0.32, 1) ${delay}ms`;
+        el.style.transform = 'translate3d(0, 0, 0)';
+        const clean = () => {
+          el.style.transition = '';
+          el.style.transform = '';
+          el.removeEventListener('transitionend', clean);
+        };
+        el.addEventListener('transitionend', clean);
+        setTimeout(clean, 380 + delay);
+      });
+    }
+  }
+
+  const msg = resolvedMode === 'wide'
+    ? 'Сетка выровнена во всю ширину (без дырок)'
+    : (resolvedMode === 'compact' ? 'Сетка сжата с сохранением размеров' : 'Сетка выровнена в Bento (без дырок)');
+  toast(msg);
+}
+
+function duplicatePage(page) {
+  if (!page || !Array.isArray(state.pages)) return;
+  pushUndo();
+  const copy = JSON.parse(JSON.stringify(page));
+  copy.id = uid();
+  copy.name = `${page.name} (копия)`;
+  copy.items = (copy.items || []).map((it) => ({ ...it, id: uid() }));
+  const idx = state.pages.findIndex((p) => p.id === page.id);
+  state.pages.splice(idx >= 0 ? idx + 1 : state.pages.length, 0, copy);
+  state.activePageId = copy.id;
+  commit();
+  toast(`Страница «${page.name}» продублирована`);
+}
+
+function reorderPage(pageId, delta) {
+  if (!Array.isArray(state.pages) || state.pages.length < 2) return;
+  const idx = state.pages.findIndex((p) => p.id === pageId);
+  const nextIdx = idx + delta;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= state.pages.length) return;
+  pushUndo();
+  const [moved] = state.pages.splice(idx, 1);
+  state.pages.splice(nextIdx, 0, moved);
+  commit();
+}
+
+function deletePage(page) {
+  if (!page || !Array.isArray(state.pages)) return;
+  pushUndo();
+  state.pages = state.pages.filter((x) => x.id !== page.id);
+  if (!state.pages.length) state.pages = [createPage('Главная', '🏠')];
+  if (!state.pages.some((p) => p.id === state.activePageId)) state.activePageId = state.pages[0].id;
+  commit();
+  toast(`Страница «${page.name}» удалена (Ctrl+Z — вернуть)`);
+}
+
+function switchPageByDelta(delta) {
+  if (!Array.isArray(state?.pages) || state.pages.length < 2) return;
+  const idx = state.pages.findIndex((p) => p.id === state.activePageId);
+  const nextIdx = (idx + delta + state.pages.length) % state.pages.length;
+  const target = state.pages[nextIdx];
+  if (!target || target.id === state.activePageId) return;
+  state.activePageId = target.id;
+  render();
+  saveOnly();
+}
+
+function focusSearchWidgetOrCmdk() {
+  const inp = board?.querySelector('.card.search input[type="search"], .card.search input[type="text"], .card.search input');
+  if (inp) {
+    inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    inp.focus();
+    inp.select?.();
+    return;
+  }
+  cmdkCtrl.open();
+}
+
+const v6Api = {
+  getState: () => state,
+  getGridBounds: () => ({ cols: gridCols, rows: maxRows }),
+  isZen: () => zenCtrl.isActive(),
+  isEditing: () => editing,
+  toggleZen: () => zenCtrl.toggle(),
+  getTidyMode: () => state?.settings?.tidyMode || 'bento',
+  autoTidy: (mode) => autoTidyBoard(mode),
+  toggleEdit: () => {
+    editing = !editing;
+    if (editing) ensurePositions(activePage);
+    render();
+    saveOnly();
+  },
+  openWidgetPicker: (cellPos = null) => openWidgetPicker(cellPos),
+  openSettings: () => openSettings(),
+  openNewPage: () => openPageModal(null),
+  openPageModal: (page) => openPageModal(page),
+  duplicatePage: (page) => duplicatePage(page),
+  reorderPage: (pageId, delta) => reorderPage(pageId, delta),
+  deletePage: (page) => deletePage(page),
+  openShortcutsHelp: () => openShortcutsModal(),
+  openCommandPalette: () => cmdkCtrl.open(),
+  switchPage: (pid) => {
+    if (!state.pages.some((p) => p.id === pid)) return;
+    state.activePageId = pid;
+    render();
+    saveOnly();
+  },
+  addWidget: (type) => addWidget(type),
+  setThemeStyle: (themeId, styleId) => {
+    if (!THEMES[themeId]) return;
+    if (!state.settings.themeStyles || typeof state.settings.themeStyles !== 'object') {
+      state.settings.themeStyles = defaultThemeStyles();
+    }
+    state.settings.theme = themeId;
+    state.settings.themeStyles[themeId] = styleId;
+    withInstantThemeSwitch(() => {
+      applyTheme();
+      saveOnly();
+    });
+    const st = THEMES[themeId].styles.find((x) => x.id === styleId);
+    toast(`Тема: ${THEMES[themeId].name}${st ? ` · ${st.label}` : ''}`);
+  },
+  toggleTodoTask: (pageId, itemId, todoObj) => {
+    const p = (state.pages || []).find((x) => x.id === pageId);
+    const it = p?.items?.find((x) => x.id === itemId);
+    if (!it || !Array.isArray(it.todos)) return;
+    pushUndo();
+    todoObj.done = !todoObj.done;
+    commit();
+    toast(todoObj.done ? `Выполнено: ${todoObj.text}` : `Возвращено: ${todoObj.text}`);
+  },
+  expandItem: (itemId) => {
+    const it = activePage?.items?.find((x) => x.id === itemId);
+    if (it && EXPANDABLE_TYPES.has(it.type)) openExpandModal(it);
+  },
+  editItem: (item) => openItemEditor(item),
+  renameItem: (item) => openRename('Название виджета', item.label || defOf(item.type).name, (name) => {
+    pushUndo();
+    item.label = name;
+    commit();
+  }),
+  openShortcutCatalog: (item) => openShortcutPresets((preset) => {
+    pushUndo();
+    Object.assign(item, { label: preset.label, url: preset.url, icon: preset.icon, iconId: preset.id, color: preset.color });
+    commit();
+  }),
+  openFolderCatalog: (item) => openShortcutPresets((preset) => {
+    if (!Array.isArray(item.bookmarks)) item.bookmarks = [];
+    pushUndo();
+    item.bookmarks.push({ label: preset.label, url: preset.url, icon: preset.icon, iconId: preset.id, color: preset.color });
+    commit();
+  }),
+  addFolderBookmark: (item) => addBookmark(item),
+  duplicateItem: (item) => duplicateItem(item),
+  moveItemToPage: (item, pid) => moveItemToPage(item, pid),
+  quickResizeItem: (item, sz) => quickResizeItem(item, sz),
+  deleteItem: (item) => {
+    pushUndo();
+    activePage.items = activePage.items.filter((x) => x.id !== item.id);
+    commit();
+    toast('Виджет удалён (Ctrl+Z — вернуть)');
+  },
+  saveOnly: () => saveOnly(),
+  toast: (msg) => toast(msg),
+};
+
+const zenCtrl = createZenMode(v6Api);
+const cmdkCtrl = createCommandPalette(v6Api);
+const smartCtx = createSmartContextMenu(v6Api);
+
+document.getElementById('cmdkBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  cmdkCtrl.open();
+});
+document.getElementById('zenBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  zenCtrl.toggle();
+});
+document.getElementById('tidyBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  autoTidyBoard();
+});
+
+board?.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.card') || isTyping(e.target)) return;
+  e.preventDefault();
+  closeMenu();
+  const cellPos = gridCellFromClientPoint(e.clientX, e.clientY);
+  smartCtx.openForBoard(e.clientX, e.clientY, cellPos);
+});
+
+// Show subtle 1-9 page index hints on tabs while holding Alt
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Alt' && !isTyping(e.target) && !zenCtrl.isActive()) {
+    body.classList.add('show-nav-hints');
+  }
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'Alt') body.classList.remove('show-nav-hints');
+});
+window.addEventListener('blur', () => body.classList.remove('show-nav-hints'));
+
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'л')) {
+    e.preventDefault();
+    cmdkCtrl.open();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (cmdkCtrl.isOpen()) { cmdkCtrl.close(); return; }
+    if (zenCtrl.isActive()) { zenCtrl.setActive(false); return; }
+    smartCtx.close();
+    return;
+  }
+  if (isTyping(e.target) || cmdkCtrl.isOpen()) return;
+
+  // Alt + Left / Right for quick page navigation
+  if (e.altKey && !mod && !zenCtrl.isActive()) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); switchPageByDelta(-1); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); switchPageByDelta(1); return; }
+  }
+
+  if (!isSidePanel && !mod && !e.altKey && (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А')) {
+    e.preventDefault();
+    zenCtrl.toggle();
+    return;
+  }
+  if (!isSidePanel && !mod && !e.altKey && !zenCtrl.isActive() && (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е')) {
+    e.preventDefault();
+    autoTidyBoard();
+    return;
+  }
+  if (!mod && !e.altKey && !zenCtrl.isActive() && e.key === '/') {
+    e.preventDefault();
+    focusSearchWidgetOrCmdk();
+    return;
+  }
+  if (!mod && !e.altKey && !zenCtrl.isActive() && (e.key === '[' || e.key === 'х' || e.key === 'Х')) {
+    e.preventDefault();
+    switchPageByDelta(-1);
+    return;
+  }
+  if (!mod && !e.altKey && !zenCtrl.isActive() && (e.key === ']' || e.key === 'ъ' || e.key === 'Ъ')) {
+    e.preventDefault();
+    switchPageByDelta(1);
+    return;
+  }
+  if (!mod && !e.altKey && (e.key === '?' || (e.shiftKey && e.key === '/'))) {
+    e.preventDefault();
+    openShortcutsModal();
+    return;
+  }
+  if (!mod && !e.altKey && /^[1-9]$/.test(e.key) && !zenCtrl.isActive()) {
+    const idx = Number(e.key) - 1;
+    const targetPage = state?.pages?.[idx];
+    if (targetPage && targetPage.id !== state.activePageId) {
+      e.preventDefault();
+      state.activePageId = targetPage.id;
+      render();
+      saveOnly();
+    }
+  }
+});

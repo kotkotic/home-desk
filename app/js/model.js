@@ -174,6 +174,44 @@ export const THEMES = {
       },
     ],
   },
+  nothing: {
+    id: 'nothing',
+    name: 'Studio Matte · Nothing',
+    tagline: 'Тёмный матовый графит Apple/macOS и акценты Nothing OS',
+    supportsRelief: false,
+    supportsRadius: true,
+    supportsGrain: false,
+    supportsAutoTime: false,
+    defaultStyle: 'obsidian',
+    styles: [
+      {
+        id: 'obsidian',
+        palette: 'nothing-obsidian',
+        label: 'Obsidian Dot',
+        shortLabel: 'Obsidian',
+        toneLabel: 'Тёмная',
+        tone: 'dark',
+        desc: 'Глубокий матовый обсидиан, точечная сетка и фирменный красный акцент',
+        accent: '#E02424',
+        lip: '#9E1414',
+        swatches: ['#0E0F12', '#16171B', '#E02424'],
+        preview: { desk: '#0E0F12', panel: '#16171B', card: '#1C1E24', accent: '#E02424', note: '#232018', ink: '#F2F3F5' },
+      },
+      {
+        id: 'graphite',
+        palette: 'nothing-graphite',
+        label: 'Graphite Mono',
+        shortLabel: 'Graphite',
+        toneLabel: 'Монохром',
+        tone: 'dark',
+        desc: 'Чистый студийный графит и монохромный серебряный акцент',
+        accent: '#E6E8EE',
+        lip: '#9DA3B0',
+        swatches: ['#121316', '#1A1B20', '#E6E8EE'],
+        preview: { desk: '#121316', panel: '#1A1B20', card: '#21232A', accent: '#E6E8EE', note: '#24252B', ink: '#F2F3F5' },
+      },
+    ],
+  },
 };
 
 // Backward-compatible flat palette map for Clay Studio
@@ -514,10 +552,10 @@ export const STARTER_TEMPLATES = [
           { ...createItem('weather'), pos: [6, 0], span: [5, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
           { ...createItem('quote'), pos: [11, 0], span: [5, 3] },
           { ...createItem('search'), pos: [0, 3], span: [16, 2] },
-          { ...createItem('minifolder'), pos: [0, 5], span: [8, 4], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-          { ...createItem('todo'), pos: [8, 5], span: [8, 4], todos: _homeTodos() },
-          { ...createItem('habits'), pos: [0, 9], span: [8, 5] },
-          { ...createItem('note'), pos: [8, 9], span: [8, 5], text: _homeNoteText() },
+          { ...createItem('minifolder'), pos: [0, 5], span: [8, 5], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
+          { ...createItem('todo'), pos: [8, 5], span: [8, 5], todos: _homeTodos() },
+          { ...createItem('habits'), pos: [0, 10], span: [8, 6] },
+          { ...createItem('note'), pos: [8, 10], span: [8, 6], text: _homeNoteText() },
         ];
       }
       return [

@@ -1,0 +1,220 @@
+/* =========================================================================
+   Studio Matte · Nothing OS Theme (v6.0.0)
+   Clean dark matte Apple/macOS ceramic surfaces + subtle Nothing OS
+   monospace & dot-matrix accents. Zero neon slop, crisp 1px hairlines.
+   Palettes: nothing-obsidian (Signature Red Dot) & nothing-graphite (Mono).
+   ========================================================================= */
+
+[data-theme="nothing"] {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  --radius-card: 18px;
+  --radius-control: 11px;
+  --radius-chip: 8px;
+  --radius-pill: 999px;
+
+  --desk: #0E0F12;
+  --board: rgba(20, 21, 25, 0.92);
+  --surface: #16171B;
+  --surface-elev: #1C1E24;
+  --surface-hover: #21232A;
+  --well: #111216;
+  --well-focus: #15171C;
+
+  --ink: #F2F3F5;
+  --ink-secondary: #B4B8C2;
+  --ink-muted: #7C818E;
+
+  --border: rgba(255, 255, 255, 0.085);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Signature Nothing Red Accent (restrained 2% budget) */
+  --accent: #E02424;
+  --accent-hover: #F03636;
+  --accent-lip: #9E1414;
+  --accent-soft: rgba(224, 36, 36, 0.15);
+  --accent-ink: #FFFFFF;
+  --focus-ring: rgba(224, 36, 36, 0.42);
+
+  /* Functional Chips — Matte Architectural Tints */
+  --butter-bg: #232018;
+  --butter-border: rgba(235, 200, 110, 0.22);
+  --butter-lip: #16140F;
+  --butter-ink: #F2E5BE;
+  --butter-muted: #B8A878;
+
+  --sage-bg: #18231B;
+  --sage-ink: #C5E2CC;
+  --sage-dot: #4ADE80;
+
+  --peach-bg: #261C17;
+  --peach-ink: #F0C4A8;
+
+  --slate-bg: #1A2029;
+  --slate-lip: #11151B;
+  --slate-ink: #CBD5E1;
+
+  --clay-hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --clay-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+  --clay-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --clay-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.34);
+  --well-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.48), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --tile-lip: #0A0B0D;
+  --tile-lip-hover: #050507;
+  --overlay-bg: rgba(6, 7, 10, 0.72);
+
+  --bg: var(--desk);
+  --card: var(--surface);
+  --card-hover: var(--surface-elev);
+  --card-border: var(--border);
+  --card-border-hover: var(--border-strong);
+  --card-highlight: rgba(255, 255, 255, 0.06);
+  --card-shadow: var(--clay-hi), var(--clay-lo), var(--clay-shadow);
+  --panel: var(--board);
+  --surface-2: var(--well);
+  --surface-3: var(--surface-hover);
+  --text: var(--ink);
+  --text-dim: var(--ink-secondary);
+  --text-faint: var(--ink-muted);
+  --danger: #F05252;
+  --ok: #34D399;
+  --warn: #FBBF24;
+  --scroll-thumb: rgba(255, 255, 255, 0.16);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.30);
+  color-scheme: dark;
+}
+
+/* Palette 2: Graphite Mono (Pure Monochrome Apple/Nothing Studio) */
+[data-theme="nothing"][data-palette="nothing-graphite"] {
+  --desk: #121316;
+  --board: rgba(24, 25, 30, 0.92);
+  --surface: #1A1B20;
+  --surface-elev: #21232A;
+  --surface-hover: #262932;
+  --well: #131419;
+  --well-focus: #181A20;
+
+  --accent: #E6E8EE;
+  --accent-hover: #FFFFFF;
+  --accent-lip: #9DA3B0;
+  --accent-soft: rgba(230, 232, 238, 0.14);
+  --accent-ink: #111216;
+  --focus-ring: rgba(230, 232, 238, 0.38);
+}
+
+/* Subtle micro-dot studio desk backdrop */
+[data-theme="nothing"] #bgBackdrop {
+  display: block;
+  background-color: var(--desk);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.048) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+body[data-bg="color"] #bgBackdrop,
+body[data-bg="image"] #bgBackdrop,
+body[data-bg="media"] #bgBackdrop {
+  display: none;
+}
+
+/* Crisp Nothing-inspired typographic precision on clocks & counters */
+[data-theme="nothing"] .clock-time,
+[data-theme="nothing"] .pomo-time,
+[data-theme="nothing"] .zen-clock-time {
+  font-family: var(--mono);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="nothing"] .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--clay-hi), var(--clay-shadow);
+}
+
+[data-theme="nothing"] .card:hover {
+  border-color: var(--border-strong);
+}
+
+[data-theme="nothing"] .card::before {
+  opacity: 0 !important;
+}
+
+/* Subtle dot accent indicator on active page tab */
+[data-theme="nothing"] .page-tab.active {
+  background: var(--surface-elev);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--border-strong);
+}
+
+[data-theme="nothing"] .page-tab.active::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+  margin-left: 2px;
+}
+
+/* Matte Note card in Nothing theme */
+[data-theme="nothing"] .card.type-note {
+  background: var(--surface-elev);
+  border-color: var(--border-strong);
+}
+
+/* Theme gallery miniature preview for Studio Matte Nothing */
+.tc-stage.stage-nothing {
+  background-color: #0E0F12;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.09) 1px, transparent 0);
+  background-size: 8px 8px;
+}
+.stage-nothing .tc-mini-tabs {
+  background: #16171B;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.stage-nothing .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 4px;
+  background: transparent;
+}
+.stage-nothing .tc-mini-tab.on {
+  width: 28px;
+  background: #23252C;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.stage-nothing .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--tc-accent, #E02424);
+}
+.stage-nothing .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-nothing .tc-mini-card {
+  border-radius: 6px;
+  background: #16171B;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.stage-nothing .tc-mini-card.dot {
+  position: relative;
+}
+.stage-nothing .tc-mini-card.dot::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tc-accent, #E02424);
+}
