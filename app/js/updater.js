@@ -6,8 +6,7 @@
 // - Zero remote code execution (MV3 compliant): downloads .zip + safe reload guide
 // =========================================================================
 
-// Репозиторий проекта в формате "username/repo" (источник релизов для проверки обновлений).
-// Пользователь также может указать или сменить его прямо в Настройках → Обновления.
+// Репозиторий с релизами. Пользователь может сменить его в Настройках → Обновления.
 export const DEFAULT_GITHUB_REPO = 'kotkotic/home-desk';
 
 const STORAGE_KEY = 'nt:updater_v1';
@@ -27,7 +26,7 @@ export function getCurrentVersion() {
   } catch (_) {
     // ignore in local preview
   }
-  return '5.14.0';
+  return '5.17.0';
 }
 
 export function getManifestRepo() {
@@ -452,4 +451,96 @@ export function triggerArchiveDownload(url, filename) {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => a.remove(), 200);
+}
+
+export const NATIVE_HOST_NAME = 'com.homedesk.updater';
+
+function sendNativeMessageWithTimeout(payload, timeoutMs = 10000) {
+  return new Promise((resolve) => {
+    if (
+      typeof chrome === 'undefined'
+      || !chrome.runtime
+      || typeof chrome.runtime.sendNativeMessage !== 'function'
+    ) {
+      resolve({ ok: false, unavailable: true, error: 'Native Messaging недоступен в этой среде.' });
+      return;
+    }
+
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+
+    const timer = setTimeout(() => {
+      finish({ ok: false, timeout: true, error: 'Превышено время ожидания ответа от скрипта обновления.' });
+    }, timeoutMs);
+
+    try {
+      chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, payload, (response) => {
+        const lastErr = chrome.runtime?.lastError?.message;
+        if (lastErr) {
+          finish({ ok: false, notInstalled: true, error: lastErr });
+          return;
+        }
+        if (!response || typeof response !== 'object') {
+          finish({ ok: false, error: 'Скрипт обновления вернул пустой ответ.' });
+          return;
+        }
+        finish(response);
+      });
+    } catch (err) {
+      finish({ ok: false, error: err?.message || 'Ошибка вызова Native Messaging.' });
+    }
+  });
+}
+
+export async function pingNativeUpdater() {
+  const res = await sendNativeMessageWithTimeout({ action: 'ping' }, 4000);
+  if (res && res.ok) {
+    return {
+      connected: true,
+      hostVersion: res.hostVersion || '1.0.0',
+      installDir: res.installDir || '',
+    };
+  }
+  return {
+    connected: false,
+    error: res?.error || '',
+  };
+}
+
+export async function runNativeUpdate({ repo = '', downloadUrl = '', tagName = '' } = {}) {
+  const res = await sendNativeMessageWithTimeout({
+    action: 'update',
+    repo,
+    downloadUrl,
+    tagName,
+  }, 90000);
+  if (res && res.ok) {
+    return {
+      ok: true,
+      version: res.version || '',
+      tagName: res.tagName || tagName || '',
+      installDir: res.installDir || '',
+    };
+  }
+  return {
+    ok: false,
+    error: res?.error || 'Не удалось выполнить автообновление.',
+  };
+}
+
+export function reloadExtension() {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.reload === 'function') {
+      chrome.runtime.reload();
+      return true;
+    }
+  } catch (_) {
+    // ignore
+  }
+  return false;
 }

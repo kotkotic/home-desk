@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Home Desk",
-  "version": "5.16.0",
+  "version": "5.17.0",
   "description": "Home Desk — личный рабочий стол в новой вкладке: Clay Studio, GTA VI Vice HUD & Liquid Glass, живые обои с OKLCH-палитрой, боковая панель, AI-поиск и 25+ виджетов",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "sidePanel",
     "tabs",
-    "scripting"
+    "scripting",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -54,5 +55,6 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA9lIprR4aQa4FUdiiEZlkkYMhC+IzrPlNCyLtSa1LBsbRr3aSBeSGv0374XYhgfQAfKOnsTPNpjUSl9hVUe/HeiiST9uUgx5ww2aX6xsr5f95fGvk2bdSoLmrHp+iOvfnGhwV/9gNEUcr4AVstqc6dx4jFHYIOq/xmyd+ZuwQid08dfBli6ngRhtbucE5NbOveTvjGCmDmYlG9Ks2ESb6HcX4a2zSt9cW5MBR3a4U8md20VahQHsyGIyJV6A+Qg/fen0CMx8Pe8XbWiyM+Ox4I/N9H4sZwNpmdefRGJA9GiIBO0YZOt1gtkjp8xQgprDu+6DfWzBbjE3N0ijNsfW+9wIDAQAB"
 }

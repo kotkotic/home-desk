@@ -50,6 +50,9 @@ import {
   checkForUpdates,
   openExtensionsPage,
   triggerArchiveDownload,
+  pingNativeUpdater,
+  runNativeUpdate,
+  reloadExtension,
 } from './updater.js';
 import { isOnboardingDone, openWelcomeGuide } from './onboarding.js';
 
@@ -5962,7 +5965,10 @@ function openSettings(initialPane = 'pane-palette') {
   const updHost = el.querySelector('.host-updates-panel');
   const exportBtnRef = el.querySelector('.set-export');
   let updBusy = false;
+  let updInstalling = false;
+  let updInstallError = '';
   let updViewState = null;
+  let nativeState = { checked: false, connected: false, installDir: '' };
 
   const renderUpdatesPane = (data, checkRes = null) => {
     if (!updHost) return;
@@ -5977,7 +5983,11 @@ function openSettings(initialPane = 'pane-palette') {
     let statusTitle = 'Проверка не выполнялась';
     let statusSub = repo ? `Репозиторий: ${repo}` : 'Подключи GitHub-репозиторий ниже';
 
-    if (updBusy) {
+    if (updInstalling) {
+      pillClass = 'is-checking';
+      statusTitle = 'Устанавливаем обновление…';
+      statusSub = 'Скачиваем и распаковываем файлы, затем перезагрузим Home Desk';
+    } else if (updBusy) {
       pillClass = 'is-checking';
       statusTitle = 'Проверяем GitHub Releases…';
       statusSub = repo || 'Запрос к API';
@@ -6010,6 +6020,18 @@ function openSettings(initialPane = 'pane-palette') {
     const dateStr = showReleaseCard && lastRes.publishedAt ? formatReleaseDate(lastRes.publishedAt) : '';
     const metaParts = [dateStr, sizeStr].filter(Boolean).join(' · ');
 
+    const nativeDotClass = !nativeState.checked
+      ? 'is-checking'
+      : (nativeState.connected ? 'is-ok' : 'is-idle');
+    const nativeLabel = !nativeState.checked
+      ? 'Проверяем модуль автообновления…'
+      : (nativeState.connected
+        ? 'Автообновление в 1 клик активно'
+        : 'Автообновление в 1 клик не подключено');
+    const nativeSub = nativeState.connected
+      ? (nativeState.installDir || '%LOCALAPPDATA%\\HomeDesk')
+      : 'Запусти install.bat один раз, чтобы обновляться прямо из настроек';
+
     updHost.innerHTML = `
       <div class="upd-hero">
         <div class="upd-hero-top">
@@ -6021,10 +6043,18 @@ function openSettings(initialPane = 'pane-palette') {
             </div>
             <div class="upd-status-sub">${esc(statusSub)}</div>
           </div>
-          <button type="button" class="primary upd-check-btn"${updBusy ? ' disabled' : ''}>
+          <button type="button" class="primary upd-check-btn"${(updBusy || updInstalling) ? ' disabled' : ''}>
             <svg class="upd-spin-ico${updBusy ? ' spinning' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             <span>${updBusy ? 'Проверка…' : 'Проверить'}</span>
           </button>
+        </div>
+      </div>
+
+      <div class="upd-native-strip${nativeState.connected ? ' is-connected' : ''}">
+        <span class="upd-status-dot ${nativeDotClass}" aria-hidden="true"></span>
+        <div class="upd-native-info">
+          <div class="upd-native-title">${esc(nativeLabel)}</div>
+          <div class="upd-native-sub">${esc(nativeSub)}</div>
         </div>
       </div>
 
@@ -6038,9 +6068,17 @@ function openSettings(initialPane = 'pane-palette') {
             <span class="upd-rel-badge">Новое</span>
           </div>
           <div class="upd-notes">${renderReleaseNotesHtml(lastRes.body)}</div>
+          ${updInstallError ? `<div class="upd-install-err">${esc(updInstallError)}</div>` : ''}
           <div class="upd-rel-actions">
-            <button type="button" class="primary upd-dl-btn">Скачать v${esc(lastRes.latestVersion)} (.zip)</button>
-            <button type="button" class="ghost upd-open-rel-btn">Открыть релиз</button>
+            ${nativeState.connected ? `
+              <button type="button" class="primary upd-auto-install-btn"${updInstalling ? ' disabled' : ''}>
+                ${updInstalling ? 'Обновляем и перезагружаем…' : `Обновить до v${esc(lastRes.latestVersion)}`}
+              </button>
+              <button type="button" class="ghost upd-dl-btn"${updInstalling ? ' disabled' : ''}>Скачать .zip</button>
+            ` : `
+              <button type="button" class="primary upd-dl-btn">Скачать v${esc(lastRes.latestVersion)} (.zip)</button>
+            `}
+            <button type="button" class="ghost upd-open-rel-btn">Релиз</button>
             <button type="button" class="ghost upd-quick-backup-btn" title="Сохранить резервную копию перед обновлением">Бэкап JSON</button>
           </div>
         </div>
@@ -6048,13 +6086,19 @@ function openSettings(initialPane = 'pane-palette') {
 
       <div class="upd-guide">
         <div class="upd-guide-head">
-          <span>Как обновиться без потери рабочего стола</span>
-          <button type="button" class="ghost upd-ext-btn">Открыть chrome://extensions</button>
+          <span>Как работает обновление</span>
+          <button type="button" class="ghost upd-ext-btn">chrome://extensions</button>
         </div>
         <ol class="upd-steps">
-          <li>Скачай свежий <code>.zip</code> и распакуй с заменой в <strong>ту же папку</strong> расширения (или запусти <code>update.bat</code>).</li>
-          <li>Открой <code>chrome://extensions</code> и нажми иконку обновления <strong>↻</strong> на карточке расширения.</li>
-          <li><strong>Не удаляй</strong> расширение — тогда ID, виджеты, темы и загруженные обои сохранятся на 100%.</li>
+          ${nativeState.connected ? `
+            <li>Нажми <strong>«Обновить»</strong> — скрипт сам скачает свежий релиз и обновит файлы в папке <code>HomeDesk</code>.</li>
+            <li>После распаковки Home Desk <strong>автоматически перезагрузится</strong> уже на новой версии.</li>
+            <li>Все виджеты, темы, заметки и обои хранятся в профиле браузера и сохраняются на 100%.</li>
+          ` : `
+            <li>Запусти <code>install.bat</code> <strong>один раз</strong> — он установит Home Desk в <code>%LOCALAPPDATA%\\HomeDesk</code> и включит кнопку автообновления в 1 клик.</li>
+            <li>Или обнови вручную: распакуй свежий <code>.zip</code> поверх текущей папки и нажми <strong>↻</strong> в <code>chrome://extensions</code>.</li>
+            <li><strong>Не удаляй</strong> расширение — тогда ID, виджеты, темы и загруженные обои сохранятся на 100%.</li>
+          `}
         </ol>
       </div>
 
@@ -6086,7 +6130,7 @@ function openSettings(initialPane = 'pane-palette') {
 
     // Check now button
     updHost.querySelector('.upd-check-btn')?.addEventListener('click', async () => {
-      if (updBusy) return;
+      if (updBusy || updInstalling) return;
       const inputVal = updHost.querySelector('#updRepoInput')?.value?.trim() || '';
       const parsedInput = parseRepoSlug(inputVal);
       if (inputVal && !parsedInput) {
@@ -6096,9 +6140,14 @@ function openSettings(initialPane = 'pane-palette') {
       if (parsedInput && parsedInput !== (updViewState?.repo || '')) {
         updViewState = await saveUpdaterData({ repo: parsedInput });
       }
+      updInstallError = '';
       updBusy = true;
       renderUpdatesPane(updViewState, null);
-      const res = await checkForUpdates({ force: true, repoOverride: parsedInput || updViewState?.repo || '' });
+      const [res, ping] = await Promise.all([
+        checkForUpdates({ force: true, repoOverride: parsedInput || updViewState?.repo || '' }),
+        pingNativeUpdater(),
+      ]);
+      nativeState = { checked: true, ...ping };
       updBusy = false;
       updViewState = res.data || await loadUpdaterData();
       if (res.status === 'update-available' || res.status === 'up-to-date') {
@@ -6108,6 +6157,46 @@ function openSettings(initialPane = 'pane-palette') {
       if (res.status === 'update-available') toast(`Найдено обновление v${res.latestVersion}`);
       else if (res.status === 'up-to-date') toast('У тебя уже последняя версия');
       else if (res.status === 'error') toast(res.message || 'Ошибка проверки обновлений');
+    });
+
+    // 1-Click Auto-Update button (Native Messaging)
+    updHost.querySelector('.upd-auto-install-btn')?.addEventListener('click', async () => {
+      if (updInstalling || !lastRes) return;
+      updInstalling = true;
+      updInstallError = '';
+      renderUpdatesPane(updViewState, lastRes);
+
+      const res = await runNativeUpdate({
+        repo: lastRes.repo || updViewState?.repo || '',
+        downloadUrl: lastRes.downloadUrl || '',
+        tagName: lastRes.tagName || `v${lastRes.latestVersion || ''}`,
+      });
+
+      if (res.ok) {
+        const installedVer = res.version || lastRes.latestVersion || '';
+        await saveUpdaterData({
+          lastResult: {
+            ...lastRes,
+            currentVersion: installedVer || lastRes.latestVersion,
+            hasUpdate: false,
+          },
+        });
+        syncUpdateBadge({ hasUpdate: false });
+        toast(`Обновлено до v${installedVer}! Перезагружаем Home Desk…`);
+        setTimeout(() => {
+          if (!reloadExtension()) {
+            updInstalling = false;
+            renderUpdatesPane(updViewState, null);
+            toast('Файлы обновлены — нажми ↻ в chrome://extensions');
+          }
+        }, 700);
+        return;
+      }
+
+      updInstalling = false;
+      updInstallError = res.error || 'Не удалось обновить автоматически. Попробуй скачать .zip вручную.';
+      renderUpdatesPane(updViewState, lastRes);
+      toast('Ошибка автообновления');
     });
 
     // Download & Release links
@@ -6168,8 +6257,9 @@ function openSettings(initialPane = 'pane-palette') {
     });
   };
 
-  loadUpdaterData().then((d) => {
+  Promise.all([loadUpdaterData(), pingNativeUpdater()]).then(([d, ping]) => {
     updViewState = d;
+    nativeState = { checked: true, ...ping };
     if (d.lastResult) syncUpdateBadge(d.lastResult);
     renderUpdatesPane(d, null);
   });

@@ -13882,3 +13882,43 @@ body.is-sidepanel .clock-world-grid {
     overflow-y: auto;
   }
 }
+
+.upd-native-strip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: var(--radius-control);
+  background: var(--well);
+  border: 1px solid var(--border);
+}
+.upd-native-strip.is-connected {
+  background: color-mix(in srgb, var(--ok) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 32%, var(--border));
+}
+.upd-native-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.upd-native-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.upd-native-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.upd-install-err {
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
