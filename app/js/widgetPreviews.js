@@ -599,6 +599,40 @@ const PREVIEW_BUILDERS = Object.freeze({
       </div>
     `;
   },
+  /** 26. RSS News — clean editorial headline rows */
+  rss() {
+    return `
+      <div class="wp-card wp-rss" aria-hidden="true">
+        <div class="wp-rss-head">
+          <span class="wp-rss-title">Новости</span>
+          <span class="wp-rss-pill">RSS</span>
+        </div>
+        <div class="wp-rss-rows">
+          <div class="wp-rss-row">
+            <span class="wp-rss-dot a"></span>
+            <div class="wp-rss-lines">
+              <span class="wp-rss-l1"></span>
+              <span class="wp-rss-l2"></span>
+            </div>
+          </div>
+          <div class="wp-rss-row">
+            <span class="wp-rss-dot b"></span>
+            <div class="wp-rss-lines">
+              <span class="wp-rss-l1 short"></span>
+              <span class="wp-rss-l2"></span>
+            </div>
+          </div>
+          <div class="wp-rss-row">
+            <span class="wp-rss-dot c"></span>
+            <div class="wp-rss-lines">
+              <span class="wp-rss-l1"></span>
+              <span class="wp-rss-l2 short"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
 });
 
 function buildFallbackMarkup() {

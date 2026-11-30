@@ -1998,3 +1998,78 @@
   height: 46%;
   background: rgba(66, 80, 116, 0.68);
 }
+
+/* 26. RSS News Preview */
+.wp-rss {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 9px 10px;
+  gap: 6px;
+}
+.wp-rss-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wp-rss-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+.wp-rss-pill {
+  font-family: var(--mono);
+  font-size: 7px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.wp-rss-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wp-rss-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+.wp-rss-row:first-child { border-top: none; padding-top: 0; }
+.wp-rss-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.wp-rss-dot.a { background: #5E8CA8; }
+.wp-rss-dot.b { background: #C86D4E; }
+.wp-rss-dot.c { background: #4E9A7A; }
+.wp-rss-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.wp-rss-l1 {
+  height: 4px;
+  width: 92%;
+  border-radius: 2px;
+  background: var(--ink-secondary);
+  opacity: 0.65;
+}
+.wp-rss-l1.short { width: 72%; }
+.wp-rss-l2 {
+  height: 3px;
+  width: 48%;
+  border-radius: 2px;
+  background: var(--ink-muted);
+  opacity: 0.42;
+}
+.wp-rss-l2.short { width: 34%; }

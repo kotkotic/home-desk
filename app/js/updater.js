@@ -6,7 +6,8 @@
 // - Zero remote code execution (MV3 compliant): downloads .zip + safe reload guide
 // =========================================================================
 
-// Репозиторий с релизами. Пользователь может сменить его в Настройках → Обновления.
+// Впиши сюда свой репозиторий в формате "username/repo", когда создашь его на GitHub.
+// Пользователь также может указать или сменить его прямо в Настройках → Обновления.
 export const DEFAULT_GITHUB_REPO = 'kotkotic/home-desk';
 
 const STORAGE_KEY = 'nt:updater_v1';

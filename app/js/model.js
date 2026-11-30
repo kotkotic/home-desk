@@ -227,7 +227,7 @@ export const WIDGET_CATEGORIES = [
 // Widgets that support Full-Screen / Expanded Focus Mode
 export const EXPANDABLE_TYPES = new Set([
   'kanban', 'note', 'calendar', 'habits', 'market', 'todo', 'breathing',
-  'pomodoro', 'snippets', 'ambient', 'sessions', 'progress', 'moodtracker',
+  'pomodoro', 'snippets', 'ambient', 'sessions', 'progress', 'moodtracker', 'rss',
 ]);
 
 // Single source of truth for widget defaults and strict minimums.
@@ -406,6 +406,13 @@ export const WIDGET_DEFS = {
     desc: 'Личные фотографии, слайдшоу и подписи',
     glow: '#f472b6',
     span: [4, 4], min: [3, 3], max: [12, 10],
+  },
+  rss: {
+    name: 'RSS Новости',
+    cat: 'info',
+    desc: 'Чистая лента новостей из ваших RSS и Atom источников',
+    glow: '#fb923c',
+    span: [5, 5], min: [4, 4], max: [12, 10],
   },
 };
 
@@ -875,6 +882,18 @@ export function createItem(type, extra = {}) {
     amount: '100',
     cache: null,
     updatedAt: 0,
+    ...extra,
+  };
+  if (type === 'rss') return {
+    ...base,
+    label: 'Новости',
+    feeds: [
+      { id: 'habr', name: 'Хабр', url: 'https://habr.com/ru/rss/best/daily/?fl=ru', color: '#5E8CA8', enabled: true },
+      { id: '3dnews', name: '3DNews', url: 'https://3dnews.ru/news/rss/', color: '#C86D4E', enabled: true },
+    ],
+    activeFeed: 'all',
+    showImages: true,
+    readIds: [],
     ...extra,
   };
   if (type === 'photo') return {

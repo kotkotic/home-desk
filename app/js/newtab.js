@@ -24,6 +24,7 @@ import {
   renderPhoto, attachPhoto,
 } from './widgets_extra.js';
 import { initNetBadge } from './net_widget.js';
+import { renderRss, attachRss } from './rss_widget.js';
 import { getWidgetPreviewMarkup } from './widgetPreviews.js';
 import {
   ACCEPTED_MEDIA_TYPES,
@@ -780,7 +781,7 @@ function injectExpandBtn(card, item) {
   expBtn.innerHTML = EXPAND_ICON;
   expBtn.addEventListener('click', (e) => { e.stopPropagation(); openExpandModal(item); });
 
-  const hdr = card.querySelector('.yp-head-actions, .mood-nav-right, .mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
+  const hdr = card.querySelector('.rss-head-actions, .yp-head-actions, .mood-nav-right, .mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
   if (hdr) {
     hdr.appendChild(expBtn);
   } else {
@@ -889,6 +890,7 @@ function renderCardContent(item, expanded = false) {
   if (item.type === 'sessions') return renderSessions(item, expanded);
   if (item.type === 'converter') return renderConverter(item);
   if (item.type === 'photo') return renderPhoto(item);
+  if (item.type === 'rss') return renderRss(item, expanded);
   return titleOf(item);
 }
 
@@ -2508,6 +2510,7 @@ function attachWidgets(card, item, expanded = false) {
   if (item.type === 'sessions') { attachSessions(card, item, widgetCtx, expanded); return; }
   if (item.type === 'converter') { attachConverter(card, item, widgetCtx); return; }
   if (item.type === 'photo') { attachPhoto(card, item, widgetCtx); return; }
+  if (item.type === 'rss') { attachRss(card, item, widgetCtx, expanded); return; }
 
   if (item.type === 'note') {
     ensureNoteInlineHtml(item);

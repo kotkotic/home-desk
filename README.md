@@ -8,7 +8,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
-    <img src="https://img.shields.io/badge/Version-5.17.0-6E5CB4?style=flat-square" alt="Version 5.17.0" />
+    <img src="https://img.shields.io/badge/Version-5.18.0-6E5CB4?style=flat-square" alt="Version 5.18.0" />
     <img src="https://img.shields.io/badge/Zero%20Dependencies-Vanilla%20JS-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="Vanilla JS" />
     <img src="https://img.shields.io/badge/Privacy-100%25%20Local-34A853?style=flat-square" alt="100% Local" />
   </p>
@@ -94,7 +94,7 @@
 * **Время и фокус:** Часы (с мировым временем), Таймер + Помодоро (с плавающим оверлеем поверх любых вкладок), Календарь и события, Прогресс дня/недели/года.
 * **Продуктивность:** Канбан-доска, Задачи, Заметки (с редактором и автосохранением), Трекер привычек (7 дней + матрица месяца).
 * **Навигация и утилиты:** Поиск + **AI Mode** (Google AI, ChatGPT, Claude, Grok, DeepSeek, Qwen, Kimi), Адаптивная панель ссылок (`minifolder`), Одиночные ярлыки, Сессии вкладок, Сниппеты текста, Калькулятор с историей, Color Picker (HEX / RGB / OKLCH), Угловой индикатор пинга и скорости сети.
-* **Финансы и инфо:** Живые рынки и криптовалюты с мини-графиками, Двусторонний конвертер валют, Живая погода (Open-Meteo), Цитата дня.
+* **Финансы и инфо:** Живые рынки и криптовалюты с мини-графиками, Двусторонний конвертер валют, Живая погода (Open-Meteo), RSS Новости (свои ленты, RSS 2.0 / Atom / RDF), Цитата дня.
 * **Антистресс и личное:** Автономный микшер фоновых звуков (Web Audio API), Дыхательные практики (4-7-8, Квадрат), Трекер настроения, Фото-виджет, 3D-монетка, Мини-игра Ping-Pong.
 * **Chrome Side Panel:** мгновенный доступ к твоему рабочему столу сбоку от любой вкладки с live-синхронизацией.
 
@@ -102,7 +102,7 @@
 
 ## Установка за 30 секунд
 
-1. Скачай свежий архив `home_desk_v5_17_0.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй.
+1. Скачай свежий архив `home_desk_v5_18_0.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй.
 2. Запусти `install.bat` из распакованной папки — один раз.
 3. Открой в браузере `chrome://extensions` (работает в Chrome, Edge, Brave, Vivaldi, Яндекс Браузере).
 4. Включи **Режим разработчика** в правом верхнем углу.
