@@ -2162,47 +2162,65 @@ function miniSparkSvg(points, up) {
   </svg>`;
 }
 
-function buildCompactChartSvg(series, up, uidSuffix) {
-  if (!Array.isArray(series) || series.length < 2) return '';
-  const vals = series.map((p) => p.v);
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.12 || (max * 0.005) || 1;
-  const lo = min - pad, hi = max + pad, span = hi - lo || 1;
-  const w = 240, h = 88;
-  const coords = series.map((p, i) => {
-    const x = 4 + (i / (series.length - 1)) * (w - 10);
-    const y = 6 + (1 - (p.v - lo) / span) * (h - 12);
-    return { x, y, v: p.v, t: p.t };
-  });
-  const line = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
-  const first = coords[0], last = coords[coords.length - 1];
-  const area = `${first.x.toFixed(1)},${h - 4} ${line} ${last.x.toFixed(1)},${h - 4}`;
-  const col = up ? 'var(--ok, #34d399)' : 'var(--danger, #f87171)';
-  const gid = `mkc_${uidSuffix}`;
-  return `<svg class="mk-hero-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <defs>
-      <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${col}" stop-opacity="0.22"/>
-        <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    <line x1="4" y1="${first.y.toFixed(1)}" x2="${w - 6}" y2="${first.y.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
-    <polygon points="${area}" fill="url(#${gid})"/>
-    <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle class="mk-end-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="${col}"/>
-    <line class="mk-xhair-v" x1="0" y1="4" x2="0" y2="${h - 4}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
-    <circle class="mk-xhair-dot" cx="0" cy="0" r="3.6" fill="var(--surface)" stroke="${col}" stroke-width="2" opacity="0"/>
-  </svg>`;
+function buildSmoothPath(coords) {
+  if (!coords.length) return '';
+  if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  if (coords.length === 2) {
+    return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)} L ${coords[1].x.toFixed(1)} ${coords[1].y.toFixed(1)}`;
+  }
+  // Monotone cubic Hermite spline (Fritsch-Carlson) — smooth without overshoot!
+  const n = coords.length;
+  const dx = new Array(n - 1);
+  const dy = new Array(n - 1);
+  const m = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = coords[i + 1].x - coords[i].x || 1e-6;
+    dy[i] = coords[i + 1].y - coords[i].y;
+    m[i] = dy[i] / dx[i];
+  }
+  const t = new Array(n);
+  t[0] = m[0];
+  t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (m[i - 1] * m[i] <= 0) t[i] = 0;
+    else t[i] = (m[i - 1] + m[i]) * 0.5;
+  }
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(m[i]) < 1e-6) {
+      t[i] = 0;
+      t[i + 1] = 0;
+    } else {
+      const a = t[i] / m[i];
+      const b = t[i + 1] / m[i];
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const s = 3 / h;
+        t[i] = s * a * m[i];
+        t[i + 1] = s * b * m[i];
+      }
+    }
+  }
+  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const step = dx[i] / 3;
+    const c1x = coords[i].x + step;
+    const c1y = coords[i].y + t[i] * step;
+    const c2x = coords[i + 1].x - step;
+    const c2y = coords[i + 1].y - t[i + 1] * step;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${coords[i + 1].x.toFixed(1)} ${coords[i + 1].y.toFixed(1)}`;
+  }
+  return d;
 }
 
-function buildExpandedChartSvg(series, meta, tfId, up, uidSuffix) {
+function buildCompactChartSvg(series, up, uidSuffix, width = 240, height = 88) {
   if (!Array.isArray(series) || series.length < 2) return '';
+  const w = Math.max(120, Math.round(width));
+  const h = Math.max(48, Math.round(height));
   const vals = series.map((p) => p.v);
   const min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.10 || (max * 0.004) || 1;
+  const pad = (max - min) * 0.14 || (max * 0.005) || 1;
   const lo = min - pad, hi = max + pad, span = hi - lo || 1;
-  const w = 640, h = 250;
-  const pl = 10, pr = 64, pt = 14, pb = 26;
+  const pl = 4, pr = 8, pt = 7, pb = 7;
   const cw = w - pl - pr, ch = h - pt - pb;
 
   const coords = series.map((p, i) => {
@@ -2210,47 +2228,114 @@ function buildExpandedChartSvg(series, meta, tfId, up, uidSuffix) {
     const y = pt + (1 - (p.v - lo) / span) * ch;
     return { x, y, v: p.v, t: p.t };
   });
-  const line = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const pathD = buildSmoothPath(coords);
   const first = coords[0], last = coords[coords.length - 1];
-  const area = `${first.x.toFixed(1)},${pt + ch} ${line} ${last.x.toFixed(1)},${pt + ch}`;
+  const areaD = `${pathD} L ${last.x.toFixed(1)} ${(pt + ch).toFixed(1)} L ${first.x.toFixed(1)} ${(pt + ch).toFixed(1)} Z`;
+  const col = up ? 'var(--ok, #34d399)' : 'var(--danger, #f87171)';
+  const gid = `mkc_${uidSuffix}`;
+  return `<svg class="mk-hero-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" data-pl="${pl}" data-pr="${pr}" data-pt="${pt}" data-pb="${pb}" data-w="${w}" data-h="${h}">
+    <defs>
+      <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${col}" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <line x1="${pl}" y1="${first.y.toFixed(1)}" x2="${pl + cw}" y2="${first.y.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" opacity="0.65"/>
+    <path d="${areaD}" fill="url(#${gid})"/>
+    <path d="${pathD}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="mk-end-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="6" fill="${col}" opacity="0.2"/>
+    <circle class="mk-end-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="${col}"/>
+    <line class="mk-xhair-v" x1="0" y1="${pt}" x2="0" y2="${pt + ch}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
+    <circle class="mk-xhair-dot" cx="0" cy="0" r="3.8" fill="var(--surface)" stroke="${col}" stroke-width="2" opacity="0"/>
+  </svg>`;
+}
+
+function buildExpandedChartSvg(series, meta, tfId, up, uidSuffix, width = 640, height = 340) {
+  if (!Array.isArray(series) || series.length < 2) return '';
+  const w = Math.max(260, Math.round(width));
+  const h = Math.max(180, Math.round(height));
+  const vals = series.map((p) => p.v);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const pad = (max - min) * 0.12 || (max * 0.004) || 1;
+  const lo = min - pad, hi = max + pad, span = hi - lo || 1;
+
+  // Dynamic right margin for price labels (zero clipping, zero stretching)
+  const sampleLbl = hi.toLocaleString('ru-RU', { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals });
+  const pr = Math.max(66, Math.min(92, Math.round(sampleLbl.length * 7.2 + 22)));
+  const pl = 10, pt = 16, pb = 28;
+  const cw = Math.max(80, w - pl - pr);
+  const ch = Math.max(80, h - pt - pb);
+
+  const coords = series.map((p, i) => {
+    const x = pl + (i / (series.length - 1)) * cw;
+    const y = pt + (1 - (p.v - lo) / span) * ch;
+    return { x, y, v: p.v, t: p.t };
+  });
+  const pathD = buildSmoothPath(coords);
+  const first = coords[0], last = coords[coords.length - 1];
+  const areaD = `${pathD} L ${last.x.toFixed(1)} ${(pt + ch).toFixed(1)} L ${first.x.toFixed(1)} ${(pt + ch).toFixed(1)} Z`;
   const col = up ? 'var(--ok, #34d399)' : 'var(--danger, #f87171)';
   const gid = `mke_${uidSuffix}`;
+  const clipId = `mkclip_${uidSuffix}`;
 
-  // 4 horizontal grid ticks
-  const yTicks = [0, 0.33, 0.67, 1].map((frac) => {
+  // 5 horizontal gridlines & crisp unstretched Y-axis labels
+  const yCount = h >= 280 ? 5 : 4;
+  const yTicks = Array.from({ length: yCount }, (_, i) => {
+    const frac = i / (yCount - 1);
     const y = pt + frac * ch;
     const v = hi - frac * span;
     const lbl = v.toLocaleString('ru-RU', { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals });
     return `
-      <line x1="${pl}" y1="${y.toFixed(1)}" x2="${pl + cw}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1" opacity="0.65"/>
-      <text x="${pl + cw + 6}" y="${(y + 3.5).toFixed(1)}" class="mk-axis-txt">${esc(lbl)}</text>
+      <line x1="${pl}" y1="${y.toFixed(1)}" x2="${pl + cw}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1" opacity="0.55"/>
+      <text x="${pl + cw + 10}" y="${(y + 3.5).toFixed(1)}" class="mk-axis-txt">${esc(lbl)}</text>
     `;
   }).join('');
 
-  // 4 X-axis labels
-  const xIndices = [0, Math.floor(coords.length * 0.33), Math.floor(coords.length * 0.67), coords.length - 1];
-  const xTicks = xIndices.map((idx, n) => {
+  // 5 evenly spaced X-axis time/date ticks
+  const xCount = w >= 480 ? 5 : 4;
+  const xTicks = Array.from({ length: xCount }, (_, n) => {
+    const idx = Math.round((n / (xCount - 1)) * (coords.length - 1));
     const c = coords[idx];
-    const anchor = n === 0 ? 'start' : n === xIndices.length - 1 ? 'end' : 'middle';
-    return `<text x="${c.x.toFixed(1)}" y="${h - 6}" text-anchor="${anchor}" class="mk-axis-txt">${esc(fmtChartTime(c.t, tfId))}</text>`;
+    const anchor = n === 0 ? 'start' : n === xCount - 1 ? 'end' : 'middle';
+    return `<text x="${c.x.toFixed(1)}" y="${h - 8}" text-anchor="${anchor}" class="mk-axis-txt">${esc(fmtChartTime(c.t, tfId))}</text>`;
   }).join('');
 
-  return `<svg class="mk-big-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" data-pl="${pl}" data-pr="${pr}" data-pt="${pt}" data-pb="${pb}" data-w="${w}" data-h="${h}">
+  // Current price tag pill on the right Y-axis
+  const lastLbl = last.v.toLocaleString('ru-RU', { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals });
+  const pillY = Math.max(pt, Math.min(pt + ch - 10, last.y));
+  const pillW = pr - 8;
+
+  return `<svg class="mk-big-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" data-pl="${pl}" data-pr="${pr}" data-pt="${pt}" data-pb="${pb}" data-w="${w}" data-h="${h}">
     <defs>
       <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${col}" stop-opacity="0.22"/>
-        <stop offset="100%" stop-color="${col}" stop-opacity="0.01"/>
+        <stop offset="0%" stop-color="${col}" stop-opacity="0.26"/>
+        <stop offset="70%" stop-color="${col}" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="${col}" stop-opacity="0"/>
       </linearGradient>
+      <clipPath id="${clipId}">
+        <rect x="${pl}" y="${pt - 4}" width="${cw + 2}" height="${ch + 6}"/>
+      </clipPath>
     </defs>
     ${yTicks}
     ${xTicks}
-    <line x1="${pl}" y1="${first.y.toFixed(1)}" x2="${pl + cw}" y2="${first.y.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="4 4" opacity="0.8"/>
-    <polygon points="${area}" fill="url(#${gid})"/>
-    <polyline points="${line}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.6" fill="${col}"/>
+    <line x1="${pl}" y1="${first.y.toFixed(1)}" x2="${pl + cw}" y2="${first.y.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="4 4" opacity="0.72"/>
+    <g clip-path="url(#${clipId})">
+      <path d="${areaD}" fill="url(#${gid})"/>
+      <path d="${pathD}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <circle class="mk-end-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="7.5" fill="${col}" opacity="0.18"/>
+    <circle class="mk-end-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.8" fill="${col}" stroke="var(--surface-elev, var(--surface))" stroke-width="1.5"/>
+    <g class="mk-live-tag" transform="translate(${pl + cw + 5}, ${(pillY - 9.5).toFixed(1)})">
+      <rect x="0" y="0" width="${pillW}" height="19" rx="5" fill="${col}"/>
+      <text x="${(pillW / 2).toFixed(1)}" y="13" text-anchor="middle" class="mk-live-tag-txt">${esc(lastLbl)}</text>
+    </g>
     <line class="mk-xhair-v" x1="0" y1="${pt}" x2="0" y2="${pt + ch}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
     <line class="mk-xhair-h" x1="${pl}" y1="0" x2="${pl + cw}" y2="0" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
     <circle class="mk-xhair-dot" cx="0" cy="0" r="4.5" fill="var(--surface)" stroke="${col}" stroke-width="2.2" opacity="0"/>
+    <g class="mk-hover-tag" opacity="0" transform="translate(${pl + cw + 5}, 0)">
+      <rect x="0" y="-9.5" width="${pillW}" height="19" rx="5" fill="var(--surface-elev)" stroke="var(--border-strong)" stroke-width="1"/>
+      <text x="${(pillW / 2).toFixed(1)}" y="3.5" text-anchor="middle" class="mk-hover-tag-txt"></text>
+    </g>
   </svg>`;
 }
 
@@ -2620,34 +2705,85 @@ export function attachMarket(card, item, ctx, expanded = false) {
     }
   };
 
-  // Interactive SVG Crosshair + Tooltip (both Compact & Expanded!)
+  // Pixel-exact ResizeObserver SVG renderer + Interactive Crosshair & Tooltip (Zero distortion!)
   const bindChartHover = (chartWrap, series, meta, curTf) => {
     if (!chartWrap || !series || series.length < 2) return;
-    const svg = chartWrap.querySelector('svg');
-    const tip = chartWrap.querySelector('.mk-tooltip');
-    const vLine = svg?.querySelector('.mk-xhair-v');
-    const hLine = svg?.querySelector('.mk-xhair-h');
-    const dot = svg?.querySelector('.mk-xhair-dot');
-    if (!svg || !tip || !vLine || !dot) return;
-
+    const isExp = chartWrap.dataset.chartMode === 'expanded';
+    const uidSuffix = esc(String(item.id || 'mk').replace(/[^a-z0-9]/gi, '').slice(0, 8));
     const vals = series.map((p) => p.v);
     const min = Math.min(...vals), max = Math.max(...vals);
-    const isExp = chartWrap.dataset.chartMode === 'expanded';
-    const pad = (max - min) * (isExp ? 0.10 : 0.12) || (max * 0.005) || 1;
+    const pad = (max - min) * (isExp ? 0.12 : 0.14) || (max * 0.005) || 1;
     const lo = min - pad, hi = max + pad, span = hi - lo || 1;
-    const vbW = isExp ? 640 : 240;
-    const vbH = isExp ? 250 : 88;
-    const pl = isExp ? 10 : 4;
-    const pr = isExp ? 64 : 6;
-    const pt = isExp ? 14 : 6;
-    const pb = isExp ? 26 : 6;
-    const cw = vbW - pl - pr;
-    const ch = vbH - pt - pb;
     const openVal = series[0].v;
+    const closeVal = series[series.length - 1].v;
+    const isUp = isExp
+      ? (curTf === '1D' ? ((item.cache?.[meta.id]?.change ?? meta.change) >= 0) : (closeVal >= openVal))
+      : ((item.cache?.[meta.id]?.change ?? meta.change) >= 0);
+
+    let metrics = { vbW: isExp ? 640 : 240, vbH: isExp ? 340 : 88, pl: 10, pr: 68, pt: 16, pb: 28, cw: 562, ch: 296 };
+
+    const syncSvgMetrics = () => {
+      const svg = chartWrap.querySelector('svg');
+      if (!svg) return;
+      const vbW = +(svg.dataset.w || (isExp ? 640 : 240));
+      const vbH = +(svg.dataset.h || (isExp ? 340 : 88));
+      const pl = +(svg.dataset.pl || (isExp ? 10 : 4));
+      const pr = +(svg.dataset.pr || (isExp ? 68 : 8));
+      const pt = +(svg.dataset.pt || (isExp ? 16 : 7));
+      const pb = +(svg.dataset.pb || (isExp ? 28 : 7));
+      metrics = { vbW, vbH, pl, pr, pt, pb, cw: vbW - pl - pr, ch: vbH - pt - pb };
+    };
+
+    let lastW = 0, lastH = 0;
+    const rebuildForSize = () => {
+      const rect = chartWrap.getBoundingClientRect();
+      const rw = Math.round(rect.width);
+      const rh = Math.round(rect.height);
+      if (rw < 40 || rh < 30) return;
+      if (Math.abs(rw - lastW) < 2 && Math.abs(rh - lastH) < 2) return;
+      lastW = rw;
+      lastH = rh;
+      const tip = chartWrap.querySelector('.mk-tooltip');
+      const svgMarkup = isExp
+        ? buildExpandedChartSvg(series, meta, curTf, isUp, uidSuffix, rw, rh)
+        : buildCompactChartSvg(series, isUp, uidSuffix, rw, rh);
+      const oldSvg = chartWrap.querySelector('svg');
+      if (oldSvg) {
+        oldSvg.outerHTML = svgMarkup;
+      } else if (tip) {
+        tip.insertAdjacentHTML('beforebegin', svgMarkup);
+      } else {
+        chartWrap.insertAdjacentHTML('afterbegin', svgMarkup);
+      }
+      syncSvgMetrics();
+    };
+
+    syncSvgMetrics();
+    requestAnimationFrame(rebuildForSize);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => rebuildForSize());
+      ro.observe(chartWrap);
+      const prevCleanup = card._cleanup;
+      card._cleanup = () => {
+        try { ro.disconnect(); } catch (_) {}
+        if (typeof prevCleanup === 'function') prevCleanup();
+      };
+    }
 
     const onMove = (e) => {
+      const svg = chartWrap.querySelector('svg');
+      const tip = chartWrap.querySelector('.mk-tooltip');
+      const vLine = svg?.querySelector('.mk-xhair-v');
+      const hLine = svg?.querySelector('.mk-xhair-h');
+      const dot = svg?.querySelector('.mk-xhair-dot');
+      const hoverTag = svg?.querySelector('.mk-hover-tag');
+      const hoverTagTxt = svg?.querySelector('.mk-hover-tag-txt');
+      if (!svg || !tip || !vLine || !dot) return;
+
       const rect = svg.getBoundingClientRect();
       if (!rect.width) return;
+      const { vbW, pl, pt, cw, ch } = metrics;
       const rx = (e.clientX - rect.left) / rect.width;
       const svgX = rx * vbW;
       const frac = Math.max(0, Math.min(1, (svgX - pl) / cw));
@@ -2663,11 +2799,18 @@ export function attachMarket(card, item, ctx, expanded = false) {
       if (hLine) {
         hLine.setAttribute('y1', cy.toFixed(1));
         hLine.setAttribute('y2', cy.toFixed(1));
-        hLine.setAttribute('opacity', '0.6');
+        hLine.setAttribute('opacity', '0.55');
       }
       dot.setAttribute('cx', cx.toFixed(1));
       dot.setAttribute('cy', cy.toFixed(1));
       dot.setAttribute('opacity', '1');
+
+      if (hoverTag && hoverTagTxt) {
+        const clampedY = Math.max(pt, Math.min(pt + ch, cy));
+        hoverTag.setAttribute('transform', `translate(${(pl + cw + 5).toFixed(1)}, ${clampedY.toFixed(1)})`);
+        hoverTagTxt.textContent = ptData.v.toLocaleString('ru-RU', { minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals });
+        hoverTag.setAttribute('opacity', '1');
+      }
 
       const diffPct = openVal ? ((ptData.v - openVal) / openVal) * 100 : 0;
       const sign = diffPct >= 0 ? '+' : '';
@@ -2675,17 +2818,20 @@ export function attachMarket(card, item, ctx, expanded = false) {
       tip.hidden = false;
 
       const pxX = (cx / vbW) * rect.width;
-      const tipW = tip.offsetWidth || 120;
-      const left = Math.max(4, Math.min(rect.width - tipW - 4, pxX - tipW / 2));
+      const tipW = tip.offsetWidth || 128;
+      const left = Math.max(6, Math.min(rect.width - tipW - 6, pxX - tipW / 2));
       tip.style.left = `${left}px`;
       tip.style.top = isExp ? '6px' : '2px';
     };
 
     const onLeave = () => {
-      vLine.setAttribute('opacity', '0');
-      if (hLine) hLine.setAttribute('opacity', '0');
-      dot.setAttribute('opacity', '0');
-      tip.hidden = true;
+      const svg = chartWrap.querySelector('svg');
+      const tip = chartWrap.querySelector('.mk-tooltip');
+      svg?.querySelector('.mk-xhair-v')?.setAttribute('opacity', '0');
+      svg?.querySelector('.mk-xhair-h')?.setAttribute('opacity', '0');
+      svg?.querySelector('.mk-xhair-dot')?.setAttribute('opacity', '0');
+      svg?.querySelector('.mk-hover-tag')?.setAttribute('opacity', '0');
+      if (tip) tip.hidden = true;
     };
 
     chartWrap.addEventListener('pointermove', onMove);

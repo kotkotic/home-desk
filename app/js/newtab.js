@@ -777,7 +777,7 @@ function injectExpandBtn(card, item) {
   expBtn.innerHTML = EXPAND_ICON;
   expBtn.addEventListener('click', (e) => { e.stopPropagation(); openExpandModal(item); });
 
-  const hdr = card.querySelector('.mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
+  const hdr = card.querySelector('.yp-head-actions, .mood-nav-right, .mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
   if (hdr) {
     hdr.appendChild(expBtn);
   } else {
@@ -867,12 +867,12 @@ function renderCardContent(item, expanded = false) {
     const [text, who] = quoteOfDay(item.offset || 0);
     return `<div class="quote-wrap"><div class="quote-mark">“</div><blockquote class="quote-text">${esc(text)}</blockquote><div class="quote-foot"><span class="quote-by">— ${esc(who)}</span><button type="button" class="quote-next" title="Следующая цитата">↻</button></div></div>`;
   }
-  if (item.type === 'progress') return progressContent(item);
+  if (item.type === 'progress') return progressContent(item, expanded);
   if (item.type === 'weather') return renderWeather(item);
   if (item.type === 'search') return searchContent(item);
   if (item.type === 'kanban') return kanbanContent(item, expanded);
   if (item.type === 'minifolder') return minifolderContent(item);
-  if (item.type === 'moodtracker') return moodTrackerContent(item);
+  if (item.type === 'moodtracker') return moodTrackerContent(item, expanded);
   if (item.type === 'coinflip') return coinFlipContent(item);
   if (item.type === 'colorpicker') return renderColorPicker(item);
   if (item.type === 'calendar') return renderCalendar(item, expanded);
@@ -984,8 +984,8 @@ function clockParts(item, d = new Date()) {
 
 // ---------- Progress ----------
 const BAR_NAMES = { day: 'День', week: 'Неделя', month: 'Месяц', year: 'Год' };
+const utcDay = (y, m, d) => Date.UTC(y, m, d) / 86400000;
 function periodProgress(now = new Date()) {
-  const utcDay = (y, m, d) => Date.UTC(y, m, d) / 86400000;
   const dayFrac = (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
   const y = now.getFullYear(), m = now.getMonth();
   const daysInYear = utcDay(y + 1, 0, 1) - utcDay(y, 0, 1);
@@ -1075,26 +1075,295 @@ function calendarEventProgress(ev, now = new Date()) {
   };
 }
 
-function progressContent(item) {
-  const showEvents = item.showEvents !== false;
-  const now = new Date();
-  const evRowsData = showEvents
-    ? collectCalendarEvents()
-        .map((ev) => calendarEventProgress(ev, now))
-        .filter(Boolean)
-        .sort((a, b) => a.targetTs - b.targetTs)
-        .slice(0, 3)
-    : [];
+const MONTH_SHORT_RU = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+const MONTH_FULL_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const MONTH_GEN_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONTH_INITIAL_RU = ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д'];
+const WEEKDAYS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-  const evRows = evRowsData.map((ev) => {
+function isoWeekNumber(d) {
+  const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = tmp.getUTCDay() || 7;
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+}
+
+function collectProgressEvents(item, now) {
+  const showEvents = item.showEvents !== false;
+  const raw = [];
+  if (showEvents) {
+    for (const ev of collectCalendarEvents()) {
+      raw.push({ ...ev, _custom: false });
+    }
+  }
+  if (Array.isArray(item.customGoals)) {
+    for (const g of item.customGoals) {
+      if (g && g.date && g.title) raw.push({ ...g, _custom: true });
+    }
+  }
+  const seen = new Set();
+  const list = [];
+  for (const ev of raw) {
+    const p = calendarEventProgress(ev, now);
+    if (!p) continue;
+    const key = ev._custom ? `cg:${ev.id}` : p.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({ ...p, custom: !!ev._custom, goalId: ev.id || '' });
+  }
+  list.sort((a, b) => a.targetTs - b.targetTs);
+  return list;
+}
+
+function buildYearPulseHtml(now) {
+  const y = now.getFullYear();
+  const curM = now.getMonth();
+  const curD = now.getDate();
+  const daysInYear = utcDay(y + 1, 0, 1) - utcDay(y, 0, 1);
+  const dayOfYear = (utcDay(y, curM, curD) - utcDay(y, 0, 1)) + 1;
+  const leftDays = Math.max(0, daysInYear - dayOfYear);
+
+  const cols = MONTH_INITIAL_RU.map((ltr, idx) => {
+    const dim = new Date(y, idx + 1, 0).getDate();
+    let pct = 0;
+    let stateCls = 'future';
+    if (idx < curM) {
+      pct = 100;
+      stateCls = 'past';
+    } else if (idx === curM) {
+      pct = Math.min(100, Math.max(4, Math.round(((curD - 1 + (now.getHours() / 24)) / dim) * 100)));
+      stateCls = 'current';
+    }
+    const tip = idx < curM
+      ? `${MONTH_FULL_RU[idx]} — завершён (${dim} дн.)`
+      : idx === curM
+        ? `${MONTH_FULL_RU[idx]} — ${pct}% (${curD} из ${dim} дн.)`
+        : `${MONTH_FULL_RU[idx]} — впереди (${dim} дн.)`;
+    return `<div class="yp-mcol ${stateCls}" title="${esc(tip)}">
+      <div class="yp-mbar-well"><span class="yp-mbar-fill" style="height:${pct}%"></span></div>
+      <span class="yp-mlbl">${ltr}</span>
+    </div>`;
+  }).join('');
+
+  return `<div class="yp-pulse" aria-label="Ритм года по месяцам">
+    <div class="yp-pulse-head">
+      <span class="yp-pulse-title">Ритм ${y}</span>
+      <span class="yp-pulse-meta">День <b>${dayOfYear}</b>/${daysInYear} · ост. ${leftDays} д.</span>
+    </div>
+    <div class="yp-pulse-grid">${cols}</div>
+  </div>`;
+}
+
+function renderExpandedProgress(item, now, evList, prog, bars) {
+  const y = now.getFullYear();
+  const curM = now.getMonth();
+  const curD = now.getDate();
+  const quarter = Math.floor(curM / 3) + 1;
+  const wk = isoWeekNumber(now);
+  const daysInYear = utcDay(y + 1, 0, 1) - utcDay(y, 0, 1);
+  const dayOfYear = (utcDay(y, curM, curD) - utcDay(y, 0, 1)) + 1;
+  const leftDays = Math.max(0, daysInYear - dayOfYear);
+
+  // Quarter progress
+  const qStartM = (quarter - 1) * 3;
+  const qDays = utcDay(y, qStartM + 3, 1) - utcDay(y, qStartM, 1);
+  const qInto = utcDay(y, curM, curD) - utcDay(y, qStartM, 1);
+  const qPct = Math.min(100, Math.max(1, Math.round(((qInto + (now.getHours() / 24)) / qDays) * 100)));
+
+  const ringR = 25;
+  const ringC = +(2 * Math.PI * ringR).toFixed(2);
+  const allBars = bars.length ? bars : ['day', 'week', 'month', 'year'];
+  const subDetail = {
+    day: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} · ${curD} ${MONTH_GEN_RU[curM]}`,
+    week: `Неделя ${wk} из 52 · Пн–Вс`,
+    month: `${MONTH_FULL_RU[curM]} · ${curD} из ${new Date(y, curM + 1, 0).getDate()} дн.`,
+    year: `${y} · день ${dayOfYear} из ${daysInYear}`,
+  };
+
+  const horizonCards = allBars.map((k) => {
+    const p = prog[k];
+    const pctNum = Math.floor(p.pct * 100);
+    const dashOff = +(ringC * (1 - p.pct)).toFixed(2);
+    return `<div class="yp-exp-card yp-row" data-k="${k}">
+      <div class="yp-exp-ring">
+        <svg viewBox="0 0 60 60">
+          <circle class="yp-ring-bg" cx="30" cy="30" r="${ringR}"/>
+          <circle class="yp-ring-fg" cx="30" cy="30" r="${ringR}" stroke-dasharray="${ringC}" stroke-dashoffset="${dashOff}"/>
+        </svg>
+        <b class="yp-pct">${pctNum}%</b>
+      </div>
+      <div class="yp-exp-info">
+        <div class="yp-exp-info-top">
+          <span class="yp-exp-name">${BAR_NAMES[k]}</span>
+          <span class="yp-exp-rem yp-left">${p.label}</span>
+        </div>
+        <div class="yp-exp-sub">${esc(subDetail[k] || '')}</div>
+        <div class="yp-track" role="progressbar" aria-valuenow="${pctNum}" aria-valuemin="0" aria-valuemax="100">
+          <div class="yp-fill" style="width:${(p.pct * 100).toFixed(1)}%"></div>
+          <span class="yp-tick" style="left:25%"></span>
+          <span class="yp-tick" style="left:50%"></span>
+          <span class="yp-tick" style="left:75%"></span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // 12-month telemetry bars
+  const monthCols = MONTH_SHORT_RU.map((lbl, idx) => {
+    const dim = new Date(y, idx + 1, 0).getDate();
+    let pct = 0, cls = 'future';
+    if (idx < curM) { pct = 100; cls = 'past'; }
+    else if (idx === curM) { pct = Math.min(100, Math.max(4, Math.round(((curD - 1 + now.getHours() / 24) / dim) * 100))); cls = 'current'; }
+    return `<div class="yp-exp-mcol ${cls}" title="${esc(MONTH_FULL_RU[idx])}: ${pct}% (${dim} дн.)">
+      <span class="yp-exp-mpct">${cls === 'current' ? `${pct}%` : ''}</span>
+      <div class="yp-exp-mwell"><span class="yp-exp-mfill" style="height:${pct}%"></span></div>
+      <span class="yp-exp-mlbl">${lbl}</span>
+    </div>`;
+  }).join('');
+
+  // Right column: All goals & events + inline composer
+  const defDate = todayStr(new Date(y, curM, curD + 7));
+  const goalsHtml = evList.length ? evList.map((ev, idx) => {
     const dtFmt = ev.date.split('-').reverse().join('.') + (ev.time ? ` ${ev.time}` : '');
     const pctNum = Math.round(ev.pct * 100);
-    return `<div class="yp-row yp-ev-row" data-ev="${esc(ev.id)}" title="${esc(ev.title)} · ${esc(dtFmt)}">
+    const smallR = 17, smallC = +(2 * Math.PI * smallR).toFixed(2);
+    const smallOff = +(smallC * (1 - ev.pct)).toFixed(2);
+    const delBtn = ev.custom
+      ? `<button type="button" class="yp-goal-del" data-goal-del="${esc(ev.goalId)}" title="Удалить цель" aria-label="Удалить цель">✕</button>`
+      : `<span class="yp-src-tag">Календарь</span>`;
+    return `<div class="yp-exp-goal yp-row yp-ev-row${idx === 0 ? ' is-hero' : ''}" data-ev="${esc(ev.id)}">
+      <div class="yp-exp-goal-main">
+        <div class="yp-exp-goal-top">
+          <span class="yp-exp-goal-title">${esc(ev.title)}</span>
+          ${delBtn}
+        </div>
+        <div class="yp-exp-goal-meta">
+          <span>${esc(dtFmt)}</span>
+          <span class="yp-left">${esc(ev.label)}</span>
+        </div>
+        <div class="yp-track" role="progressbar" aria-valuenow="${pctNum}" aria-valuemin="0" aria-valuemax="100">
+          <div class="yp-fill yp-ev-fill" style="width:${(ev.pct * 100).toFixed(1)}%"></div>
+        </div>
+      </div>
+      <div class="yp-ring-box" aria-hidden="true">
+        <svg class="yp-ring-svg" viewBox="0 0 42 42">
+          <circle class="yp-ring-bg" cx="21" cy="21" r="${smallR}"/>
+          <circle class="yp-ring-fg" cx="21" cy="21" r="${smallR}" stroke-dasharray="${smallC}" stroke-dashoffset="${smallOff}"/>
+        </svg>
+        <b class="yp-ring-pct yp-pct">${pctNum}%</b>
+      </div>
+    </div>`;
+  }).join('') : `<div class="yp-exp-empty">Пока нет целей и ближайших событий.<br>Добавь личный дедлайн выше — он синхронизируется с мини-виджетом.</div>`;
+
+  return `<div class="yp-exp-studio">
+    <div class="yp-exp-left">
+      <div class="yp-exp-kpi-bar">
+        <div class="yp-exp-kpi"><span>Прошло в ${y}</span><b>${dayOfYear} дн.</b></div>
+        <div class="yp-exp-kpi"><span>Осталось</span><b>${leftDays} дн.</b></div>
+        <div class="yp-exp-kpi"><span>Квартал Q${quarter}</span><b>${qPct}%</b></div>
+        <div class="yp-exp-kpi"><span>Неделя</span><b>${wk} / 52</b></div>
+      </div>
+      <div class="yp-exp-grid">${horizonCards}</div>
+      <div class="yp-exp-pulse">
+        <div class="yp-exp-pulse-head">
+          <span>Ритм ${y} по месяцам</span>
+          <span class="yp-exp-qmarks">Q1 · Q2 · Q3 · Q4</span>
+        </div>
+        <div class="yp-exp-mgrid">${monthCols}</div>
+      </div>
+    </div>
+    <aside class="yp-exp-right">
+      <div class="yp-exp-rhead">
+        <span>Цели и события</span>
+        <span class="yp-badge">${evList.length}</span>
+      </div>
+      <form class="yp-add-form yp-exp-add" novalidate>
+        <input type="text" class="yp-add-title" placeholder="Новая цель или дедлайн…" maxlength="60" aria-label="Название цели" required>
+        <input type="date" class="yp-add-date" value="${defDate}" min="${todayStr(now)}" aria-label="Дата дедлайна" required>
+        <button type="submit" class="yp-add-ok" title="Добавить цель" aria-label="Добавить цель">+</button>
+      </form>
+      <div class="yp-exp-goals-list">${goalsHtml}</div>
+    </aside>
+  </div>`;
+}
+
+function progressContent(item, expanded = false) {
+  const now = new Date();
+  const evList = collectProgressEvents(item, now);
+  const showTime = item.showTimeProgress === true;
+  const bars = (Array.isArray(item.bars) && item.bars.length ? item.bars : ['day', 'week', 'month', 'year']).filter((k) => BAR_NAMES[k]);
+  const prog = periodProgress(now);
+
+  if (expanded) {
+    return renderExpandedProgress(item, now, evList, prog, bars);
+  }
+
+  const quarter = Math.floor(now.getMonth() / 3) + 1;
+  const wk = isoWeekNumber(now);
+  const adding = !!item._addingGoal;
+
+  const periodSub = {
+    day: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    week: `Нед. ${wk}`,
+    month: MONTH_SHORT_RU[now.getMonth()],
+    year: String(now.getFullYear()),
+  };
+
+  // Hero primary goal + secondary goals
+  const heroEv = evList[0] || null;
+  const restEvs = evList.slice(1, 3);
+  const ringR = 17;
+  const ringC = +(2 * Math.PI * ringR).toFixed(2);
+
+  let heroHtml = '';
+  if (heroEv) {
+    const dtFmt = heroEv.date.split('-').reverse().join('.') + (heroEv.time ? ` ${heroEv.time}` : '');
+    const pctNum = Math.round(heroEv.pct * 100);
+    const dashOffset = +(ringC * (1 - heroEv.pct)).toFixed(2);
+    const delBtn = heroEv.custom
+      ? `<button type="button" class="yp-goal-del" data-goal-del="${esc(heroEv.goalId)}" title="Удалить цель" aria-label="Удалить цель">✕</button>`
+      : '';
+    heroHtml = `<div class="yp-hero yp-row yp-ev-row" data-ev="${esc(heroEv.id)}" title="${esc(heroEv.title)} · ${esc(dtFmt)}">
+      <div class="yp-hero-main">
+        <div class="yp-hero-top">
+          <span class="yp-hero-title yp-name yp-ev-name">${esc(heroEv.title)}</span>
+          ${delBtn}
+        </div>
+        <div class="yp-hero-sub">
+          <span class="yp-hero-date">${esc(dtFmt)}</span>
+          <span class="yp-hero-left yp-left">${esc(heroEv.label)}</span>
+        </div>
+        <div class="yp-track yp-hero-track" role="progressbar" aria-valuenow="${pctNum}" aria-valuemin="0" aria-valuemax="100">
+          <div class="yp-fill yp-ev-fill" style="width:${(heroEv.pct * 100).toFixed(1)}%"></div>
+          <span class="yp-tick" style="left:25%"></span>
+          <span class="yp-tick" style="left:50%"></span>
+          <span class="yp-tick" style="left:75%"></span>
+        </div>
+      </div>
+      <div class="yp-ring-box" aria-hidden="true">
+        <svg class="yp-ring-svg" viewBox="0 0 42 42">
+          <circle class="yp-ring-bg" cx="21" cy="21" r="${ringR}"/>
+          <circle class="yp-ring-fg" cx="21" cy="21" r="${ringR}" stroke-dasharray="${ringC}" stroke-dashoffset="${dashOffset}"/>
+        </svg>
+        <b class="yp-ring-pct yp-pct">${pctNum}%</b>
+      </div>
+    </div>`;
+  }
+
+  const secondaryEvHtml = restEvs.map((ev) => {
+    const dtFmt = ev.date.split('-').reverse().join('.') + (ev.time ? ` ${ev.time}` : '');
+    const pctNum = Math.round(ev.pct * 100);
+    const delBtn = ev.custom
+      ? `<button type="button" class="yp-goal-del" data-goal-del="${esc(ev.goalId)}" title="Удалить цель" aria-label="Удалить цель">✕</button>`
+      : '';
+    return `<div class="yp-row yp-ev-row yp-ev-sub" data-ev="${esc(ev.id)}" title="${esc(ev.title)} · ${esc(dtFmt)}">
       <div class="yp-row-head">
         <span class="yp-name yp-ev-name">${esc(ev.title)}</span>
         <span class="yp-meta">
           <span class="yp-left">${esc(ev.label)}</span>
           <b class="yp-pct">${pctNum}%</b>
+          ${delBtn}
         </span>
       </div>
       <div class="yp-track" role="progressbar" aria-valuenow="${pctNum}" aria-valuemin="0" aria-valuemax="100">
@@ -1103,14 +1372,20 @@ function progressContent(item) {
     </div>`;
   }).join('');
 
-  const showTime = item.showTimeProgress === true;
-  const bars = (Array.isArray(item.bars) && item.bars.length ? item.bars : ['day', 'week', 'month', 'year']).filter((k) => BAR_NAMES[k]);
-  const prog = showTime ? periodProgress(now) : null;
-  const timeRows = showTime ? bars.map((k) => {
+  // Quick-add custom goal form
+  const defDate = todayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7));
+  const addFormHtml = adding ? `<form class="yp-add-form" novalidate>
+    <input type="text" class="yp-add-title" placeholder="Название цели…" maxlength="60" aria-label="Название цели" required>
+    <input type="date" class="yp-add-date" value="${defDate}" min="${todayStr(now)}" aria-label="Дата дедлайна" required>
+    <button type="submit" class="yp-add-ok" title="Сохранить цель" aria-label="Сохранить">✓</button>
+  </form>` : '';
+
+  // Time gauges (2x2 tactile Bento grid on tall/medium cards, compact 1-line rows on small cards)
+  const timeCardsHtml = showTime ? `<div class="yp-gauges" data-count="${bars.length}">${bars.map((k) => {
     const p = prog[k];
     const pctNum = Math.floor(p.pct * 100);
-    return `<div class="yp-row yp-time-row" data-k="${k}">
-      <div class="yp-row-head">
+    return `<div class="yp-row yp-time-row yp-gauge" data-k="${k}">
+      <div class="yp-row-head yp-gauge-head">
         <span class="yp-name">${BAR_NAMES[k]}</span>
         <span class="yp-meta">
           <span class="yp-left">${p.label}</span>
@@ -1119,15 +1394,43 @@ function progressContent(item) {
       </div>
       <div class="yp-track" role="progressbar" aria-valuenow="${pctNum}" aria-valuemin="0" aria-valuemax="100">
         <div class="yp-fill" style="width:${(p.pct * 100).toFixed(1)}%"></div>
+        <span class="yp-tick" style="left:50%"></span>
+      </div>
+      <div class="yp-gauge-foot">
+        <span class="yp-gauge-sub">${esc(periodSub[k] || '')}</span>
+        <span class="yp-gauge-rem">${p.label}</span>
       </div>
     </div>`;
-  }).join('') : '';
+  }).join('')}</div>` : '';
 
-  const modeClass = evRows && timeRows ? 'yp-mode-mixed' : (timeRows ? 'yp-mode-time' : 'yp-mode-events');
-  const totalRows = evRowsData.length + (showTime ? bars.length : 0);
-  const divider = evRows && timeRows ? '<div class="yp-divider" aria-hidden="true"></div>' : '';
-  const emptyHtml = !evRows && !timeRows ? '<div class="yp-empty">Нет предстоящих событий</div>' : '';
-  return `<div class="yp-wrap ${modeClass}" data-rows="${totalRows}">${titleOf(item)}<div class="yp-list">${evRows}${divider}${timeRows}${emptyHtml}</div></div>`;
+  const pulseHtml = showTime ? buildYearPulseHtml(now) : '';
+  const hasEvents = Boolean(heroHtml);
+  const modeClass = hasEvents && showTime ? 'yp-mode-mixed' : (showTime ? 'yp-mode-time' : 'yp-mode-events');
+  const totalRows = evList.length + (showTime ? bars.length : 0);
+  const emptyHtml = !hasEvents && !showTime && !adding
+    ? `<div class="yp-empty"><span>Нет активных целей</span><button type="button" class="yp-empty-btn">+ Добавить цель</button></div>`
+    : '';
+
+  const lbl = item.label || 'Прогресс';
+  return `<div class="yp-wrap yp-v2 ${modeClass}" data-rows="${totalRows}">
+    <div class="yp-head">
+      <div class="yp-head-left">
+        <span class="title">${esc(lbl)}</span>
+        <span class="yp-badge">Q${quarter} · W${wk}</span>
+      </div>
+      <div class="yp-head-actions">
+        <button type="button" class="yp-add-btn${adding ? ' active' : ''}" title="${adding ? 'Закрыть форму' : 'Добавить свою цель'}" aria-label="${adding ? 'Закрыть форму' : 'Добавить цель'}">${adding ? '✕' : '+'}</button>
+      </div>
+    </div>
+    ${addFormHtml}
+    <div class="yp-body">
+      ${heroHtml}
+      ${secondaryEvHtml}
+      ${timeCardsHtml}
+      ${pulseHtml}
+      ${emptyHtml}
+    </div>
+  </div>`;
 }
 
 // ---------- Calculator ----------
@@ -1686,63 +1989,281 @@ const MOODS = [
   { level: 4, emoji: '🙂', label: 'Хорошо', color: '#48b06a' },
   { level: 5, emoji: '😄', label: 'Отлично', color: '#2bb0a6' },
 ];
-function moodStats(moods) {
+function moodStats(moods, viewYear, viewMonth) {
   const now = new Date();
-  const days = [];
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    days.push(moods[todayStr(d)] || 0);
+  const y = Number.isInteger(viewYear) ? viewYear : now.getFullYear();
+  const m = Number.isInteger(viewMonth) ? viewMonth : now.getMonth();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const counts = [0, 0, 0, 0, 0];
+  let sum = 0, logged = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const v = moods[key] || 0;
+    if (v >= 1 && v <= 5) {
+      sum += v;
+      logged++;
+      counts[v - 1]++;
+    }
   }
-  const seen = days.filter((v) => v > 0);
-  const avg = seen.length ? seen.reduce((a, b) => a + b, 0) / seen.length : 0;
+  const avg = logged ? sum / logged : 0;
+
   let streak = 0;
   for (let i = 0; i < 365; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
     if (!moods[todayStr(d)]) break;
     streak++;
   }
-  return { avg, streak };
+  return { avg, logged, daysInMonth, streak, counts };
 }
-function moodTrackerContent(item) {
-  if (!item.moods || typeof item.moods !== 'object') item.moods = {};
-  const today = todayStr();
+
+function buildMoodTrendSvg(moods, viewY, viewM) {
+  const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+  const pts = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const v = moods[key] || 0;
+    if (v >= 1 && v <= 5) pts.push({ d, v });
+  }
+  if (pts.length < 2) {
+    return `<div class="mood-trend-empty">Отметь минимум 2 дня в этом месяце, чтобы увидеть кривую настроения</div>`;
+  }
+  const w = 280, h = 74, pl = 8, pr = 8, pt = 10, pb = 14;
+  const cw = w - pl - pr, ch = h - pt - pb;
+  const coords = pts.map((p) => ({
+    x: pl + ((p.d - 1) / Math.max(1, daysInMonth - 1)) * cw,
+    y: pt + (1 - (p.v - 1) / 4) * ch,
+    v: p.v,
+    d: p.d,
+  }));
+  const poly = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const dots = coords.map((c) => {
+    const mo = MOODS[c.v - 1];
+    return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.2" fill="${mo.color}" stroke="var(--surface)" stroke-width="1.2"><title>${c.d} число — ${mo.label}</title></circle>`;
+  }).join('');
+  return `<svg class="mood-trend-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+    <line x1="${pl}" y1="${pt}" x2="${pl + cw}" y2="${pt}" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" opacity="0.5"/>
+    <line x1="${pl}" y1="${pt + ch / 2}" x2="${pl + cw}" y2="${pt + ch / 2}" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" opacity="0.5"/>
+    <line x1="${pl}" y1="${pt + ch}" x2="${pl + cw}" y2="${pt + ch}" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" opacity="0.5"/>
+    <polyline points="${poly}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+    ${dots}
+  </svg>`;
+}
+
+function renderExpandedMood(item, now, today, viewY, viewM) {
+  if (!item.moodNotes || typeof item.moodNotes !== 'object') item.moodNotes = {};
+  const curY = now.getFullYear(), curM = now.getMonth();
+  const isCurrentMonth = viewY === curY && viewM === curM;
+  const viewMode = item._expView === 'year' ? 'year' : 'month';
   const activeDate = item._selDate || today;
   const activeMood = item.moods[activeDate] || 0;
-  const btns = MOODS.map((m) =>
-    `<button type="button" class="mood-btn${activeMood === m.level ? ' active' : ''}" data-mood="${m.level}" style="--mood-color:${m.color}" title="${m.label}${activeMood === m.level ? ' (нажми ещё раз, чтобы сбросить)' : ''}" aria-label="${m.label}"><span class="mood-emoji" aria-hidden="true">${m.emoji}</span></button>`
+  const activeNote = item.moodNotes[activeDate] || '';
+  const moodOf = (lvl) => MOODS.find((x) => x.level === lvl) || null;
+
+  const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+  const offset = (new Date(viewY, viewM, 1).getDay() + 6) % 7;
+  const stats = moodStats(item.moods, viewY, viewM);
+
+  // Format selected date nicely
+  const [sy, sm, sd] = activeDate.split('-').map(Number);
+  const selObj = new Date(sy || curY, (sm || curM + 1) - 1, sd || now.getDate());
+  const dowFull = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'][selObj.getDay()];
+  const selTitle = `${dowFull}, ${selObj.getDate()} ${MONTH_GEN_RU[selObj.getMonth()]} ${selObj.getFullYear()}`;
+
+  let mainCanvas = '';
+  if (viewMode === 'month') {
+    const wkHead = WEEKDAYS_RU.map((w, i) =>
+      `<span class="mood-exp-wk${i >= 5 ? ' is-wknd' : ''}">${w}</span>`
+    ).join('');
+    let cells = '';
+    for (let i = 0; i < offset; i++) cells += '<div class="mood-exp-cell empty"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const mo = moodOf(item.moods[key] || 0);
+      const hasNote = Boolean((item.moodNotes[key] || '').trim());
+      const isToday = key === today;
+      const isSel = key === activeDate;
+      const isFuture = key > today;
+      const cls = ['mood-exp-cell', isToday ? 'today' : '', isSel ? 'selected' : '', mo ? 'has-mood' : '', isFuture ? 'is-future' : ''].filter(Boolean).join(' ');
+      cells += `<button type="button" class="${cls}" data-date="${key}"${mo ? ` style="--mc:${mo.color}"` : ''}>
+        <span class="mood-exp-dnum">${d}</span>
+        <span class="mood-exp-demoji">${mo ? mo.emoji : ''}</span>
+        ${hasNote ? '<span class="mood-exp-ndot" title="Есть заметка"></span>' : ''}
+      </button>`;
+    }
+    mainCanvas = `<div class="mood-exp-wk-row">${wkHead}</div>
+      <div class="mood-exp-grid">${cells}</div>`;
+  } else {
+    // Year-in-Pixels 12-month heatmap
+    const rows = MONTH_SHORT_RU.map((mLbl, mi) => {
+      const dim = new Date(viewY, mi + 1, 0).getDate();
+      let dots = '';
+      for (let d = 1; d <= 31; d++) {
+        if (d > dim) {
+          dots += '<span class="mood-yp-px empty"></span>';
+          continue;
+        }
+        const key = `${viewY}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const mo = moodOf(item.moods[key] || 0);
+        const isToday = key === today;
+        const tip = `${String(d).padStart(2, '0')}.${String(mi + 1).padStart(2, '0')}.${viewY}${mo ? ` — ${mo.emoji} ${mo.label}` : ''}`;
+        dots += `<button type="button" class="mood-yp-px${mo ? ' has-mood' : ''}${isToday ? ' today' : ''}" data-date="${key}" data-jump-month="${mi}" title="${esc(tip)}"${mo ? ` style="--mc:${mo.color}"` : ''}></button>`;
+      }
+      return `<div class="mood-yp-row">
+        <button type="button" class="mood-yp-mlbl${mi === viewM ? ' active' : ''}" data-jump-month="${mi}">${mLbl}</button>
+        <div class="mood-yp-pixels">${dots}</div>
+      </div>`;
+    }).join('');
+    mainCanvas = `<div class="mood-yp-wrap">${rows}</div>`;
+  }
+
+  const pickerBtns = MOODS.map((mo) =>
+    `<button type="button" class="mood-exp-pick${activeMood === mo.level ? ' active' : ''}" data-mood="${mo.level}" style="--mood-color:${mo.color}">
+      <span class="mood-exp-pick-em">${mo.emoji}</span>
+      <span class="mood-exp-pick-lbl">${mo.label}</span>
+    </button>`
   ).join('');
+
+  const breakdownRows = [...MOODS].reverse().map((mo) => {
+    const cnt = stats.counts[mo.level - 1] || 0;
+    const pct = stats.logged ? Math.round((cnt / stats.logged) * 100) : 0;
+    return `<div class="mood-bd-row">
+      <span class="mood-bd-em">${mo.emoji}</span>
+      <span class="mood-bd-lbl">${mo.label}</span>
+      <div class="mood-bd-track"><span class="mood-bd-fill" style="width:${pct}%;background:${mo.color}"></span></div>
+      <span class="mood-bd-val">${cnt}</span>
+    </div>`;
+  }).join('');
+
+  const headerTitle = viewMode === 'year' ? `${viewY} год` : `${MONTH_FULL_RU[viewM]} ${viewY}`;
+
+  return `<div class="mood-exp-studio">
+    <div class="mood-exp-left">
+      <div class="mood-exp-bar">
+        <div class="mood-exp-nav">
+          <button type="button" class="mood-nav-btn" data-mnav="${viewMode === 'year' ? '-12' : '-1'}" title="Назад">‹</button>
+          <span class="mood-exp-title">${esc(headerTitle)}</span>
+          <button type="button" class="mood-nav-btn" data-mnav="${viewMode === 'year' ? '12' : '1'}" title="Вперёд">›</button>
+          ${!isCurrentMonth ? '<button type="button" class="mood-exp-today" data-mnav="0">Сегодня</button>' : ''}
+        </div>
+        <div class="mood-exp-seg" role="tablist">
+          <button type="button" class="mood-exp-tab${viewMode === 'month' ? ' active' : ''}" data-mview="month">Месяц</button>
+          <button type="button" class="mood-exp-tab${viewMode === 'year' ? ' active' : ''}" data-mview="year">Год</button>
+        </div>
+      </div>
+      ${mainCanvas}
+    </div>
+    <aside class="mood-exp-right">
+      <div class="mood-exp-panel">
+        <div class="mood-exp-phead">
+          <span class="mood-exp-date">${esc(selTitle)}</span>
+          ${activeMood ? '<button type="button" class="mood-clear-btn" title="Сбросить отметку">✕</button>' : ''}
+        </div>
+        <div class="mood-exp-picks">${pickerBtns}</div>
+        <textarea class="mood-exp-note" rows="2" maxlength="240" placeholder="Короткая заметка о дне…">${esc(activeNote)}</textarea>
+      </div>
+
+      <div class="mood-exp-kpis">
+        <div class="mood-exp-kpi"><span>Среднее</span><b>${stats.avg.toFixed(1)}</b></div>
+        <div class="mood-exp-kpi"><span>Отмечено</span><b>${stats.logged}/${stats.daysInMonth}</b></div>
+        <div class="mood-exp-kpi"><span>Серия</span><b>${stats.streak} д.</b></div>
+      </div>
+
+      <div class="mood-exp-panel">
+        <div class="mood-exp-phead"><span>Динамика за ${esc(MONTH_FULL_RU[viewM].toLowerCase())}</span></div>
+        ${buildMoodTrendSvg(item.moods, viewY, viewM)}
+        <div class="mood-bd-list">${breakdownRows}</div>
+      </div>
+    </aside>
+  </div>`;
+}
+
+function moodTrackerContent(item, expanded = false) {
+  if (!item.moods || typeof item.moods !== 'object') item.moods = {};
+  const now = new Date();
+  const today = todayStr(now);
+  const curY = now.getFullYear();
+  const curM = now.getMonth();
+
+  const viewY = Number.isInteger(item._viewYear) ? item._viewYear : curY;
+  const viewM = Number.isInteger(item._viewMonth) ? item._viewMonth : curM;
+
+  if (expanded) {
+    return renderExpandedMood(item, now, today, viewY, viewM);
+  }
+
+  const isCurrentMonth = viewY === curY && viewM === curM;
+  const activeDate = item._selDate || today;
+  const activeMood = item.moods[activeDate] || 0;
+
+  const btns = MOODS.map((mo) =>
+    `<button type="button" class="mood-btn${activeMood === mo.level ? ' active' : ''}" data-mood="${mo.level}" style="--mood-color:${mo.color}" title="${mo.label}${activeMood === mo.level ? ' (нажми ещё раз, чтобы сбросить)' : ''}" aria-label="${mo.label}"><span class="mood-emoji" aria-hidden="true">${mo.emoji}</span></button>`
+  ).join('');
+
   const clearBtn = activeMood
     ? `<button type="button" class="mood-clear-btn" title="Сбросить отметку за ${activeDate === today ? 'сегодня' : activeDate.slice(5).split('-').reverse().join('.')}" aria-label="Сбросить отметку">✕</button>`
     : '';
 
-  const now = new Date();
-  const y = now.getFullYear(), m = now.getMonth();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+  const offset = (new Date(viewY, viewM, 1).getDay() + 6) % 7;
   const moodOf = (lvl) => MOODS.find((x) => x.level === lvl) || null;
+
+  const wkHead = WEEKDAYS_RU.map((w, i) =>
+    `<span class="mood-wk${i >= 5 ? ' is-wknd' : ''}">${w}</span>`
+  ).join('');
+
   let cal = '';
   for (let i = 0; i < offset; i++) cal += '<div class="mood-day empty"></div>';
   for (let d = 1; d <= daysInMonth; d++) {
-    const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const key = `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const mo = moodOf(item.moods[key] || 0);
     const isToday = key === today;
     const isSel = key === activeDate;
-    const cls = ['mood-day', isToday ? 'today' : '', isSel ? 'selected' : '', mo ? 'has-mood' : ''].filter(Boolean).join(' ');
+    const isFuture = key > today;
+    const cls = ['mood-day', isToday ? 'today' : '', isSel ? 'selected' : '', mo ? 'has-mood' : '', isFuture ? 'is-future' : ''].filter(Boolean).join(' ');
+    const dtLabel = `${String(d).padStart(2, '0')}.${String(viewM + 1).padStart(2, '0')}.${viewY}`;
     const tip = mo
-      ? `${String(d).padStart(2, '0')}.${String(m + 1).padStart(2, '0')} — ${mo.emoji} ${mo.label} (клик — сбросить)`
-      : `${String(d).padStart(2, '0')}.${String(m + 1).padStart(2, '0')} — выбрать день`;
+      ? `${dtLabel} — ${mo.emoji} ${mo.label}${isSel ? ' (клик ещё раз — сбросить)' : ' (клик — выбрать)'}`
+      : `${dtLabel} — выбрать день`;
     cal += `<button type="button" class="${cls}" data-date="${key}" title="${esc(tip)}"${mo ? ` style="--mc:${mo.color}"` : ''}><span>${d}</span></button>`;
   }
+
   const moodRows = Math.max(5, Math.ceil((offset + daysInMonth) / 7));
-  const stats = moodStats(item.moods);
-  const selLbl = activeDate === today ? 'Настроение' : `День ${activeDate.slice(5).split('-').reverse().join('.')}`;
-  return `<div class="mood-wrap">
-    <div class="mood-head">
-      <span class="mood-q">${esc(selLbl)}</span>
-      <div class="mood-buttons">${btns}${clearBtn}</div>
+  const stats = moodStats(item.moods, viewY, viewM);
+  const monthLabel = `${MONTH_SHORT_RU[viewM]} ${viewY}`;
+  const monthFullLabel = `${MONTH_FULL_RU[viewM]} ${viewY}`;
+  const selShort = activeDate === today ? 'Сегодня' : activeDate.slice(5).split('-').reverse().join('.');
+
+  const distSegs = stats.logged > 0
+    ? `<div class="mood-dist" title="Распределение настроения за ${esc(MONTH_FULL_RU[viewM])}">${MOODS.map((mo, i) => {
+        const c = stats.counts[i];
+        if (!c) return '';
+        const w = (c / stats.logged) * 100;
+        return `<span class="mood-dist-seg" style="width:${w.toFixed(1)}%;background:${mo.color}" title="${mo.label}: ${c} дн."></span>`;
+      }).join('')}</div>`
+    : '';
+
+  return `<div class="mood-wrap mood-v2 mood-v3">
+    <div class="mood-nav">
+      <div class="mood-nav-ctrl">
+        <button type="button" class="mood-nav-btn" data-mnav="-1" title="Предыдущий месяц" aria-label="Предыдущий месяц">‹</button>
+        <button type="button" class="mood-month-btn${isCurrentMonth ? ' is-cur' : ''}" data-mnav="0" title="${isCurrentMonth ? monthFullLabel : 'Вернуться к текущему месяцу'}"><span class="mood-mlbl-full">${esc(monthFullLabel)}</span><span class="mood-mlbl-short">${esc(monthLabel)}</span></button>
+        <button type="button" class="mood-nav-btn" data-mnav="1" title="Следующий месяц" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="mood-nav-right">
+        <span class="mood-sel-pill" title="Выбранная дата">${esc(selShort)}</span>
+      </div>
     </div>
+    <div class="mood-picker-row">
+      <div class="mood-buttons">${btns}</div>
+      ${clearBtn}
+    </div>
+    <div class="mood-wk-row" aria-hidden="true">${wkHead}</div>
     <div class="mood-calendar" style="--mood-rows:${moodRows}">${cal}</div>
-    <div class="mood-stats"><span>Ср. <b>${stats.avg.toFixed(1)}</b></span><span>Серия <b>${stats.streak} д.</b></span></div>
+    ${distSegs}
+    <div class="mood-stats">
+      <span>Ср. <b>${stats.avg.toFixed(1)}</b> <em class="mood-logged">(${stats.logged}/${stats.daysInMonth})</em></span>
+      <span>Серия <b>${stats.streak} д.</b></span>
+    </div>
   </div>`;
 }
 
@@ -2775,8 +3296,90 @@ function attachWidgets(card, item, expanded = false) {
     }));
   }
 
+  if (item.type === 'progress') {
+    card.querySelector('.yp-add-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      item._addingGoal = !item._addingGoal;
+      rerenderCard(item);
+      if (item._addingGoal) {
+        requestAnimationFrame(() => {
+          const inp = board.querySelector(`.card[data-id="${item.id}"] .yp-add-title`);
+          inp?.focus();
+        });
+      }
+    });
+
+    card.querySelector('.yp-empty-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      item._addingGoal = true;
+      rerenderCard(item);
+      requestAnimationFrame(() => {
+        const inp = board.querySelector(`.card[data-id="${item.id}"] .yp-add-title`);
+        inp?.focus();
+      });
+    });
+
+    const addForm = card.querySelector('.yp-add-form');
+    if (addForm) {
+      addForm.querySelectorAll('input').forEach((inp) => {
+        inp.addEventListener('pointerdown', (e) => e.stopPropagation());
+      });
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const titleInp = addForm.querySelector('.yp-add-title');
+        const dateInp = addForm.querySelector('.yp-add-date');
+        const title = (titleInp?.value || '').trim();
+        const date = (dateInp?.value || '').trim();
+        if (!title || !date) { titleInp?.focus(); return; }
+        pushUndo();
+        if (!Array.isArray(item.customGoals)) item.customGoals = [];
+        item.customGoals.push({
+          id: 'g_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          title,
+          date,
+          createdTs: Date.now(),
+        });
+        item._addingGoal = false;
+        saveOnly();
+        rerenderCard(item);
+      });
+    }
+
+    card.querySelectorAll('.yp-goal-del').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.goalDel;
+      if (!gid || !Array.isArray(item.customGoals)) return;
+      pushUndo();
+      item.customGoals = item.customGoals.filter((g) => g.id !== gid);
+      saveOnly();
+      rerenderCard(item);
+    }));
+  }
+
   if (item.type === 'moodtracker') {
     const targetKey = () => item._selDate || todayStr();
+
+    card.querySelectorAll('[data-mnav]').forEach((navBtn) => navBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const delta = +navBtn.dataset.mnav;
+      const now = new Date();
+      if (delta === 0) {
+        item._viewYear = now.getFullYear();
+        item._viewMonth = now.getMonth();
+        item._selDate = todayStr(now);
+      } else {
+        const curY = Number.isInteger(item._viewYear) ? item._viewYear : now.getFullYear();
+        const curM = Number.isInteger(item._viewMonth) ? item._viewMonth : now.getMonth();
+        const next = new Date(curY, curM + delta, 1);
+        item._viewYear = next.getFullYear();
+        item._viewMonth = next.getMonth();
+        const today = todayStr(now);
+        const ymPrefix = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-`;
+        item._selDate = today.startsWith(ymPrefix) ? today : `${ymPrefix}01`;
+      }
+      rerenderCard(item);
+    }));
 
     card.querySelectorAll('.mood-btn').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2804,14 +3407,58 @@ function attachWidgets(card, item, expanded = false) {
       rerenderCard(item);
     });
 
-    card.querySelectorAll('.mood-day[data-date]').forEach((dayBtn) => dayBtn.addEventListener('click', (e) => {
+    card.querySelectorAll('.mood-btn, .mood-exp-pick').forEach((b) => {
+      if (b.classList.contains('mood-btn')) return; // already bound above
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pushUndo();
+        if (!item.moods) item.moods = {};
+        const key = targetKey();
+        const lvl = +b.dataset.mood;
+        if (item.moods[key] === lvl) delete item.moods[key];
+        else item.moods[key] = lvl;
+        saveOnly();
+        rerenderCard(item);
+      });
+    });
+
+    card.querySelectorAll('[data-mview]').forEach((tb) => tb.addEventListener('click', (e) => {
+      e.stopPropagation();
+      item._expView = tb.dataset.mview;
+      rerenderCard(item);
+    }));
+
+    card.querySelectorAll('[data-jump-month]').forEach((el) => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const mi = +el.dataset.jumpMonth;
+      if (Number.isInteger(mi)) item._viewMonth = mi;
+      if (el.dataset.date) item._selDate = el.dataset.date;
+      item._expView = 'month';
+      rerenderCard(item);
+    }));
+
+    const noteArea = card.querySelector('.mood-exp-note');
+    if (noteArea) {
+      noteArea.addEventListener('pointerdown', (e) => e.stopPropagation());
+      noteArea.addEventListener('input', () => {
+        if (!item.moodNotes || typeof item.moodNotes !== 'object') item.moodNotes = {};
+        const key = targetKey();
+        const val = noteArea.value.trim();
+        if (val) item.moodNotes[key] = noteArea.value;
+        else delete item.moodNotes[key];
+        saveOnly();
+      });
+    }
+
+    card.querySelectorAll('.mood-day[data-date], .mood-exp-cell[data-date]').forEach((dayBtn) => dayBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!item.moods) item.moods = {};
       const key = dayBtn.dataset.date;
-      if (item.moods[key]) {
+      const isCompact = dayBtn.classList.contains('mood-day');
+      const wasSelected = (item._selDate || todayStr()) === key;
+      if (isCompact && wasSelected && item.moods[key]) {
         pushUndo();
         delete item.moods[key];
-        item._selDate = key;
         saveOnly();
         rerenderCard(item);
       } else {
@@ -2930,22 +3577,24 @@ function refreshLive() {
     if (item.type === 'progress') {
       const now = new Date();
       const prog = periodProgress(now);
-      const evMap = new Map(collectCalendarEvents().map((ev) => {
-        const p = calendarEventProgress(ev, now);
-        return p ? [p.id, p] : null;
-      }).filter(Boolean));
+      const evMap = new Map(collectProgressEvents(item, now).map((p) => [p.id, p]));
+      const ringC = 2 * Math.PI * 17;
       card.querySelectorAll('.yp-row').forEach((row) => {
         const p = row.dataset.ev ? evMap.get(row.dataset.ev) : prog[row.dataset.k];
         if (!p) return;
         const pct = row.querySelector('.yp-pct');
         const fill = row.querySelector('.yp-fill');
         const left = row.querySelector('.yp-left');
+        const rem = row.querySelector('.yp-gauge-rem');
+        const ringFg = row.querySelector('.yp-ring-fg');
         const pctVal = row.dataset.ev ? Math.round(p.pct * 100) : Math.floor(p.pct * 100);
         const track = row.querySelector('.yp-track');
         if (pct) pct.textContent = `${pctVal}%`;
         if (fill) fill.style.width = `${(p.pct * 100).toFixed(1)}%`;
         if (track) track.setAttribute('aria-valuenow', String(pctVal));
         if (left) left.textContent = p.label;
+        if (rem) rem.textContent = p.label;
+        if (ringFg) ringFg.setAttribute('stroke-dashoffset', (ringC * (1 - p.pct)).toFixed(2));
       });
     }
   }

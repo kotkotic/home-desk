@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Home Desk",
-  "version": "5.14.3",
+  "version": "5.16.0",
   "description": "Home Desk — личный рабочий стол в новой вкладке: Clay Studio, GTA VI Vice HUD & Liquid Glass, живые обои с OKLCH-палитрой, боковая панель, AI-поиск и 25+ виджетов",
   "permissions": [
     "storage",

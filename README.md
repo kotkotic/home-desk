@@ -8,7 +8,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome MV3" />
-    <img src="https://img.shields.io/badge/Version-5.14.3-6E5CB4?style=flat-square" alt="Version 5.14.3" />
+    <img src="https://img.shields.io/badge/Version-5.16.0-6E5CB4?style=flat-square" alt="Version 5.16.0" />
     <img src="https://img.shields.io/badge/Zero%20Dependencies-Vanilla%20JS-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="Vanilla JS" />
     <img src="https://img.shields.io/badge/Privacy-100%25%20Local-34A853?style=flat-square" alt="100% Local" />
   </p>
@@ -101,7 +101,7 @@
 
 ## Установка за 30 секунд
 
-1. Скачай свежий архив `home_desk_v5_14_3.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй в постоянную папку (например, `C:\Apps\HomeDesk`).
+1. Скачай свежий архив `home_desk_v5_16_0.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй в постоянную папку (например, `C:\Apps\HomeDesk`).
 2. Открой в браузере `chrome://extensions` (работает в Chrome, Edge, Brave, Arc, Vivaldi, Яндекс Браузере).
 3. Включи **Режим разработчика** в правом верхнем углу.
 4. Нажми **Загрузить распакованное расширение** и выбери папку с файлом `manifest.json`.

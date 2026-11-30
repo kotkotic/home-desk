@@ -227,7 +227,7 @@ export const WIDGET_CATEGORIES = [
 // Widgets that support Full-Screen / Expanded Focus Mode
 export const EXPANDABLE_TYPES = new Set([
   'kanban', 'note', 'calendar', 'habits', 'market', 'todo', 'breathing',
-  'pomodoro', 'snippets', 'ambient', 'sessions',
+  'pomodoro', 'snippets', 'ambient', 'sessions', 'progress', 'moodtracker',
 ]);
 
 // Single source of truth for widget defaults and strict minimums.
