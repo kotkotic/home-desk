@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru" data-theme="clay" data-palette="sand" data-relief="tactile" data-press="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Desk · Боковая панель</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/newtab.css">
+  <link rel="stylesheet" href="css/theme_gta6.css">
+  <link rel="stylesheet" href="css/theme_liquid.css">
+  <link rel="stylesheet" href="css/widget-previews.css">
+</head>
+<body class="is-sidepanel" data-grain="1">
+  <div id="bgBackdrop" aria-hidden="true"></div>
+  <div id="customBgLayer" aria-hidden="true" hidden>
+    <img id="customBgImg" alt="" hidden>
+    <video id="customBgVideo" muted loop playsinline disablepictureinpicture hidden></video>
+    <div id="customBgScrim"></div>
+  </div>
+  <div id="bgGrain" aria-hidden="true"></div>
+  <div id="app">
+    <header id="pagesBar" class="sidepanel-bar">
+      <div class="bar-left">
+        <div id="pageTabs" class="pill-group"></div>
+      </div>
+      <div class="bar-right">
+        <button id="openFullTabBtn" class="bar-btn icon-only" title="Открыть полную вкладку" aria-label="Открыть полную вкладку">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </button>
+      </div>
+    </header>
+    <main id="boardWrap">
+      <div id="board">
+        <div id="gridOverlay" hidden></div>
+      </div>
+    </main>
+  </div>
+  <div id="netBadgeHost" class="net-badge-host" hidden></div>
+  <div id="toastHost" aria-live="polite"></div>
+  <script type="module" src="js/newtab.js"></script>
+</body>
+</html>

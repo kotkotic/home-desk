@@ -1,0 +1,2787 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="espresso">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Каталог виджетов — Живые превью (Спринт 2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ========================================================================
+       Theme Surface Ladders (OKLCH-calibrated tinted neutrals, WCAG >= 4.5:1)
+       ======================================================================== */
+    :root,
+    [data-theme="espresso"] {
+      --desk: #171513;
+      --board: #1f1c19;
+      --surface: #272320;
+      --surface-elev: #302b27;
+      --well: #1a1715;
+      --border: rgba(242, 232, 220, 0.12);
+      --border-strong: rgba(242, 232, 220, 0.22);
+      --ink: #f3ece4;
+      --ink-muted: #b0a497;
+      --accent: #e07a52;
+      --ok: #46b87d;
+      --warn: #e09a3e;
+      --danger: #e2645d;
+      --glass-blur: 0px;
+      --bg-pattern: none;
+    }
+
+    [data-theme="sand"] {
+      --desk: #e9e3da;
+      --board: #f2ede6;
+      --surface: #faf7f2;
+      --surface-elev: #ffffff;
+      --well: #ebe5dc;
+      --border: rgba(48, 39, 31, 0.13);
+      --border-strong: rgba(48, 39, 31, 0.24);
+      --ink: #25201b;
+      --ink-muted: #665c52;
+      --accent: #c8582e;
+      --ok: #258554;
+      --warn: #b36b12;
+      --danger: #c13d37;
+      --glass-blur: 0px;
+      --bg-pattern: none;
+    }
+
+    [data-theme="almond"] {
+      --desk: #ede5d8;
+      --board: #f5efe4;
+      --surface: #fcf9f3;
+      --surface-elev: #ffffff;
+      --well: #efe8dc;
+      --border: rgba(58, 45, 34, 0.14);
+      --border-strong: rgba(58, 45, 34, 0.25);
+      --ink: #2b231c;
+      --ink-muted: #695c4e;
+      --accent: #b8562b;
+      --ok: #248252;
+      --warn: #ad6610;
+      --danger: #bf3b35;
+      --glass-blur: 0px;
+      --bg-pattern: none;
+    }
+
+    [data-theme="nothing"] {
+      --desk: #0d0d0e;
+      --board: #141416;
+      --surface: #1b1b1e;
+      --surface-elev: #242428;
+      --well: #101012;
+      --border: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --ink: #f4f4f6;
+      --ink-muted: #9a9aa2;
+      --accent: #e53935;
+      --ok: #3ec47c;
+      --warn: #e29d38;
+      --danger: #ef5350;
+      --glass-blur: 0px;
+      --bg-pattern: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    }
+
+    [data-theme="glass"] {
+      --desk: #161b24;
+      --board: rgba(26, 33, 45, 0.62);
+      --surface: rgba(38, 47, 63, 0.56);
+      --surface-elev: rgba(52, 64, 86, 0.68);
+      --well: rgba(15, 20, 29, 0.52);
+      --border: rgba(226, 236, 255, 0.16);
+      --border-strong: rgba(226, 236, 255, 0.28);
+      --ink: #f1f5fc;
+      --ink-muted: #a6b4cb;
+      --accent: #5fa8ff;
+      --ok: #46c486;
+      --warn: #eab04d;
+      --danger: #eb6a66;
+      --glass-blur: 14px;
+      --bg-pattern:
+        radial-gradient(640px circle at 12% 10%, rgba(95, 168, 255, 0.18), transparent 60%),
+        radial-gradient(540px circle at 88% 82%, rgba(70, 196, 134, 0.12), transparent 58%);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--desk);
+      background-image: var(--bg-pattern);
+      background-size: 16px 16px;
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    [data-theme="glass"] body {
+      background-size: cover;
+      background-attachment: fixed;
+    }
+
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 44px;
+    }
+
+    /* Header bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Segmented controls */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--board);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(var(--glass-blur));
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+      background: var(--well);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-elev);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .seg-btn:active {
+      transform: translateY(1px);
+    }
+
+    .seg-btn:focus-visible,
+    .widget-card:focus-visible,
+    .action-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      backdrop-filter: blur(var(--glass-blur));
+      transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+    }
+
+    .action-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-elev);
+    }
+
+    .action-btn[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    }
+
+    .action-btn .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--ink-muted);
+    }
+
+    .action-btn[aria-pressed="true"] .dot {
+      background: var(--accent);
+    }
+
+    /* Catalog Grid */
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+      gap: 14px;
+    }
+
+    .widget-card {
+      appearance: none;
+      text-align: left;
+      width: 100%;
+      padding: 10px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      backdrop-filter: blur(var(--glass-blur));
+      transition: border-color 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+    }
+
+    .widget-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .widget-card.is-selected {
+      border-color: var(--accent);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px 2px;
+    }
+
+    .card-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .card-id {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      color: var(--ink-muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--well);
+      border: 1px solid var(--border);
+    }
+
+    /* Inspector bar */
+    .inspector {
+      margin-top: 20px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--board);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      backdrop-filter: blur(var(--glass-blur));
+    }
+
+    .inspector-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--well);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .inspector-note {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: var(--surface-elev);
+      border: 1px solid var(--border-strong);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .shell { padding: 16px 12px 32px; }
+      .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 10px; }
+    }
+
+    /* ========================================================================
+       Embedded Sprint 2 Stylesheet (widget-previews.css)
+       ======================================================================== */
+/* ==========================================================================
+   Sprint 2: Live Widget Previews Stylesheet (widget-previews.css)
+   - Bound strictly to theme tokens: --surface, --well, --ink, --ink-muted,
+     --border, --accent (zero hardcoded dark/light rgba leaks).
+   - Compositor-only animations: transform, opacity, stroke-dashoffset, clip-path.
+   - Paused at rest; runs on .widget-card:hover and .widget-card:focus-within.
+   - Respects @media (prefers-reduced-motion: reduce).
+   ========================================================================== */
+
+.widget-preview-stage {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+}
+
+.wp-root {
+  --wp-accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --wp-accent-mid: color-mix(in srgb, var(--accent) 34%, transparent);
+  --wp-ink-08: color-mix(in srgb, var(--ink) 8%, transparent);
+  --wp-ink-14: color-mix(in srgb, var(--ink) 14%, transparent);
+  --wp-ink-24: color-mix(in srgb, var(--ink) 24%, transparent);
+  --wp-ok: var(--ok, #2e9b63);
+  --wp-warn: var(--warn, #d68b2c);
+  --wp-danger: var(--danger, #d9534f);
+
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wp-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 196px;
+  max-height: 112px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 9px 11px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Global animation pause-at-rest & hover/focus-within activation */
+.wp-anim {
+  animation-play-state: paused;
+  will-change: transform, opacity;
+}
+
+.widget-card:hover .wp-anim,
+.widget-card:focus-within .wp-anim,
+.widget-preview-stage:hover .wp-anim,
+[data-wp-force-play="true"] .wp-anim {
+  animation-play-state: running;
+}
+
+/* Shared mini progress track */
+.wp-bar-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.wp-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+/* ==========================================================================
+   1. CLOCK
+   ========================================================================== */
+.wp-clock {
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.wp-clock-time {
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.wp-clock-colon {
+  display: inline-block;
+  margin: 0 1px;
+  animation: wp-colon-blink 2.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-clock-date {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.wp-clock-track {
+  margin-top: 5px;
+  width: 72px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.wp-clock-pip {
+  display: block;
+  width: 24px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateX(10px);
+  animation: wp-clock-slide 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-colon-blink {
+  0%, 100% { opacity: 1; }
+  45%, 55% { opacity: 0.22; }
+}
+
+@keyframes wp-clock-slide {
+  0%   { transform: translateX(10px); }
+  50%  { transform: translateX(46px); }
+  100% { transform: translateX(10px); }
+}
+
+/* ==========================================================================
+   2. WEATHER
+   ========================================================================== */
+.wp-weather {
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+}
+
+.wp-weather-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: translateY(14px);
+  animation: wp-weather-lift 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-weather-temp {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.wp-weather-icon {
+  width: 30px;
+  height: 26px;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.wp-weather-sun {
+  color: var(--accent);
+  transform-origin: 18.5px 7.5px;
+  animation: wp-sun-pulse 3.2s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-weather-hours {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: wp-weather-reveal 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-weather-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 2px;
+  border-radius: 6px;
+  background: var(--well);
+}
+
+.wp-weather-hr {
+  font-size: 7.5px;
+  color: var(--ink-muted);
+}
+
+.wp-weather-val {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@keyframes wp-weather-lift {
+  0%, 8%    { transform: translateY(14px); }
+  26%, 76%  { transform: translateY(0); }
+  92%, 100% { transform: translateY(14px); }
+}
+
+@keyframes wp-weather-reveal {
+  0%, 8%    { opacity: 0; transform: translateY(10px); }
+  28%, 76%  { opacity: 1; transform: translateY(0); }
+  92%, 100% { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes wp-sun-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.08); }
+}
+
+/* ==========================================================================
+   3. CALCULATOR
+   ========================================================================== */
+.wp-calc {
+  gap: 6px;
+  padding: 7px 9px;
+}
+
+.wp-calc-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  min-height: 22px;
+}
+
+.wp-calc-expr {
+  font-size: 9px;
+  color: var(--ink-muted);
+}
+
+.wp-calc-res {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(3px);
+  animation: wp-calc-result 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+
+.wp-calc-key {
+  height: 17px;
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 8.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wp-calc-op {
+  color: var(--ink-muted);
+}
+
+.wp-calc-eq {
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 700;
+  animation: wp-calc-press 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-calc-press {
+  0%, 16%   { transform: scale(1); }
+  26%       { transform: scale(0.92); }
+  38%, 100% { transform: scale(1); }
+}
+
+@keyframes wp-calc-result {
+  0%, 24%   { opacity: 0; transform: translateY(3px); }
+  38%, 80%  { opacity: 1; transform: translateY(0); }
+  94%, 100% { opacity: 0; transform: translateY(3px); }
+}
+
+/* ==========================================================================
+   4. CALENDAR (Fixed 154px grid so focus ring lands pixel-exact at any width)
+   ========================================================================== */
+.wp-cal {
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.wp-cal-grid-wrap {
+  position: relative;
+  width: 154px;
+  margin: 0 auto;
+  padding: 2px 0;
+  box-sizing: border-box;
+}
+
+.wp-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 22px);
+  grid-auto-rows: 11px;
+  justify-items: center;
+  align-items: center;
+}
+
+.wp-cal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--wp-ink-24);
+}
+
+.wp-cal-dot.is-dim {
+  opacity: 0.35;
+}
+
+.wp-cal-dot.is-today {
+  background: var(--ink);
+}
+
+.wp-cal-dot.is-event {
+  background: var(--accent);
+}
+
+.wp-cal-focus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 1.5px solid var(--accent);
+  background: var(--wp-accent-soft);
+  /* Today is col 7 (idx 6 -> x=136.5px), row 2 (idx 1 -> y=12px);
+     Marked event is col 3 (idx 2 -> x=48.5px), row 3 (idx 2 -> y=23px) */
+  transform: translate(136.5px, 12px);
+  animation: wp-cal-hop 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.wp-cal-title {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-cal-badge {
+  position: relative;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--well);
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.wp-cal-badge-glow {
+  position: absolute;
+  inset: 0;
+  background: var(--wp-accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: inherit;
+  opacity: 0;
+  animation: wp-cal-badge-hi 3s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-cal-badge-text {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes wp-cal-hop {
+  0%, 16%   { transform: translate(136.5px, 12px); }
+  36%, 76%  { transform: translate(48.5px, 23px); }
+  94%, 100% { transform: translate(136.5px, 12px); }
+}
+
+@keyframes wp-cal-badge-hi {
+  0%, 24%   { opacity: 0; }
+  40%, 76%  { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+
+/* ==========================================================================
+   5. HABITS
+   ========================================================================== */
+.wp-habits {
+  gap: 8px;
+}
+
+.wp-habits-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wp-habits-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.wp-habits-streak {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--accent);
+  animation: wp-streak-pop 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-habits-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.wp-habit-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.wp-habit-cell.is-done {
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.wp-habit-fill {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(0.65);
+  animation: wp-habit-check 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-habit-seq-1 { animation-delay: 0.15s; }
+.wp-habit-seq-2 { animation-delay: 0.48s; }
+.wp-habit-seq-3 { animation-delay: 0.82s; }
+
+.wp-habits-bar {
+  transform: scaleX(0.43);
+  animation: wp-habits-grow 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-habit-check {
+  0%, 10%   { opacity: 0; transform: scale(0.65); }
+  24%, 72%  { opacity: 1; transform: scale(1); }
+  88%, 100% { opacity: 0; transform: scale(0.65); }
+}
+
+@keyframes wp-habits-grow {
+  0%, 12%   { transform: scaleX(0.43); }
+  48%, 78%  { transform: scaleX(0.86); }
+  94%, 100% { transform: scaleX(0.43); }
+}
+
+@keyframes wp-streak-pop {
+  0%, 38%   { transform: translateY(0) scale(1); }
+  50%       { transform: translateY(-2.5px) scale(1.12); }
+  64%, 100% { transform: translateY(0) scale(1); }
+}
+
+/* ==========================================================================
+   6. BREATHING
+   ========================================================================== */
+.wp-breath {
+  align-items: center;
+  gap: 8px;
+}
+
+.wp-breath-stage {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wp-breath-ring {
+  position: absolute;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 44%, transparent);
+}
+
+.wp-breath-ring-outer {
+  width: 50px;
+  height: 50px;
+  opacity: 0.45;
+  animation: wp-breath-outer 3.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-breath-ring-mid {
+  width: 36px;
+  height: 36px;
+  background: var(--wp-accent-soft);
+  animation: wp-breath-mid 3.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-breath-core {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: wp-breath-core 3.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-breath-label {
+  position: relative;
+  height: 12px;
+  width: 100%;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.wp-breath-in,
+.wp-breath-out {
+  position: absolute;
+  inset: 0;
+}
+
+.wp-breath-in {
+  opacity: 1;
+  animation: wp-breath-txt-in 3.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-breath-out {
+  opacity: 0;
+  animation: wp-breath-txt-out 3.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-breath-core {
+  0%, 100% { transform: scale(0.85); }
+  44%, 56% { transform: scale(1.35); }
+}
+
+@keyframes wp-breath-mid {
+  0%, 100% { transform: scale(0.9); opacity: 0.45; }
+  44%, 56% { transform: scale(1.22); opacity: 0.85; }
+}
+
+@keyframes wp-breath-outer {
+  0%, 100% { transform: scale(0.94); opacity: 0.5; }
+  44%, 56% { transform: scale(1.16); opacity: 0.85; }
+}
+
+@keyframes wp-breath-txt-in {
+  0%, 46%   { opacity: 1; }
+  54%, 92%  { opacity: 0; }
+  100%      { opacity: 1; }
+}
+
+@keyframes wp-breath-txt-out {
+  0%, 46%   { opacity: 0; }
+  54%, 92%  { opacity: 1; }
+  100%      { opacity: 0; }
+}
+
+/* ==========================================================================
+   7. MARKETS
+   ========================================================================== */
+.wp-markets {
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.wp-mkt-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 34px;
+  align-items: center;
+  gap: 5px;
+}
+
+.wp-mkt-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.wp-mkt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wp-mkt-sym {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+.wp-mkt-price {
+  font-size: 9px;
+  color: var(--ink-muted);
+}
+
+.wp-mkt-spark {
+  width: 100%;
+  height: 20px;
+  overflow: visible;
+}
+
+.wp-mkt-path-bg {
+  color: var(--wp-ink-14);
+}
+
+.wp-mkt-path {
+  color: var(--wp-ok);
+  stroke-dasharray: 82;
+  stroke-dashoffset: 0;
+  animation: wp-spark-draw 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-mkt-path-2 {
+  animation-delay: 0.25s;
+}
+
+.wp-mkt-delta {
+  font-size: 8.5px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--wp-ok);
+  opacity: 0.85;
+  animation: wp-delta-pop 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-mkt-delta-2 {
+  animation-delay: 0.25s;
+}
+
+@keyframes wp-spark-draw {
+  0%        { stroke-dashoffset: 0; }
+  10%       { stroke-dashoffset: 82; }
+  58%, 100% { stroke-dashoffset: 0; }
+}
+
+@keyframes wp-delta-pop {
+  0%        { opacity: 1; transform: translateY(0); }
+  12%, 28%  { opacity: 0.22; transform: translateY(2px); }
+  58%, 100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   8. COLOR PICKER
+   ========================================================================== */
+.wp-cp {
+  gap: 6px;
+  padding: 7px 9px;
+}
+
+.wp-cp-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 54px;
+  border-radius: 6px;
+  background:
+    linear-gradient(to top, rgba(16, 16, 18, 0.72), transparent),
+    linear-gradient(to right, var(--surface), var(--accent));
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.wp-cp-cursor {
+  position: absolute;
+  top: 12px;
+  left: 24px;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--ink);
+  transform: translate(0, 0);
+  animation: wp-cp-glide 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-cp-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--well);
+  border: 1px solid var(--border);
+}
+
+.wp-cp-swatch {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--accent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.wp-cp-swatch-alt {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 55%, var(--ink));
+  opacity: 0;
+  animation: wp-cp-tint 3.2s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-cp-hex {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+@keyframes wp-cp-glide {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(76px, 22px); }
+}
+
+@keyframes wp-cp-tint {
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
+}
+
+/* ==========================================================================
+   9. PING-PONG (Nothing OS minimal dot-matrix aesthetic)
+   ========================================================================== */
+.wp-pong {
+  padding: 7px 10px;
+  gap: 4px;
+}
+
+.wp-pong-score {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.wp-pong-arena {
+  position: relative;
+  flex: 1;
+  border-radius: 6px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.wp-pong-net {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 50%;
+  width: 0;
+  border-left: 1.5px dashed var(--wp-ink-24);
+  transform: translateX(-0.75px);
+}
+
+.wp-pong-paddle {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.wp-pong-paddle-l {
+  left: 9px;
+  animation: wp-pong-pl 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-pong-paddle-r {
+  right: 9px;
+  background: var(--accent);
+  animation: wp-pong-pr 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-pong-ball {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 1px;
+  background: var(--ink);
+  transform: translate(-50px, -10px);
+  animation: wp-pong-ball 2.8s linear infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-pong-ball {
+  0%   { transform: translate(-50px, -10px); }
+  25%  { transform: translate(0, 14px); }
+  50%  { transform: translate(50px, 6px); }
+  75%  { transform: translate(0, -14px); }
+  100% { transform: translate(-50px, -10px); }
+}
+
+@keyframes wp-pong-pl {
+  0%, 100% { transform: translateY(-10px); }
+  50%      { transform: translateY(8px); }
+}
+
+@keyframes wp-pong-pr {
+  0%, 100% { transform: translateY(-8px); }
+  50%      { transform: translateY(6px); }
+}
+
+/* ==========================================================================
+   10. SHORTCUT
+   ========================================================================== */
+.wp-shortcut-wrap {
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-color: transparent;
+}
+
+.wp-shortcut-tile {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  animation: wp-shortcut-lift 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-shortcut-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  animation: wp-shortcut-border 2.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-shortcut-ico {
+  width: 22px;
+  height: 22px;
+  color: var(--ink);
+}
+
+.wp-shortcut-name {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+@keyframes wp-shortcut-lift {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45%, 60% { transform: translateY(-4px) scale(1.04); }
+}
+
+@keyframes wp-shortcut-border {
+  0%, 100% { opacity: 0; }
+  45%, 60% { opacity: 1; }
+}
+
+/* ==========================================================================
+   11. LINKS BAR
+   ========================================================================== */
+.wp-links-bar {
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.wp-lb-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+
+.wp-lb-tile {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  animation: wp-lb-hop 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-lb-tile svg {
+  position: relative;
+  z-index: 1;
+  width: 15px;
+  height: 15px;
+}
+
+.wp-lb-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid var(--accent);
+  background: var(--wp-accent-soft);
+  opacity: 0;
+  animation: wp-lb-lit 2.6s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-lb-seq-1 { animation-delay: 0s; }
+.wp-lb-seq-2 { animation-delay: 0.32s; }
+.wp-lb-seq-3 { animation-delay: 0.64s; }
+.wp-lb-seq-4 { animation-delay: 0.96s; }
+
+@keyframes wp-lb-hop {
+  0%, 100% { transform: translateY(0); }
+  22%      { transform: translateY(-3px); }
+  46%      { transform: translateY(0); }
+}
+
+@keyframes wp-lb-lit {
+  0%, 100% { opacity: 0; }
+  22%      { opacity: 1; }
+  46%      { opacity: 0; }
+}
+
+/* ==========================================================================
+   12. SEARCH (Single-well input — no double border)
+   ========================================================================== */
+.wp-search {
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+}
+
+.wp-search-bar {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+}
+
+.wp-search-ico {
+  width: 13px;
+  height: 13px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.wp-search-input {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.wp-search-text {
+  display: inline-block;
+  white-space: nowrap;
+  clip-path: inset(0 0 0 0);
+  animation: wp-search-reveal 3s steps(11, end) infinite;
+  animation-play-state: paused;
+}
+
+.wp-search-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 12px;
+  margin-left: 1px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: wp-caret-blink 0.9s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+.wp-search-engines {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wp-eng-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--wp-ink-24);
+}
+
+.wp-eng-dot.is-active {
+  background: var(--accent);
+}
+
+@keyframes wp-search-reveal {
+  0%        { clip-path: inset(0 0 0 0); opacity: 0.78; }
+  8%        { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+  52%, 100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+@keyframes wp-caret-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* ==========================================================================
+   13. TASKS
+   ========================================================================== */
+.wp-tasks {
+  gap: 7px;
+  padding: 9px 10px;
+}
+
+.wp-tasks-bar {
+  transform: scaleX(0.36);
+  animation: wp-tasks-progress 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wp-task-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  color: var(--ink);
+}
+
+.wp-task-first {
+  animation: wp-task-dim 3s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-task-box {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 3.5px;
+  border: 1.5px solid var(--wp-ink-24);
+  background: var(--well);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.wp-task-box.is-checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+.wp-task-box.is-checked svg,
+.wp-task-check {
+  width: 9px;
+  height: 9px;
+}
+
+.wp-task-box-fill {
+  position: absolute;
+  inset: -1px;
+  background: var(--accent);
+  opacity: 0;
+  animation: wp-task-fill-in 3s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-task-check {
+  position: relative;
+  z-index: 1;
+  color: var(--surface);
+  opacity: 0;
+  transform: scale(0.5);
+  animation: wp-task-check-in 3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-task-line {
+  position: relative;
+  display: inline-block;
+}
+
+.wp-task-text {
+  white-space: nowrap;
+}
+
+.wp-task-text.is-done {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.wp-task-strike {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1px;
+  background: var(--ink-muted);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: wp-task-strike 3s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-task-fill-in {
+  0%, 16%   { opacity: 0; }
+  28%, 78%  { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+
+@keyframes wp-task-check-in {
+  0%, 16%   { opacity: 0; transform: scale(0.5); }
+  30%, 78%  { opacity: 1; transform: scale(1); }
+  92%, 100% { opacity: 0; transform: scale(0.5); }
+}
+
+@keyframes wp-task-strike {
+  0%, 24%   { transform: scaleX(0); }
+  42%, 78%  { transform: scaleX(1); }
+  92%, 100% { transform: scaleX(0); }
+}
+
+@keyframes wp-task-dim {
+  0%, 24%   { opacity: 1; }
+  42%, 78%  { opacity: 0.56; }
+  92%, 100% { opacity: 1; }
+}
+
+@keyframes wp-tasks-progress {
+  0%, 20%   { transform: scaleX(0.36); }
+  46%, 78%  { transform: scaleX(0.72); }
+  92%, 100% { transform: scaleX(0.36); }
+}
+
+/* ==========================================================================
+   14. KANBAN (YouGile 3-column priority strips; width-relative move)
+   ========================================================================== */
+.wp-kanban {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 8px;
+}
+
+.wp-kb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 4px;
+  border-radius: 6px;
+  background: var(--well);
+}
+
+.wp-kb-head {
+  height: 3px;
+  width: 60%;
+  border-radius: 999px;
+  background: var(--wp-ink-24);
+  margin-bottom: 1px;
+}
+
+.wp-kb-head.is-done {
+  background: var(--wp-ok);
+}
+
+.wp-kb-card {
+  position: relative;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 5px 5px 5px 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+
+.wp-kb-card::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  bottom: 4px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--wp-ink-24);
+}
+
+.wp-kb-card.is-p1::before { background: var(--accent); }
+.wp-kb-card.is-p2::before { background: var(--wp-warn); }
+.wp-kb-card.is-p3::before { background: var(--wp-ink-24); }
+.wp-kb-card.is-done-card::before { background: var(--wp-ok); }
+
+.wp-kb-card span {
+  display: block;
+  width: 78%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--wp-ink-14);
+}
+
+.wp-kb-mover {
+  z-index: 2;
+  animation: wp-kb-move 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-kb-move {
+  0%, 14%   { transform: translate(0, 0) scale(1); }
+  28%       { transform: translate(6px, -3px) scale(1.04); }
+  54%, 78%  { transform: translate(calc(100% + 13px), 27px) scale(1); }
+  94%, 100% { transform: translate(0, 0) scale(1); }
+}
+
+/* ==========================================================================
+   15. NOTE
+   ========================================================================== */
+.wp-note {
+  gap: 5px;
+  padding: 9px 11px;
+}
+
+.wp-note-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wp-note-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wp-note-line {
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-note-typing {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+}
+
+.wp-note-append {
+  display: inline-block;
+  clip-path: inset(0 0 0 0);
+  animation: wp-note-type 3s steps(9, end) infinite;
+  animation-play-state: paused;
+}
+
+.wp-note-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 10px;
+  margin-left: 1px;
+  background: var(--accent);
+  animation: wp-caret-blink 0.9s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-note-type {
+  0%        { clip-path: inset(0 0 0 0); opacity: 1; }
+  10%       { clip-path: inset(0 100% 0 0); opacity: 0.3; }
+  58%, 100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+/* ==========================================================================
+   16. QUOTE
+   ========================================================================== */
+.wp-quote {
+  padding: 9px 12px;
+  justify-content: center;
+}
+
+.wp-quote-mark {
+  font-size: 20px;
+  line-height: 0.7;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.wp-quote-body {
+  position: relative;
+  height: 44px;
+}
+
+.wp-quote-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.wp-quote-text {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--ink);
+}
+
+.wp-quote-author {
+  font-size: 8px;
+  color: var(--ink-muted);
+}
+
+.wp-quote-s1 {
+  opacity: 1;
+  animation: wp-quote-fade-1 3.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-quote-s2 {
+  opacity: 0;
+  animation: wp-quote-fade-2 3.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-quote-fade-1 {
+  0%, 38%   { opacity: 1; transform: translateY(0); }
+  50%, 88%  { opacity: 0; transform: translateY(-4px); }
+  100%      { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes wp-quote-fade-2 {
+  0%, 38%   { opacity: 0; transform: translateY(4px); }
+  50%, 88%  { opacity: 1; transform: translateY(0); }
+  100%      { opacity: 0; transform: translateY(4px); }
+}
+
+/* ==========================================================================
+   17. PROGRESS
+   ========================================================================== */
+.wp-progress {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.wp-prog-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.wp-prog-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.wp-prog-pct {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.wp-prog-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+
+.wp-prog-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0.68);
+  animation: wp-prog-advance 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-prog-sub {
+  font-size: 8.5px;
+  color: var(--ink-muted);
+}
+
+@keyframes wp-prog-advance {
+  0%, 14%   { transform: scaleX(0.68); }
+  56%, 80%  { transform: scaleX(0.88); }
+  94%, 100% { transform: scaleX(0.68); }
+}
+
+/* ==========================================================================
+   18. MOOD / TRACKER (Fixed 150px 5-col grid for pixel-exact ring hop)
+   ========================================================================== */
+.wp-mood {
+  gap: 10px;
+  padding: 9px 11px;
+}
+
+.wp-mood-dots {
+  position: relative;
+  width: 150px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 30px);
+  justify-items: center;
+  align-items: center;
+}
+
+.wp-mood-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--wp-ink-24);
+}
+
+.wp-mood-ring {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  margin-top: -8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: var(--wp-accent-soft);
+  /* Col 3 center = 75px -> left = 67px; Col 4 center = 105px -> left = 97px */
+  transform: translateX(67px);
+  animation: wp-mood-hop 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-play-state: paused;
+}
+
+.wp-mood-bars {
+  width: 150px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  gap: 6px;
+  height: 36px;
+}
+
+.wp-mood-bar {
+  position: relative;
+  height: calc(100% * var(--h, 0.6));
+  border-radius: 4px 4px 2px 2px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.wp-mood-bar-3 { --h: 0.72; }
+.wp-mood-bar-4 { --h: 0.92; }
+
+.wp-mood-bar-hi {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  border-radius: inherit;
+}
+
+.wp-mood-hi-3 {
+  opacity: 1;
+  animation: wp-mood-b3 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+.wp-mood-hi-4 {
+  opacity: 0;
+  animation: wp-mood-b4 2.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+
+@keyframes wp-mood-hop {
+  0%, 16%   { transform: translateX(67px); }
+  36%, 76%  { transform: translateX(97px); }
+  94%, 100% { transform: translateX(67px); }
+}
+
+@keyframes wp-mood-b3 {
+  0%, 16%   { opacity: 1; }
+  36%, 76%  { opacity: 0.15; }
+  94%, 100% { opacity: 1; }
+}
+
+@keyframes wp-mood-b4 {
+  0%, 16%   { opacity: 0; }
+  36%, 76%  { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+
+/* ==========================================================================
+   FALLBACK (Unknown / future widget)
+   ========================================================================== */
+.wp-fallback {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+}
+
+.wp-fb-grid {
+  position: absolute;
+  inset: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  opacity: 0.45;
+}
+
+.wp-fb-grid span {
+  border-radius: 5px;
+  background: var(--well);
+}
+
+.wp-fb-ico {
+  position: relative;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  color: var(--ink-muted);
+}
+
+/* ==========================================================================
+   REDUCED MOTION (Strict accessibility invariant)
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .wp-anim,
+  .widget-card:hover .wp-anim,
+  .widget-card:focus-within .wp-anim,
+  .widget-preview-stage:hover .wp-anim,
+  [data-wp-force-play="true"] .wp-anim {
+    animation: none !important;
+    animation-play-state: paused !important;
+    transition: none !important;
+  }
+}
+
+/* Optional explicit reduced-motion preview hook for testing/settings */
+[data-wp-reduced-motion="true"] .wp-anim {
+  animation: none !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+  </style>
+</head>
+<body>
+  <div class="shell" id="appRoot">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Каталог виджетов — Спринт 2</h1>
+        <p>18 изолированных DOM/SVG-превью на токенах темы. Статика в покое, 60fps на ховере и фокусе.</p>
+      </div>
+      <div class="seg-group" role="group" aria-label="Выбор темы">
+        <button type="button" class="seg-btn" data-theme-btn="espresso" aria-pressed="true">Espresso Clay</button>
+        <button type="button" class="seg-btn" data-theme-btn="sand" aria-pressed="false">Sand Clay</button>
+        <button type="button" class="seg-btn" data-theme-btn="almond" aria-pressed="false">Warm Almond</button>
+        <button type="button" class="seg-btn" data-theme-btn="nothing" aria-pressed="false">Nothing</button>
+        <button type="button" class="seg-btn" data-theme-btn="glass" aria-pressed="false">Glass</button>
+      </div>
+    </header>
+
+    <section class="controls-row" aria-label="Фильтры и режимы проверки">
+      <div class="seg-group" role="group" aria-label="Категории виджетов">
+        <button type="button" class="seg-btn" data-cat-btn="all" aria-pressed="true">Все (18)</button>
+        <button type="button" class="seg-btn" data-cat-btn="focus" aria-pressed="false">Время и фокус</button>
+        <button type="button" class="seg-btn" data-cat-btn="productivity" aria-pressed="false">Продуктивность</button>
+        <button type="button" class="seg-btn" data-cat-btn="nav" aria-pressed="false">Ссылки и поиск</button>
+        <button type="button" class="seg-btn" data-cat-btn="tools" aria-pressed="false">Инструменты</button>
+      </div>
+
+      <div class="toggles">
+        <button type="button" class="action-btn" id="btnForcePlay" aria-pressed="false">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Запустить все</span>
+        </button>
+        <button type="button" class="action-btn" id="btnReduced" aria-pressed="false">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Reduced Motion</span>
+        </button>
+        <button type="button" class="action-btn" id="btnFallback" aria-pressed="false">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Тест фолбэка</span>
+        </button>
+      </div>
+    </section>
+
+    <main class="catalog-grid" id="catalogGrid" aria-label="Превью виджетов"></main>
+
+    <footer class="inspector" aria-label="Инспектор интеграции">
+      <span class="inspector-note" id="inspectorNote">Наведи курсор или перейди через Tab на любую карточку. Клик копирует вызов.</span>
+      <code class="inspector-code" id="inspectorCode">renderWidgetPreview('clock')</code>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ========================================================================
+       Embedded Sprint 2 Module (widgetPreviews.js)
+       ======================================================================== */
+/**
+ * Sprint 2: Live Widget Previews Module (widgetPreviews.js)
+ * Pure DOM/SVG + CSS GPU-composited previews for all 18 catalog widgets.
+ *
+ * Design invariants:
+ * - Zero canvas loops, zero GIF/WebM, zero inline hardcoded colors.
+ * - All colors bind to theme CSS custom properties:
+ *   --surface, --well, --ink, --ink-muted, --border, --accent
+ * - Animations stay paused at rest and run only on .widget-card:hover / :focus-within.
+ * - Safe fallback for any unknown or newly added widgetId.
+ */
+
+const WIDGET_ALIASES = Object.freeze({
+  tracker: 'mood',
+  'mood-tracker': 'mood',
+  todo: 'tasks',
+  todos: 'tasks',
+  links: 'links-bar',
+  bookmarks: 'links-bar',
+  color: 'color-picker',
+  colorpicker: 'color-picker',
+  pong: 'ping-pong',
+  pingpong: 'ping-pong',
+  notes: 'note',
+  quotes: 'quote',
+  calc: 'calculator',
+  market: 'markets',
+  breath: 'breathing',
+});
+const SUPPORTED_WIDGET_IDS = Object.freeze([
+  'clock',
+  'weather',
+  'calculator',
+  'calendar',
+  'habits',
+  'breathing',
+  'markets',
+  'color-picker',
+  'ping-pong',
+  'shortcut',
+  'links-bar',
+  'search',
+  'tasks',
+  'kanban',
+  'note',
+  'quote',
+  'progress',
+  'mood',
+]);
+
+const PREVIEW_BUILDERS = Object.freeze({
+  /** 1. Clock — large tabular time + date; blinking colon & gliding second tick on hover */
+  clock() {
+    return `
+      <div class="wp-card wp-clock">
+        <div class="wp-clock-time" aria-hidden="true">
+          <span>14</span><span class="wp-clock-colon wp-anim">:</span><span>28</span>
+        </div>
+        <div class="wp-clock-date">ПТ, 27 НОЯ</div>
+        <div class="wp-clock-track" aria-hidden="true">
+          <span class="wp-clock-pip wp-anim"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 2. Weather — +18° & vector sun/cloud; reveals 3 hourly slots on hover */
+  weather() {
+    return `
+      <div class="wp-card wp-weather">
+        <div class="wp-weather-main wp-anim">
+          <div class="wp-weather-temp">+18°</div>
+          <svg class="wp-weather-icon" viewBox="0 0 28 24" fill="none" aria-hidden="true">
+            <circle class="wp-weather-sun wp-anim" cx="18.5" cy="7.5" r="4.2" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M18.5 1.2v1.6M24.8 7.5h-1.6M23 3l-1.1 1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M8.2 20h10.3a4 4 0 0 0 .5-7.96A5.4 5.4 0 0 0 8.5 11a4.2 4.2 0 0 0-.3 9Z" fill="var(--surface)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="wp-weather-hours wp-anim" aria-hidden="true">
+          <div class="wp-weather-slot">
+            <span class="wp-weather-hr">15:00</span>
+            <span class="wp-weather-val">+19°</span>
+          </div>
+          <div class="wp-weather-slot">
+            <span class="wp-weather-hr">18:00</span>
+            <span class="wp-weather-val">+16°</span>
+          </div>
+          <div class="wp-weather-slot">
+            <span class="wp-weather-hr">21:00</span>
+            <span class="wp-weather-val">+13°</span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 3. Calculator — mini display (128 × 4 -> 512) + compact keypad; '=' presses on hover */
+  calculator() {
+    return `
+      <div class="wp-card wp-calc">
+        <div class="wp-calc-display">
+          <span class="wp-calc-expr">128 × 4</span>
+          <span class="wp-calc-res wp-anim">512</span>
+        </div>
+        <div class="wp-calc-grid" aria-hidden="true">
+          <span class="wp-calc-key">7</span>
+          <span class="wp-calc-key">8</span>
+          <span class="wp-calc-key">9</span>
+          <span class="wp-calc-key wp-calc-op">÷</span>
+          <span class="wp-calc-key">4</span>
+          <span class="wp-calc-key">5</span>
+          <span class="wp-calc-key">6</span>
+          <span class="wp-calc-key wp-calc-op">×</span>
+          <span class="wp-calc-key">1</span>
+          <span class="wp-calc-key">2</span>
+          <span class="wp-calc-key">3</span>
+          <span class="wp-calc-key wp-calc-eq wp-anim">=</span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 4. Calendar — 5×7 month grid + event row; focus hops to marked day & badge highlights */
+  calendar() {
+    const totalCells = 35;
+    const markedDay = 17; // row 3, col 4 (0-indexed: row 2, col 3)
+    const todayDay = 14;  // row 2, col 7 -> starts near center-left
+    const cells = [];
+    for (let i = 1; i <= totalCells; i += 1) {
+      const cls = ['wp-cal-dot'];
+      if (i <= 2 || i >= 33) cls.push('is-dim');
+      if (i === todayDay) cls.push('is-today');
+      if (i === markedDay) cls.push('is-event');
+      cells.push(`<span class="${cls.join(' ')}"></span>`);
+    }
+    return `
+      <div class="wp-card wp-cal">
+        <div class="wp-cal-grid-wrap" aria-hidden="true">
+          <div class="wp-cal-grid">${cells.join('')}</div>
+          <span class="wp-cal-focus wp-anim"></span>
+        </div>
+        <div class="wp-cal-footer">
+          <span class="wp-cal-title">Релиз v5.2</span>
+          <span class="wp-cal-badge">
+            <span class="wp-cal-badge-glow wp-anim"></span>
+            <span class="wp-cal-badge-text">Через 3 дн.</span>
+          </span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 5. Habits — 7 day squares + progress bar + streak counter; 3 cells fill sequentially */
+  habits() {
+    const days = [
+      { done: true, seq: 0 },
+      { done: true, seq: 0 },
+      { done: true, seq: 0 },
+      { done: false, seq: 1 },
+      { done: false, seq: 2 },
+      { done: false, seq: 3 },
+      { done: false, seq: 0 },
+    ];
+    const squares = days
+      .map((d) => {
+        if (d.done) {
+          return '<span class="wp-habit-cell is-done"></span>';
+        }
+        if (d.seq > 0) {
+          return `<span class="wp-habit-cell"><span class="wp-habit-fill wp-habit-seq-${d.seq} wp-anim"></span></span>`;
+        }
+        return '<span class="wp-habit-cell"></span>';
+      })
+      .join('');
+    return `
+      <div class="wp-card wp-habits">
+        <div class="wp-habits-head">
+          <span class="wp-habits-label">Фокус</span>
+          <span class="wp-habits-streak wp-anim">6 дн.</span>
+        </div>
+        <div class="wp-habits-row" aria-hidden="true">${squares}</div>
+        <div class="wp-bar-track" aria-hidden="true">
+          <span class="wp-bar-fill wp-habits-bar wp-anim"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 6. Breathing — concentric rings + phase label; smooth expand/contract cycle */
+  breathing() {
+    return `
+      <div class="wp-card wp-breath">
+        <div class="wp-breath-stage" aria-hidden="true">
+          <span class="wp-breath-ring wp-breath-ring-outer wp-anim"></span>
+          <span class="wp-breath-ring wp-breath-ring-mid wp-anim"></span>
+          <span class="wp-breath-core wp-anim"></span>
+        </div>
+        <div class="wp-breath-label">
+          <span class="wp-breath-in wp-anim">Вдох · 4с</span>
+          <span class="wp-breath-out wp-anim">Выдох · 4с</span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 7. Markets — 2 ticker rows (USD/RUB, BTC) + SVG sparkline draw + green delta */
+  markets() {
+    return `
+      <div class="wp-card wp-markets">
+        <div class="wp-mkt-row">
+          <div class="wp-mkt-meta">
+            <span class="wp-mkt-sym">USD/RUB</span>
+            <span class="wp-mkt-price">96.40</span>
+          </div>
+          <svg class="wp-mkt-spark" viewBox="0 0 64 20" fill="none" aria-hidden="true">
+            <path class="wp-mkt-path-bg" d="M2 15 L12 13 L22 14 L34 9 L46 11 L62 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="wp-mkt-path wp-anim" d="M2 15 L12 13 L22 14 L34 9 L46 11 L62 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="wp-mkt-delta wp-anim">+1.4%</span>
+        </div>
+        <div class="wp-mkt-divider"></div>
+        <div class="wp-mkt-row">
+          <div class="wp-mkt-meta">
+            <span class="wp-mkt-sym">BTC</span>
+            <span class="wp-mkt-price">94 280</span>
+          </div>
+          <svg class="wp-mkt-spark" viewBox="0 0 64 20" fill="none" aria-hidden="true">
+            <path class="wp-mkt-path-bg" d="M2 14 L14 16 L26 11 L38 12 L50 6 L62 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="wp-mkt-path wp-mkt-path-2 wp-anim" d="M2 14 L14 16 L26 11 L38 12 L50 6 L62 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="wp-mkt-delta wp-mkt-delta-2 wp-anim">+2.8%</span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 8. Color Picker — S/V gradient square with gliding cursor dot + shifting HEX swatch */
+  'color-picker'() {
+    return `
+      <div class="wp-card wp-cp">
+        <div class="wp-cp-canvas" aria-hidden="true">
+          <span class="wp-cp-cursor wp-anim"></span>
+        </div>
+        <div class="wp-cp-bar">
+          <span class="wp-cp-swatch" aria-hidden="true">
+            <span class="wp-cp-swatch-alt wp-anim"></span>
+          </span>
+          <span class="wp-cp-hex">#D96B43</span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 9. Ping-Pong — Nothing OS dashed center line, paddles & square ball rallying */
+  'ping-pong'() {
+    return `
+      <div class="wp-card wp-pong">
+        <div class="wp-pong-score" aria-hidden="true">
+          <span>03</span>
+          <span>02</span>
+        </div>
+        <div class="wp-pong-arena" aria-hidden="true">
+          <span class="wp-pong-net"></span>
+          <span class="wp-pong-paddle wp-pong-paddle-l wp-anim"></span>
+          <span class="wp-pong-ball wp-anim"></span>
+          <span class="wp-pong-paddle wp-pong-paddle-r wp-anim"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 10. Shortcut — centered monochrome icon tile + label; lifts & highlights border on hover */
+  shortcut() {
+    return `
+      <div class="wp-card wp-shortcut-wrap">
+        <div class="wp-shortcut-tile wp-anim">
+          <span class="wp-shortcut-ring wp-anim" aria-hidden="true"></span>
+          <svg class="wp-shortcut-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.8 5.1" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            <path d="M14 11a5 5 0 0 0-7.07 0l-2.12 2.12a5 5 0 0 0 7.07 7.07l1.3-1.3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+          <span class="wp-shortcut-name">GitHub</span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 11. Links Bar — horizontal row of 4 compact bookmark tiles with wave highlight */
+  'links-bar'() {
+    const icons = [
+      '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-5v-5h-4v5H5a1 1 0 0 1-1-1v-7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+      '<rect x="4" y="6" width="16" height="12" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="m5 7 7 5 7-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+      '<circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.7"/><path d="M4.8 12h14.4M12 4.5a11 11 0 0 1 0 15M12 4.5a11 11 0 0 0 0 15" stroke="currentColor" stroke-width="1.4"/>',
+      '<path d="M6 5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V20l-6-3.6L6 20V5.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    ];
+    const tiles = icons
+      .map(
+        (svg, idx) => `
+          <div class="wp-lb-tile wp-lb-seq-${idx + 1} wp-anim">
+            <span class="wp-lb-glow wp-lb-seq-${idx + 1} wp-anim"></span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${svg}</svg>
+          </div>
+        `,
+      )
+      .join('');
+    return `
+      <div class="wp-card wp-links-bar" aria-hidden="true">
+        <div class="wp-lb-row">${tiles}</div>
+      </div>
+    `;
+  },
+
+  /** 12. Search — single-well search bar with magnifier, engine dots, blinking caret & query reveal */
+  search() {
+    return `
+      <div class="wp-card wp-search">
+        <div class="wp-search-bar">
+          <svg class="wp-search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <div class="wp-search-input">
+            <span class="wp-search-text wp-anim">clay studio</span>
+            <span class="wp-search-caret wp-anim"></span>
+          </div>
+        </div>
+        <div class="wp-search-engines" aria-hidden="true">
+          <span class="wp-eng-dot is-active"></span>
+          <span class="wp-eng-dot"></span>
+          <span class="wp-eng-dot"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 13. Tasks — top progress bar + 3 rows; first task checks off & bar grows */
+  tasks() {
+    return `
+      <div class="wp-card wp-tasks">
+        <div class="wp-bar-track" aria-hidden="true">
+          <span class="wp-bar-fill wp-tasks-bar wp-anim"></span>
+        </div>
+        <div class="wp-task-list">
+          <div class="wp-task-row wp-task-first wp-anim">
+            <span class="wp-task-box" aria-hidden="true">
+              <span class="wp-task-box-fill wp-anim"></span>
+              <svg class="wp-task-check wp-anim" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6.3 5 8.7 9.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="wp-task-line">
+              <span class="wp-task-text">Собрать превью</span>
+              <span class="wp-task-strike wp-anim"></span>
+            </span>
+          </div>
+          <div class="wp-task-row">
+            <span class="wp-task-box is-checked" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6.3 5 8.7 9.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="wp-task-text is-done">Проверить темы</span>
+          </div>
+          <div class="wp-task-row">
+            <span class="wp-task-box" aria-hidden="true"></span>
+            <span class="wp-task-text">Обновить каталог</span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 14. Kanban — 3 YouGile-style columns with priority stripes; card moves from col 2 to col 3 */
+  kanban() {
+    return `
+      <div class="wp-card wp-kanban" aria-hidden="true">
+        <div class="wp-kb-col">
+          <span class="wp-kb-head"></span>
+          <div class="wp-kb-card is-p2"><span></span></div>
+          <div class="wp-kb-card is-p3"><span></span></div>
+        </div>
+        <div class="wp-kb-col">
+          <span class="wp-kb-head"></span>
+          <div class="wp-kb-card is-p1 wp-kb-mover wp-anim"><span></span></div>
+          <div class="wp-kb-card is-p2"><span></span></div>
+        </div>
+        <div class="wp-kb-col">
+          <span class="wp-kb-head is-done"></span>
+          <div class="wp-kb-card is-done-card"><span></span></div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 15. Note — mini sticky note with title + 3 lines; cursor blinks & appends fragment */
+  note() {
+    return `
+      <div class="wp-card wp-note">
+        <div class="wp-note-title">Идеи v5.2</div>
+        <div class="wp-note-lines">
+          <div class="wp-note-line">Сетка 16:10 без дёрганья</div>
+          <div class="wp-note-line">Токены текущей темы</div>
+          <div class="wp-note-line wp-note-typing">
+            <span>Старт</span><span class="wp-note-append wp-anim">&nbsp;на ховере</span><span class="wp-note-caret wp-anim"></span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 16. Quote — clean typographic quote mark + 2 lines; gentle cross-fade on hover */
+  quote() {
+    return `
+      <div class="wp-card wp-quote">
+        <span class="wp-quote-mark" aria-hidden="true">“</span>
+        <div class="wp-quote-body">
+          <div class="wp-quote-slide wp-quote-s1 wp-anim">
+            <p class="wp-quote-text">Простота — высшая форма точности.</p>
+            <span class="wp-quote-author">Дитер Рамс</span>
+          </div>
+          <div class="wp-quote-slide wp-quote-s2 wp-anim">
+            <p class="wp-quote-text">Меньше шума, больше смысла.</p>
+            <span class="wp-quote-author">Фокус дня</span>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 17. Progress — goal header ('Год', '68%') + clean scaleX progress fill */
+  progress() {
+    return `
+      <div class="wp-card wp-progress">
+        <div class="wp-prog-head">
+          <span class="wp-prog-title">Год</span>
+          <span class="wp-prog-pct">68%</span>
+        </div>
+        <div class="wp-prog-track" aria-hidden="true">
+          <span class="wp-prog-fill wp-anim"></span>
+        </div>
+        <div class="wp-prog-sub">248 из 365 дней</div>
+      </div>
+    `;
+  },
+
+  /** 18. Mood / Tracker — 5 state dots + mini bar chart; active ring hops & highlights bar */
+  mood() {
+    return `
+      <div class="wp-card wp-mood" aria-hidden="true">
+        <div class="wp-mood-dots">
+          <span class="wp-mood-dot"></span>
+          <span class="wp-mood-dot"></span>
+          <span class="wp-mood-dot"></span>
+          <span class="wp-mood-dot"></span>
+          <span class="wp-mood-dot"></span>
+          <span class="wp-mood-ring wp-anim"></span>
+        </div>
+        <div class="wp-mood-bars">
+          <span class="wp-mood-bar" style="--h: 0.42"></span>
+          <span class="wp-mood-bar" style="--h: 0.62"></span>
+          <span class="wp-mood-bar wp-mood-bar-3">
+            <span class="wp-mood-bar-hi wp-mood-hi-3 wp-anim"></span>
+          </span>
+          <span class="wp-mood-bar wp-mood-bar-4">
+            <span class="wp-mood-bar-hi wp-mood-hi-4 wp-anim"></span>
+          </span>
+          <span class="wp-mood-bar" style="--h: 0.54"></span>
+        </div>
+      </div>
+    `;
+  },
+});
+
+function buildFallbackMarkup() {
+  return `
+    <div class="wp-card wp-fallback" aria-hidden="true">
+      <div class="wp-fb-grid">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <svg class="wp-fb-ico" viewBox="0 0 24 24" fill="none">
+        <rect x="4" y="4" width="7" height="7" rx="1.8" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="13" y="4" width="7" height="7" rx="1.8" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="4" y="13" width="7" height="7" rx="1.8" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="13" y="13" width="7" height="7" rx="1.8" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2"/>
+      </svg>
+    </div>
+  `;
+}
+
+/**
+ * Normalizes widget IDs (handles aliases like 'tracker' -> 'mood').
+ * @param {string} widgetId
+ * @returns {string}
+ */
+function resolveWidgetPreviewId(widgetId) {
+  if (typeof widgetId !== 'string') return '';
+  const key = widgetId.trim().toLowerCase();
+  return WIDGET_ALIASES[key] || key;
+}
+
+/**
+ * Returns the HTML string for a widget preview.
+ * @param {string} widgetId
+ * @returns {string}
+ */
+function getWidgetPreviewMarkup(widgetId) {
+  const canonicalId = resolveWidgetPreviewId(widgetId);
+  const builder = PREVIEW_BUILDERS[canonicalId];
+  const inner = typeof builder === 'function' ? builder() : buildFallbackMarkup();
+  const safeId = canonicalId || 'fallback';
+  return `<div class="wp-root" data-wp-id="${safeId}" aria-hidden="true">${inner}</div>`;
+}
+
+/**
+ * Renders a live preview DOM element for the catalog's .widget-preview-stage slot.
+ * Never throws on unknown widgetId — renders a clean wireframe fallback instead.
+ * @param {string} widgetId
+ * @returns {HTMLElement}
+ */
+function renderWidgetPreview(widgetId) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = getWidgetPreviewMarkup(widgetId).trim();
+  return /** @type {HTMLElement} */ (tpl.content.firstElementChild);
+}
+
+
+
+    /* ========================================================================
+       Interactive Catalog Showcase Controller
+       ======================================================================== */
+    const CATALOG_ITEMS = [
+      { id: 'clock',        name: 'Часы',                cat: 'focus' },
+      { id: 'weather',      name: 'Погода',              cat: 'tools' },
+      { id: 'calculator',   name: 'Калькулятор',         cat: 'tools' },
+      { id: 'calendar',     name: 'Календарь и события', cat: 'productivity' },
+      { id: 'habits',       name: 'Трекер привычек',     cat: 'focus' },
+      { id: 'breathing',    name: 'Дыхание',             cat: 'focus' },
+      { id: 'markets',      name: 'Рынки и валюты',      cat: 'tools' },
+      { id: 'color-picker', name: 'Color Picker',        cat: 'tools' },
+      { id: 'ping-pong',    name: 'Ping-Pong',           cat: 'tools' },
+      { id: 'shortcut',     name: 'Ярлык-ссылка',        cat: 'nav' },
+      { id: 'links-bar',    name: 'Панель ссылок',       cat: 'nav' },
+      { id: 'search',       name: 'Поиск',               cat: 'nav' },
+      { id: 'tasks',        name: 'Задачи',              cat: 'productivity' },
+      { id: 'kanban',       name: 'Канбан-доска',        cat: 'productivity' },
+      { id: 'note',         name: 'Заметка',             cat: 'productivity' },
+      { id: 'quote',        name: 'Цитата дня',          cat: 'focus' },
+      { id: 'progress',     name: 'Прогресс',            cat: 'focus' },
+      { id: 'mood',         name: 'Трекер настроения',   cat: 'focus' },
+    ];
+
+    const state = {
+      theme: 'espresso',
+      category: 'all',
+      forcePlay: false,
+      reducedMotion: false,
+      showFallback: false,
+      selectedId: 'clock',
+    };
+
+    const appRoot = document.getElementById('appRoot');
+    const grid = document.getElementById('catalogGrid');
+    const inspectorCode = document.getElementById('inspectorCode');
+    const inspectorNote = document.getElementById('inspectorNote');
+    const toast = document.getElementById('toast');
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1800);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast('Скопировано: ' + text),
+          () => fallbackCopy(text)
+        );
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Скопировано: ' + text);
+      } catch (e) {
+        showToast('Вызов обновлён внизу');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderGrid() {
+      grid.innerHTML = '';
+      const items = CATALOG_ITEMS.filter(
+        (item) => state.category === 'all' || item.cat === state.category
+      );
+      if (state.showFallback) {
+        items.push({ id: 'future-widget', name: 'Новый виджет (фолбэк)', cat: 'fallback' });
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const item of items) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'widget-card' + (state.selectedId === item.id ? ' is-selected' : '');
+        card.dataset.widgetId = item.id;
+
+        const stage = document.createElement('div');
+        stage.className = 'widget-preview-stage';
+        stage.appendChild(renderWidgetPreview(item.id));
+
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        meta.innerHTML = `<span class="card-name">${item.name}</span><span class="card-id">${item.id}</span>`;
+
+        card.appendChild(stage);
+        card.appendChild(meta);
+        card.addEventListener('click', () => {
+          state.selectedId = item.id;
+          const callStr = `renderWidgetPreview('${item.id}')`;
+          inspectorCode.textContent = callStr;
+          inspectorNote.textContent = `Выбран виджет «${item.name}» · канонический ключ: ${resolveWidgetPreviewId(item.id) || 'fallback'}`;
+          renderGrid();
+          copyText(callStr);
+        });
+        frag.appendChild(card);
+      }
+      grid.appendChild(frag);
+    }
+
+    function syncAttributes() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      appRoot.setAttribute('data-wp-force-play', String(state.forcePlay));
+      appRoot.setAttribute('data-wp-reduced-motion', String(state.reducedMotion));
+
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.themeBtn === state.theme));
+      });
+      document.querySelectorAll('[data-cat-btn]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.catBtn === state.category));
+      });
+      document.getElementById('btnForcePlay').setAttribute('aria-pressed', String(state.forcePlay));
+      document.getElementById('btnReduced').setAttribute('aria-pressed', String(state.reducedMotion));
+      document.getElementById('btnFallback').setAttribute('aria-pressed', String(state.showFallback));
+    }
+
+    document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.theme = btn.dataset.themeBtn;
+        syncAttributes();
+      });
+    });
+
+    document.querySelectorAll('[data-cat-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.category = btn.dataset.catBtn;
+        syncAttributes();
+        renderGrid();
+      });
+    });
+
+    document.getElementById('btnForcePlay').addEventListener('click', () => {
+      state.forcePlay = !state.forcePlay;
+      if (state.forcePlay && state.reducedMotion) state.reducedMotion = false;
+      syncAttributes();
+    });
+
+    document.getElementById('btnReduced').addEventListener('click', () => {
+      state.reducedMotion = !state.reducedMotion;
+      if (state.reducedMotion) state.forcePlay = false;
+      syncAttributes();
+    });
+
+    document.getElementById('btnFallback').addEventListener('click', () => {
+      state.showFallback = !state.showFallback;
+      syncAttributes();
+      renderGrid();
+    });
+
+    syncAttributes();
+    renderGrid();
+  </script>
+</body>
+</html>

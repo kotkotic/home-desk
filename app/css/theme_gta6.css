@@ -1,0 +1,1613 @@
+/* =========================================================================
+   My Custom New Tab v5.3 — Theme Gallery, Style Studio & GTA VI Vice HUD
+   Anti-Slop Refined: crisp 2px HUD Wheel geometry, skewed active tabs with
+   4px edge bar, readable dark frosted glass, Pause Editorial modals, and
+   tactile Theme & Style picker in Settings.
+   ========================================================================= */
+
+/* =========================================================================
+   PART 1: REDESIGNED THEME GALLERY & STYLE STUDIO (ALL THEMES)
+   ========================================================================= */
+.settings-modal {
+  width: min(748px, 94vw);
+  max-height: min(650px, 88vh);
+}
+.settings-split {
+  grid-template-columns: 208px 1fr;
+}
+.set-nav-btn:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+.page-tab:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+/* Theme Gallery — 2-column visual cards with live miniature UI wireframes */
+.theme-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  overflow: hidden;
+  text-align: left;
+  transition: border-color var(--anim), transform var(--anim), box-shadow var(--anim), background-color var(--anim);
+  box-shadow: var(--clay-hi), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.theme-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+/* Miniature Live Board Preview inside Theme Card */
+.tc-stage {
+  position: relative;
+  height: 92px;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tc-stage.stage-clay {
+  background: var(--tc-desk, #DFD3C5);
+}
+.tc-stage.stage-gta6 {
+  background: #141822;
+}
+.tc-stage-bg {
+  position: absolute;
+  inset: -6px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(2.5px) saturate(0.9) brightness(0.74);
+  z-index: 0;
+}
+.tc-stage-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 14, 20, 0.25) 0%, rgba(12, 14, 20, 0.62) 100%);
+  z-index: 1;
+}
+.tc-mini-bar,
+.tc-mini-grid {
+  position: relative;
+  z-index: 2;
+}
+.tc-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tc-mini-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Clay Studio Mini Wireframe */
+.stage-clay .tc-mini-tabs {
+  background: var(--tc-panel, #EFE6DB);
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(96, 78, 62, 0.18);
+}
+.stage-clay .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 4px;
+  background: transparent;
+}
+.stage-clay .tc-mini-tab.on {
+  width: 28px;
+  background: var(--tc-card, #F6EFE6);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.stage-clay .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--tc-accent, #6E5CB4);
+}
+.stage-clay .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-clay .tc-mini-card {
+  border-radius: 7px;
+  background: var(--tc-card, #F6EFE6);
+  border: 1px solid rgba(96, 78, 62, 0.16);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+.stage-clay .tc-mini-card.note {
+  background: var(--tc-note, #F1D996);
+}
+
+/* GTA VI Mini Wireframe */
+.stage-gta6 .tc-mini-tabs {
+  gap: 3px;
+}
+.stage-gta6 .tc-mini-tab {
+  width: 24px;
+  height: 9px;
+  border-radius: 1px;
+  transform: skewX(-11deg);
+  background: rgba(20, 22, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+}
+.stage-gta6 .tc-mini-tab.on {
+  width: 30px;
+  background: #F4F3F0;
+  border-color: #FFFFFF;
+  border-right: 3px solid var(--tc-accent, #FF3B82);
+}
+.stage-gta6 .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--tc-accent, #FF3B82);
+}
+.stage-gta6 .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-gta6 .tc-mini-card {
+  border-radius: 1.5px;
+  background: rgba(24, 26, 34, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 3px solid rgba(14, 16, 22, 0.94);
+}
+.stage-gta6 .tc-mini-card.hi {
+  background: rgba(242, 241, 238, 0.90);
+  border-color: #FFFFFF;
+  border-top: 2px solid var(--tc-accent, #FF3B82);
+}
+
+.tc-foot {
+  padding: 10px 12px 11px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tc-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.tc-desc {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+.tc-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: transparent;
+  transition: background-color var(--anim), border-color var(--anim), color var(--anim);
+}
+.tc-check svg { width: 12px; height: 12px; }
+.theme-card.active .tc-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Style / Variant Studio Box (Contextual sub-styles for selected theme) */
+.style-studio {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.style-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.style-studio-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.style-studio-live {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--style-cols, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+.style-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  text-align: left;
+  transition: border-color var(--anim), background-color var(--anim), transform var(--anim), box-shadow var(--anim);
+}
+.style-tile:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elev);
+}
+.style-tile.active {
+  border-color: var(--accent);
+  background: var(--surface-elev);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.st-visual {
+  position: relative;
+  height: 38px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px;
+  background: var(--st-desk);
+}
+.st-visual.has-photo {
+  background-size: cover;
+  background-position: center;
+}
+.st-visual.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 14, 20, 0.18) 0%, rgba(12, 14, 20, 0.60) 100%);
+}
+.st-chip-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.st-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+.st-tone-ico {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(16, 18, 24, 0.62);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.st-tone-ico svg { width: 13px; height: 13px; }
+.st-accent-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--st-accent);
+  z-index: 2;
+}
+.st-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.st-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-tone {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.style-studio-desc {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+/* =========================================================================
+   PART 2: GTA VI BACKDROP LAYER & SIDE TIME-OF-DAY DOCK
+   ========================================================================= */
+#bgBackdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--desk);
+}
+[data-theme="gta6"] #bgBackdrop {
+  display: block;
+}
+body[data-bg="color"] #bgBackdrop,
+body[data-bg="image"] #bgBackdrop,
+body[data-bg="media"] #bgBackdrop {
+  display: none;
+}
+[data-theme="gta6"] #bgBackdrop::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  background-image: var(--gta-bg-img, url("../assets/gta6/bg_day.jpg"));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: var(--bg-filter, blur(7px) saturate(1.0) brightness(0.95));
+  transition: background-image 280ms ease, filter 240ms ease;
+}
+[data-theme="gta6"] #bgBackdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg-overlay, linear-gradient(180deg, rgba(16, 18, 22, 0.24) 0%, rgba(16, 18, 22, 0.44) 100%));
+  transition: background 240ms ease;
+}
+
+/* Side Time-of-Day Dock (GTA VI only) */
+.gta-time-dock {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 2px;
+  background: rgba(16, 18, 24, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+}
+.gta-time-dock[hidden] {
+  display: none;
+}
+.gta-dock-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.64);
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.gta-dock-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.gta-dock-btn:hover {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.gta-dock-btn.active {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--border-strong);
+}
+.gta-dock-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  background: var(--accent);
+}
+.gta-dock-sep {
+  height: 1px;
+  margin: 2px 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* =========================================================================
+   PART 3: GTA VI UNIFIED HUD TOKENS (DAY / DUSK / NIGHT)
+   ========================================================================= */
+[data-theme="gta6"] {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Barlow Condensed", "Oswald", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+
+  --radius-card: 2px;
+  --radius-control: 2px;
+  --radius-chip: 2px;
+  --radius-pill: 2px;
+  --slot-skew: -11deg;
+
+  --clay-hi: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --clay-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --clay-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.22);
+  --clay-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.24);
+  --well-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+  --tile-lip: rgba(0, 0, 0, 0.55);
+  --tile-lip-hover: rgba(0, 0, 0, 0.7);
+  --overlay-bg: rgba(8, 10, 14, 0.68);
+  --scroll-thumb: rgba(255, 255, 255, 0.20);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.36);
+
+  /* Pause Editorial frosted modal palette (+14% translucency) */
+  --modal-bg: rgba(21, 22, 26, 0.84);
+  --modal-header: rgba(26, 28, 33, 0.86);
+  --modal-row: rgba(30, 32, 38, 0.76);
+  --modal-border: rgba(255, 255, 255, 0.11);
+  --modal-ink: #F2F2F0;
+  --modal-muted: #9397A3;
+  --modal-accent: #FF3D81;
+}
+
+/* 1. DAY — Ocean Beach */
+[data-theme="gta6"][data-palette="gta6-day"] {
+  --desk: #1C1E24;
+  --gta-bg-img: url("../assets/gta6/bg_day.jpg");
+  --bg-filter: blur(var(--gta-blur, 7px)) saturate(1.0) brightness(0.94);
+  --bg-overlay: linear-gradient(180deg, rgba(16, 18, 22, 0.22) 0%, rgba(16, 18, 22, 0.42) 100%);
+  --board: rgba(20, 22, 28, 0.34);
+  --surface: rgba(26, 28, 35, 0.58);
+  --surface-hover: rgba(38, 41, 50, 0.70);
+  --surface-elev: rgba(34, 37, 46, 0.74);
+  --well: rgba(18, 20, 26, 0.74);
+  --well-focus: rgba(24, 27, 34, 0.84);
+
+  --ink: #FFFFFF;
+  --ink-secondary: rgba(255, 255, 255, 0.82);
+  --ink-muted: rgba(226, 230, 238, 0.64);
+  --ink-on-hover: #17191E;
+  --ink-dim-on-hover: #464954;
+
+  --border: rgba(255, 255, 255, 0.22);
+  --border-strong: #FFFFFF;
+
+  --accent: #FF3B82;
+  --accent-hover: #FF5593;
+  --accent-lip: #B8215A;
+  --accent-soft: rgba(255, 59, 130, 0.20);
+  --accent-ink: #FFFFFF;
+  --focus-ring: rgba(255, 59, 130, 0.42);
+
+  --ok: #38D9C0;
+  --warn: #F2B84B;
+  --danger: #F0525E;
+
+  --hover-glow: radial-gradient(92% 66% at 50% 0%, rgba(255, 88, 146, 0.24) 0%, rgba(255, 140, 178, 0.08) 56%, transparent 100%);
+  --tile-hover-glow: radial-gradient(92% 66% at 50% 0%, rgba(255, 88, 146, 0.24) 0%, rgba(255, 140, 178, 0.08) 56%, transparent 100%);
+  --tile-hover-bg: rgba(244, 243, 240, 0.82);
+  --tile-hover-ink: #17191E;
+
+  /* Harmonized functional chip tokens for widgets */
+  --butter-bg: rgba(26, 28, 35, 0.64);
+  --butter-border: rgba(255, 255, 255, 0.22);
+  --butter-lip: rgba(14, 16, 22, 0.9);
+  --butter-ink: #FFFFFF;
+  --butter-muted: rgba(226, 230, 238, 0.66);
+  --sage-bg: rgba(56, 217, 192, 0.16);
+  --sage-ink: #9EF3E4;
+  --sage-dot: #38D9C0;
+  --peach-bg: rgba(255, 59, 130, 0.18);
+  --peach-ink: #FFC2D8;
+  --slate-bg: rgba(255, 255, 255, 0.10);
+  --slate-lip: rgba(0, 0, 0, 0.4);
+  --slate-ink: #F2F4F8;
+  color-scheme: dark;
+}
+
+/* 2. DUSK — Vice Sunset */
+[data-theme="gta6"][data-palette="gta6-dusk"] {
+  --desk: #19151E;
+  --gta-bg-img: url("../assets/gta6/bg_dusk.jpg");
+  --bg-filter: blur(var(--gta-blur, 7px)) saturate(0.70) brightness(0.76);
+  --bg-overlay: linear-gradient(180deg, rgba(24, 18, 28, 0.42) 0%, rgba(16, 13, 20, 0.62) 100%);
+  --board: rgba(24, 18, 28, 0.36);
+  --surface: rgba(32, 27, 36, 0.60);
+  --surface-hover: rgba(48, 39, 52, 0.73);
+  --surface-elev: rgba(54, 42, 56, 0.76);
+  --well: rgba(20, 16, 24, 0.76);
+  --well-focus: rgba(30, 24, 34, 0.84);
+
+  --ink: #FFF7F0;
+  --ink-secondary: rgba(255, 236, 222, 0.82);
+  --ink-muted: rgba(224, 198, 184, 0.66);
+  --ink-on-hover: #FFFAF5;
+  --ink-dim-on-hover: rgba(255, 238, 224, 0.86);
+
+  --border: rgba(255, 224, 200, 0.19);
+  --border-strong: #FFD6B5;
+
+  --accent: #F08A5D;
+  --accent-hover: #F59E76;
+  --accent-lip: #B35D37;
+  --accent-soft: rgba(240, 138, 93, 0.20);
+  --accent-ink: #1B141A;
+  --focus-ring: rgba(240, 138, 93, 0.44);
+
+  --ok: #E8B878;
+  --warn: #F4C678;
+  --danger: #EF6675;
+
+  --hover-glow: radial-gradient(85% 56% at 50% 0%, rgba(245, 168, 102, 0.32) 0%, rgba(226, 106, 128, 0.14) 58%, transparent 100%);
+  --tile-hover-glow: radial-gradient(95% 74% at 50% 0%, rgba(245, 168, 102, 0.44) 0%, rgba(226, 106, 128, 0.18) 60%, transparent 100%);
+  --tile-hover-bg: rgba(54, 42, 56, 0.78);
+  --tile-hover-ink: #FFF7F0;
+
+  --butter-bg: rgba(36, 29, 40, 0.66);
+  --butter-border: rgba(255, 214, 181, 0.22);
+  --butter-lip: rgba(16, 12, 20, 0.9);
+  --butter-ink: #FFF7F0;
+  --butter-muted: rgba(224, 198, 184, 0.68);
+  --sage-bg: rgba(232, 184, 120, 0.16);
+  --sage-ink: #FCE1B6;
+  --sage-dot: #E8B878;
+  --peach-bg: rgba(240, 138, 93, 0.20);
+  --peach-ink: #FFDCC7;
+  --slate-bg: rgba(255, 224, 200, 0.10);
+  --slate-lip: rgba(0, 0, 0, 0.4);
+  --slate-ink: #FFF0E5;
+  color-scheme: dark;
+}
+
+/* 3. NIGHT — Leonida Bay */
+[data-theme="gta6"][data-palette="gta6-night"] {
+  --desk: #0D1018;
+  --gta-bg-img: url("../assets/gta6/bg_night.jpg");
+  --bg-filter: blur(var(--gta-blur, 7px)) saturate(0.92) brightness(0.84);
+  --bg-overlay: linear-gradient(180deg, rgba(10, 13, 22, 0.40) 0%, rgba(8, 10, 18, 0.66) 100%);
+  --board: rgba(12, 15, 24, 0.38);
+  --surface: rgba(19, 23, 34, 0.64);
+  --surface-hover: rgba(28, 34, 49, 0.76);
+  --surface-elev: rgba(32, 40, 58, 0.78);
+  --well: rgba(12, 15, 23, 0.78);
+  --well-focus: rgba(20, 25, 38, 0.86);
+
+  --ink: #F3F6FC;
+  --ink-secondary: rgba(212, 222, 240, 0.82);
+  --ink-muted: rgba(162, 178, 204, 0.68);
+  --ink-on-hover: #FFFFFF;
+  --ink-dim-on-hover: rgba(226, 236, 250, 0.88);
+
+  --border: rgba(255, 255, 255, 0.15);
+  --border-strong: #7EF0DF;
+
+  --accent: #38D9C0;
+  --accent-hover: #5BE6D0;
+  --accent-lip: #1D8B7A;
+  --accent-soft: rgba(56, 217, 192, 0.20);
+  --accent-ink: #0C1218;
+  --focus-ring: rgba(56, 217, 192, 0.42);
+
+  --ok: #6EA8FF;
+  --warn: #F2B84B;
+  --danger: #F0525E;
+
+  --hover-glow: radial-gradient(85% 56% at 50% 0%, rgba(56, 217, 192, 0.30) 0%, rgba(92, 146, 255, 0.14) 58%, transparent 100%);
+  --tile-hover-glow: radial-gradient(95% 74% at 50% 0%, rgba(56, 217, 192, 0.42) 0%, rgba(92, 146, 255, 0.18) 60%, transparent 100%);
+  --tile-hover-bg: rgba(28, 36, 52, 0.80);
+  --tile-hover-ink: #FFFFFF;
+
+  --butter-bg: rgba(21, 26, 38, 0.68);
+  --butter-border: rgba(126, 240, 223, 0.18);
+  --butter-lip: rgba(10, 12, 18, 0.92);
+  --butter-ink: #F3F6FC;
+  --butter-muted: rgba(162, 178, 204, 0.68);
+  --sage-bg: rgba(56, 217, 192, 0.16);
+  --sage-ink: #A6F5E8;
+  --sage-dot: #38D9C0;
+  --peach-bg: rgba(110, 168, 255, 0.18);
+  --peach-ink: #C9DFFF;
+  --slate-bg: rgba(255, 255, 255, 0.09);
+  --slate-lip: rgba(0, 0, 0, 0.45);
+  --slate-ink: #E6EEFA;
+  color-scheme: dark;
+}
+
+/* Semantic aliases synced for GTA VI */
+[data-theme="gta6"] {
+  --bg: var(--desk);
+  --card: var(--surface);
+  --card-hover: var(--surface-hover);
+  --card-border: var(--border);
+  --card-border-hover: var(--border-strong);
+  --card-highlight: rgba(255, 255, 255, 0.12);
+  --card-shadow: var(--clay-shadow);
+  --panel: var(--board);
+  --surface-2: var(--well);
+  --surface-3: var(--surface-hover);
+  --text: var(--ink);
+  --text-dim: var(--ink-secondary);
+  --text-faint: var(--ink-muted);
+}
+
+[data-theme="gta6"] #bgGrain {
+  opacity: 0;
+}
+
+/* =========================================================================
+   PART 4: GTA VI HUD WHEEL CHROME, SKEWED TABS & TWO-LAYER CARDS
+   ========================================================================= */
+[data-theme="gta6"] #pagesBar {
+  padding: 14px 24px 10px;
+}
+
+/* Skewed Weapon/Item Wheel Top Tabs */
+[data-theme="gta6"] .pill-group {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  gap: 6px;
+  border-radius: 0;
+}
+[data-theme="gta6"] .page-tab {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  border-radius: 2px;
+  padding: 7px 16px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transform: none;
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color 140ms ease;
+}
+[data-theme="gta6"] .page-tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 2px;
+  background: rgba(18, 20, 26, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform: skewX(var(--slot-skew));
+  pointer-events: none;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+[data-theme="gta6"] .page-tab > span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  transform: none;
+}
+[data-theme="gta6"] .page-tab:hover {
+  background: transparent;
+  color: #FFFFFF;
+}
+[data-theme="gta6"] .page-tab:hover::before {
+  background: rgba(34, 38, 48, 0.86);
+  border-color: rgba(255, 255, 255, 0.48);
+}
+[data-theme="gta6"] .page-tab.active {
+  background: transparent;
+  color: #14161B;
+  box-shadow: none;
+  padding-right: 20px;
+}
+[data-theme="gta6"] .page-tab.active::before {
+  background: #F4F3F0;
+  border-color: #FFFFFF;
+  border-right: 4px solid var(--accent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34);
+}
+[data-theme="gta6"] .page-tab.active::after {
+  content: none;
+}
+
+/* Sharp HUD Top Bar Buttons */
+[data-theme="gta6"] .bar-btn {
+  border-radius: 2px;
+  background: rgba(18, 20, 26, 0.60);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+[data-theme="gta6"] .bar-btn:hover {
+  background: rgba(36, 40, 50, 0.88);
+  border-color: var(--border-strong);
+}
+[data-theme="gta6"] .bar-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+[data-theme="gta6"] .bar-btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+[data-theme="gta6"] .bar-btn.accent-btn,
+[data-theme="gta6"] button.primary {
+  border-radius: 2px;
+  background: var(--accent);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--accent-ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+[data-theme="gta6"] .bar-btn.accent-btn:hover,
+[data-theme="gta6"] button.primary:hover {
+  background: var(--accent-hover);
+  border-color: #FFFFFF;
+}
+[data-theme="gta6"] button.ghost {
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  box-shadow: none;
+}
+[data-theme="gta6"] button.ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+/* Two-Layer Frosted Glass HUD Cards */
+[data-theme="gta6"] .card {
+  position: relative;
+  border-radius: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: 3px solid var(--well);
+  backdrop-filter: blur(18px) saturate(1.12);
+  -webkit-backdrop-filter: blur(18px) saturate(1.12);
+  box-shadow: var(--clay-shadow);
+  color: var(--ink);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+/* Hover-first top gradient sheen (grid cards ONLY — disabled in expanded modals) */
+[data-theme="gta6"] .card:not(.expanded-card)::before {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  background: var(--hover-glow);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 150ms ease;
+}
+[data-theme="gta6"] .card:not(.expanded-card):hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+[data-theme="gta6"] .card:not(.expanded-card):hover::before {
+  opacity: 1;
+}
+[data-theme="gta6"] .card > .card-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Unified Daytime Hover Standard across ALL grid widgets (calmer Coin-style light frosted glass + soft rose top wash) */
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover {
+  background: var(--tile-hover-bg);
+  color: var(--tile-hover-ink);
+  border-color: var(--border-strong);
+  border-bottom-color: rgba(23, 25, 30, 0.22);
+  --ink: #17191E;
+  --ink-secondary: #3E4350;
+  --ink-muted: #5A6070;
+  --text: #17191E;
+  --text-dim: #3E4350;
+  --text-faint: #5A6070;
+  --border: rgba(23, 25, 30, 0.14);
+  --border-strong: rgba(23, 25, 30, 0.28);
+  --well: rgba(23, 25, 30, 0.07);
+  --well-focus: rgba(23, 25, 30, 0.11);
+  --surface-elev: rgba(255, 255, 255, 0.72);
+  --surface-hover: rgba(23, 25, 30, 0.06);
+  --surface-2: rgba(23, 25, 30, 0.07);
+  --surface-3: rgba(23, 25, 30, 0.10);
+  --butter-bg: var(--tile-hover-bg);
+  --butter-ink: #17191E;
+  --butter-muted: #4A5060;
+}
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover::before {
+  background: var(--tile-hover-glow);
+  opacity: 1;
+}
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover .clock-time,
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover .clk-time {
+  text-shadow: none;
+}
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover .card-expand-btn {
+  background: rgba(23, 25, 30, 0.08);
+  border-color: rgba(23, 25, 30, 0.18);
+  color: #17191E;
+}
+[data-theme="gta6"][data-palette="gta6-day"] .card:not(.expanded-card):hover .card-expand-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+/* Dusk & Night compact tile hover */
+[data-theme="gta6"][data-palette="gta6-dusk"] .card.shortcut:hover,
+[data-theme="gta6"][data-palette="gta6-dusk"] .card.coinflip:hover,
+[data-theme="gta6"][data-palette="gta6-night"] .card.shortcut:hover,
+[data-theme="gta6"][data-palette="gta6-night"] .card.coinflip:hover {
+  background: var(--tile-hover-bg);
+  color: var(--tile-hover-ink);
+  border-color: var(--border-strong);
+}
+[data-theme="gta6"][data-palette="gta6-dusk"] .card.shortcut:hover::before,
+[data-theme="gta6"][data-palette="gta6-dusk"] .card.coinflip:hover::before,
+[data-theme="gta6"][data-palette="gta6-night"] .card.shortcut:hover::before,
+[data-theme="gta6"][data-palette="gta6-night"] .card.coinflip:hover::before {
+  background: var(--tile-hover-glow);
+  opacity: 1;
+}
+
+[data-theme="gta6"] .mf-item {
+  border-radius: 2px;
+  background: rgba(18, 20, 26, 0.56);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+[data-theme="gta6"] .mf-item:hover {
+  background: var(--tile-hover-bg);
+  border-color: var(--border-strong);
+  color: var(--tile-hover-ink);
+}
+[data-theme="gta6"] .mf-item:hover span {
+  color: var(--tile-hover-ink);
+}
+
+/* GTA VI Display Typography on Widget Headers & Clock */
+[data-theme="gta6"] .card .title,
+[data-theme="gta6"] .mk-title,
+[data-theme="gta6"] .hb-title-row strong,
+[data-theme="gta6"] .cal-month,
+[data-theme="gta6"] .pp-brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+[data-theme="gta6"] .clock-time,
+[data-theme="gta6"] .clk-time {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+}
+
+/* Harmonize Note & Controls inside GTA VI */
+[data-theme="gta6"] .card.note,
+[data-theme="gta6"] .card[data-type="note"] {
+  background: var(--butter-bg);
+  border-color: var(--butter-border);
+  border-top: 2px solid var(--accent);
+}
+[data-theme="gta6"] .card-expand-btn {
+  border-radius: 2px;
+  background: rgba(16, 18, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--ink);
+  box-shadow: none;
+}
+[data-theme="gta6"] .card-expand-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Sharp inputs, pills, buttons inside GTA VI widgets */
+[data-theme="gta6"] input[type="text"],
+[data-theme="gta6"] input[type="search"],
+[data-theme="gta6"] input[type="url"],
+[data-theme="gta6"] textarea,
+[data-theme="gta6"] .search-box,
+[data-theme="gta6"] .todo-row,
+[data-theme="gta6"] .pomo-tabs,
+[data-theme="gta6"] .pomo-tab,
+[data-theme="gta6"] .snip-item,
+[data-theme="gta6"] .kbd-row,
+[data-theme="gta6"] .size-preset-btn,
+[data-theme="gta6"] .ui-select,
+[data-theme="gta6"] .ui-color-pill,
+[data-theme="gta6"] .calc-btn,
+[data-theme="gta6"] .mk-card {
+  border-radius: 2px;
+}
+
+/* Empty Board Slot (GTA VI + Slot Style) */
+[data-theme="gta6"] .empty-card {
+  border-radius: 2px;
+  background: rgba(20, 22, 28, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+[data-theme="gta6"] .empty-glyph {
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+}
+
+/* =========================================================================
+   PART 5: PAUSE EDITORIAL — MODALS & SETTINGS IN GTA VI THEME
+   ========================================================================= */
+[data-theme="gta6"] .settings-modal,
+[data-theme="gta6"] .dialog,
+[data-theme="gta6"] .modal-picker,
+[data-theme="gta6"] .expand-modal,
+[data-theme="gta6"] .ctx-menu,
+[data-theme="gta6"] .ui-select-menu,
+[data-theme="gta6"] .ui-color-pop {
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: 2px;
+  backdrop-filter: blur(22px) saturate(1.1);
+  -webkit-backdrop-filter: blur(22px) saturate(1.1);
+  color: var(--modal-ink);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.56);
+}
+/* Static calm neutral gradient in ALL expanded fullscreen modals — ZERO hover glow */
+[data-theme="gta6"] .expand-modal {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 42%),
+    var(--modal-bg);
+}
+[data-theme="gta6"] .expand-modal .card.expanded-card,
+[data-theme="gta6"] .expand-modal .card.expanded-card:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 40%),
+    rgba(24, 26, 33, 0.52);
+  border: 1px solid var(--modal-border);
+  border-bottom: 1px solid var(--modal-border);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-theme="gta6"] .expand-modal .card.expanded-card::before,
+[data-theme="gta6"] .expand-modal .card.expanded-card:hover::before {
+  display: none;
+  opacity: 0;
+  background: none;
+}
+[data-theme="gta6"] .settings-head,
+[data-theme="gta6"] .dialog-head,
+[data-theme="gta6"] .expand-head {
+  background: var(--modal-header);
+  border-bottom: 1px solid var(--modal-border);
+}
+[data-theme="gta6"] .settings-head strong,
+[data-theme="gta6"] .dialog-head strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .settings-rail {
+  background: #121317;
+  border-right: 1px solid var(--modal-border);
+  padding: 12px;
+  gap: 4px;
+}
+[data-theme="gta6"] .set-nav-btn {
+  position: relative;
+  border-radius: 2px;
+  color: var(--modal-muted);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+[data-theme="gta6"] .set-nav-btn:hover {
+  background: var(--modal-row);
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .set-nav-btn.active {
+  background: var(--modal-row);
+  color: #FFFFFF;
+  box-shadow: inset 0 3px 0 var(--modal-accent);
+}
+[data-theme="gta6"] .theme-card {
+  border-radius: 2px;
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  box-shadow: none;
+}
+[data-theme="gta6"] .theme-card.active {
+  border-color: var(--modal-accent);
+  box-shadow: 0 0 0 1px var(--modal-accent);
+}
+[data-theme="gta6"] .theme-card.active .tc-check {
+  background: var(--modal-accent);
+  border-color: var(--modal-accent);
+  color: #FFFFFF;
+}
+[data-theme="gta6"] .style-studio {
+  border-radius: 2px;
+  background: #121317;
+  border-color: var(--modal-border);
+  box-shadow: none;
+}
+[data-theme="gta6"] .style-tile {
+  border-radius: 2px;
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+}
+[data-theme="gta6"] .style-tile:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: #252830;
+}
+[data-theme="gta6"] .style-tile.active {
+  border-color: var(--modal-accent);
+  background: #24262E;
+  box-shadow: inset 0 2px 0 var(--modal-accent);
+}
+[data-theme="gta6"] .st-visual,
+[data-theme="gta6"] .st-tone-ico,
+[data-theme="gta6"] .tc-check,
+[data-theme="gta6"] .style-studio-live {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .settings-row,
+[data-theme="gta6"] .kbd-row {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  border-radius: 2px;
+}
+[data-theme="gta6"] .toast {
+  border-radius: 2px;
+  background: #1A1C21;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 3px solid var(--accent);
+}
+
+@media (max-width: 640px) {
+  .theme-gallery {
+    grid-template-columns: 1fr;
+  }
+  .style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gta-time-dock {
+    right: 8px;
+  }
+}
+
+/* =========================================================================
+   PART 6: AUDIT POLISH PASS — UNIFIED 2px GEOMETRY & SINGLE-LINE RAIL
+   ========================================================================= */
+.settings-split {
+  grid-template-columns: 218px 1fr;
+}
+[data-theme="gta6"] .set-nav-btn {
+  min-height: 38px;
+  height: auto;
+  padding: 8px 11px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+[data-theme="gta6"] .mp-close,
+[data-theme="gta6"] .dialog-ico,
+[data-theme="gta6"] .wt-loc,
+[data-theme="gta6"] .todo-count,
+[data-theme="gta6"] .note-add-check,
+[data-theme="gta6"] .hb-row,
+[data-theme="gta6"] .hb-dot,
+[data-theme="gta6"] .hb-add-btn,
+[data-theme="gta6"] .todo-chk,
+[data-theme="gta6"] .ui-switch-track,
+[data-theme="gta6"] .ui-switch-thumb,
+[data-theme="gta6"] .size-badge,
+[data-theme="gta6"] .pp-stage,
+[data-theme="gta6"] .pp-btn {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .style-studio-live {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+
+/* =========================================================================
+   PART 7: v5.4 HARMONIZATION (KANBAN, INLINE NOTE, SVG ICONS, COMPACT LINKS, SNIPPETS)
+   ========================================================================= */
+[data-theme="gta6"] .preset-ico,
+[data-theme="gta6"] .shortcut .fav,
+[data-theme="gta6"] .minifolder-mark,
+[data-theme="gta6"] .minifolder-mark .mf-ico,
+[data-theme="gta6"] .note-inline-chk,
+[data-theme="gta6"] .note-ichk-box,
+[data-theme="gta6"] .snip-card,
+[data-theme="gta6"] .snip-composer,
+[data-theme="gta6"] .snip-search-box,
+[data-theme="gta6"] .snip-filter-pill,
+[data-theme="gta6"] .snip-sort-btn,
+[data-theme="gta6"] .snip-paste-btn,
+[data-theme="gta6"] .snip-tag,
+[data-theme="gta6"] .snip-icon-btn {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .expand-modal .card.expanded-card.note,
+[data-theme="gta6"] .expand-modal .card.expanded-card.note:hover {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 40%),
+    rgba(24, 26, 33, 0.56);
+  border-color: var(--modal-border);
+  border-top: 1px solid var(--modal-border);
+}
+[data-theme="gta6"] .note-inline-chk {
+  background: rgba(255, 255, 255, 0.04);
+}
+[data-theme="gta6"] .minifolder-mark:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.20);
+}
+[data-theme="gta6"][data-palette="gta6-day"] .card.minifolder:not(.expanded-card):hover .minifolder-mark:hover {
+  background: rgba(23, 25, 30, 0.08);
+  border-color: rgba(23, 25, 30, 0.18);
+}
+
+
+/* v5.5 GTA VI Harmonization for Weather 2x2, Habits Rings, Mood & Pomodoro */
+[data-theme="gta6"] .wx-stat,
+[data-theme="gta6"] .mood-btn,
+[data-theme="gta6"] .mood-clear-btn,
+[data-theme="gta6"] .mood-day,
+[data-theme="gta6"] .pomo-inline-inp {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .hb-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+}
+[data-theme="gta6"] .yp-track,
+[data-theme="gta6"] .yp-fill {
+  border-radius: 2px;
+}
+
+
+/* =========================================================================
+   v5.6.0 — GTA VI Vice HUD Geometry for Market & Color Picker
+   ========================================================================= */
+[data-theme="gta6"] .mk-hero-pane,
+[data-theme="gta6"] .mk-exp-main,
+[data-theme="gta6"] .mk-list-row,
+[data-theme="gta6"] .mk-rail-search,
+[data-theme="gta6"] .mk-tf-bar,
+[data-theme="gta6"] .mk-tf-btn,
+[data-theme="gta6"] .mk-tooltip,
+[data-theme="gta6"] .mk-pin-pill,
+[data-theme="gta6"] .mk-select-slot .ui-select.compact,
+[data-theme="gta6"] .cp-preview-pill,
+[data-theme="gta6"] .cp-icon-btn,
+[data-theme="gta6"] .cp-sv-area,
+[data-theme="gta6"] .cp-fmt-tabs,
+[data-theme="gta6"] .cp-fmt-tab,
+[data-theme="gta6"] .cp-all-btn,
+[data-theme="gta6"] .cp-fmt-single,
+[data-theme="gta6"] .cp-fmt-row,
+[data-theme="gta6"] .cp-copy-btn,
+[data-theme="gta6"] .cp-saved-popover,
+[data-theme="gta6"] .cp-sq-tile,
+[data-theme="gta6"] .cp-pop-btn {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .mk-dots-rail {
+  border-radius: 2px;
+  background: rgba(14, 16, 22, 0.55);
+}
+[data-theme="gta6"] .mk-dot {
+  border-radius: 1px;
+}
+[data-theme="gta6"] .mk-compact-stage.up .mk-chg,
+[data-theme="gta6"] .mk-exp-main.up .mk-chg,
+[data-theme="gta6"] .mk-list-row.up .mk-chg {
+  color: #38D9C0;
+  background: rgba(56, 217, 192, 0.16);
+}
+[data-theme="gta6"] .mk-compact-stage.down .mk-chg,
+[data-theme="gta6"] .mk-exp-main.down .mk-chg,
+[data-theme="gta6"] .mk-list-row.down .mk-chg {
+  color: #FF6B8A;
+  background: rgba(255, 59, 130, 0.18);
+}
+[data-theme="gta6"][data-palette="gta6-day"] .mk-compact-stage.up .mk-chg,
+[data-theme="gta6"][data-palette="gta6-day"] .mk-exp-main.up .mk-chg,
+[data-theme="gta6"][data-palette="gta6-day"] .mk-list-row.up .mk-chg {
+  color: #0E6B5E;
+  background: rgba(14, 107, 94, 0.14);
+}
+[data-theme="gta6"][data-palette="gta6-day"] .mk-compact-stage.down .mk-chg,
+[data-theme="gta6"][data-palette="gta6-day"] .mk-exp-main.down .mk-chg,
+[data-theme="gta6"][data-palette="gta6-day"] .mk-list-row.down .mk-chg {
+  color: #B8184B;
+  background: rgba(214, 31, 90, 0.14);
+}
+/* =========================================================================
+   SPRINT 1: FULLSCREEN WIDGET GALLERY — GTA VI PAUSE EDITORIAL HARMONY
+   ========================================================================= */
+[data-theme="gta6"] {
+  --border-subtle: rgba(255, 255, 255, 0.08);
+}
+[data-theme="gta6"] .wg-gallery-back {
+  background: rgba(10, 12, 18, 0.72);
+  backdrop-filter: blur(20px) saturate(1.1);
+  -webkit-backdrop-filter: blur(20px) saturate(1.1);
+}
+[data-theme="gta6"] .wg-gallery {
+  background: color-mix(in srgb, var(--modal-bg) 94%, #0E1016 6%);
+  border: 1px solid var(--modal-border);
+  border-radius: 4px;
+  color: var(--modal-ink);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.62);
+}
+[data-theme="gta6"] .wg-gal-sidebar {
+  background: color-mix(in srgb, var(--modal-header) 96%, #0B0D12 4%);
+  border-right-color: var(--modal-border);
+}
+[data-theme="gta6"] .wg-gal-brand h2 {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .wg-gal-brand p,
+[data-theme="gta6"] .wg-gal-total,
+[data-theme="gta6"] .wg-gal-size,
+[data-theme="gta6"] .wg-gal-count,
+[data-theme="gta6"] .wg-gal-cat-cnt,
+[data-theme="gta6"] .wg-gal-exp-ico {
+  color: var(--modal-muted);
+}
+[data-theme="gta6"] .wg-gal-search-box {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  border-radius: 3px;
+}
+[data-theme="gta6"] .wg-gal-search-box:focus-within {
+  border-color: var(--modal-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--modal-accent) 32%, transparent);
+}
+[data-theme="gta6"] .wg-gal-search {
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .wg-gal-search::placeholder {
+  color: var(--modal-muted);
+}
+[data-theme="gta6"] .wg-gal-kbd,
+[data-theme="gta6"] .wg-gal-close-btn kbd {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--modal-border);
+  color: var(--modal-muted);
+  border-radius: 2px;
+}
+[data-theme="gta6"] .wg-gal-cat {
+  border-radius: 2px;
+  color: var(--modal-muted);
+}
+[data-theme="gta6"] .wg-gal-cat:hover {
+  background: var(--modal-row);
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .wg-gal-cat.active {
+  background: var(--modal-row);
+  color: var(--modal-ink);
+  border-color: var(--modal-border);
+  box-shadow: inset 3px 0 0 var(--modal-accent);
+}
+[data-theme="gta6"] .wg-gal-cat.active .wg-gal-cat-cnt {
+  color: var(--modal-accent);
+}
+[data-theme="gta6"] .wg-gal-topbar {
+  border-bottom-color: var(--modal-border);
+}
+[data-theme="gta6"] .wg-gal-active-cat,
+[data-theme="gta6"] .wg-gal-name {
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .wg-gal-desc,
+[data-theme="gta6"] .wg-gal-fs-lbl {
+  color: var(--modal-muted);
+}
+[data-theme="gta6"] .wg-gal-close-x,
+[data-theme="gta6"] .wg-gal-close-btn,
+[data-theme="gta6"] .wg-gal-close-mob {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  color: var(--modal-ink);
+  border-radius: 3px;
+}
+[data-theme="gta6"] .wg-gal-card {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  border-radius: 4px;
+}
+[data-theme="gta6"] .wg-gal-card:hover,
+[data-theme="gta6"] .wg-gal-card:focus-visible {
+  background: color-mix(in srgb, var(--modal-row) 78%, #FFFFFF 22%);
+  border-color: color-mix(in srgb, var(--modal-accent) 60%, var(--modal-border));
+}
+[data-theme="gta6"] .wg-gal-preview {
+  background: rgba(12, 14, 20, 0.72);
+  border-color: var(--border-subtle);
+  border-radius: 2px;
+}
+[data-theme="gta6"] .wg-gal-add-hint,
+[data-theme="gta6"] .wg-gal-reset-btn {
+  color: var(--modal-accent);
+}
+[data-theme="gta6"] .wg-gal-fs-cb:checked + .wg-gal-switch-track {
+  background: var(--modal-accent);
+  border-color: var(--modal-accent);
+}
+
+[data-theme="gta6"] .ui-sel-search-wrap,
+[data-theme="gta6"] .ui-sel-cats,
+[data-theme="gta6"] .ui-sel-cat,
+[data-theme="gta6"] .cp-swatch-ctx,
+[data-theme="gta6"] .cp-ctx-item,
+[data-theme="gta6"] .cp-ctx-copy {
+  border-radius: 2px;
+}
+
+/* =========================================================================
+   PART 8: BOOKMARK MODAL (.bm-modal) HARMONIZATION IN GTA VI THEME
+   ========================================================================= */
+[data-theme="gta6"] .bm-preview-row,
+[data-theme="gta6"] .bm-preview-tile,
+[data-theme="gta6"] .bm-auto-btn,
+[data-theme="gta6"] .bm-custom-preview,
+[data-theme="gta6"] .bm-custom-inp,
+[data-theme="gta6"] .bm-custom-clear,
+[data-theme="gta6"] .bm-emoji-btn,
+[data-theme="gta6"] .bm-mode-badge {
+  border-radius: 2px;
+  box-shadow: none;
+}
+[data-theme="gta6"] .bm-preview-row,
+[data-theme="gta6"] .bm-custom-inp {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .bm-preview-tile,
+[data-theme="gta6"] .bm-auto-btn,
+[data-theme="gta6"] .bm-custom-preview,
+[data-theme="gta6"] .bm-custom-clear,
+[data-theme="gta6"] .bm-emoji-btn {
+  background: rgba(36, 38, 46, 0.85);
+  border-color: var(--modal-border);
+  color: var(--modal-ink);
+}
+[data-theme="gta6"] .bm-auto-btn.active,
+[data-theme="gta6"] .bm-emoji-btn.active,
+[data-theme="gta6"] .bm-custom-preview.has-glyph {
+  border-color: var(--modal-accent);
+  background: color-mix(in srgb, var(--modal-accent) 18%, transparent);
+  color: #FFFFFF;
+}
+[data-theme="gta6"] .bm-mode-badge {
+  background: color-mix(in srgb, var(--modal-accent) 20%, transparent);
+  color: var(--modal-accent);
+}
+[data-theme="gta6"] .bm-sub,
+[data-theme="gta6"] .bm-domain-hint {
+  color: var(--modal-muted);
+}
+
+/* v5.6 GTA VI Harmonization: Calendar Planner Grid, Today Badge, 24h Time Popover & City Map-Pin */
+[data-theme="gta6"] .cal-btn,
+[data-theme="gta6"] .cal-today-btn,
+[data-theme="gta6"] .cal-ev-chip,
+[data-theme="gta6"] .cal-time-field,
+[data-theme="gta6"] .cal-time-btn,
+[data-theme="gta6"] .cal-tp-opt,
+[data-theme="gta6"] .cal-tp-clear,
+[data-theme="gta6"] .city-pin {
+  border-radius: 4px;
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell {
+  border-radius: 6px;
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell.is-weekend {
+  background: color-mix(in srgb, var(--accent) 4.5%, rgba(255, 255, 255, 0.02));
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell.is-outside {
+  background: rgba(0, 0, 0, 0.16);
+  border-color: rgba(255, 255, 255, 0.045);
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell.today {
+  border-color: color-mix(in srgb, var(--accent) 85%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, rgba(20, 22, 28, 0.7));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+    0 0 18px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+[data-theme="gta6"] .card.expanded-card.calendar .cal-cell.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, rgba(20, 22, 28, 0.72));
+}
+[data-theme="gta6"] .cal-ev-card {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+[data-theme="gta6"] .cal-ev-card:hover {
+  background: rgba(255, 255, 255, 0.075);
+}
+[data-theme="gta6"] .cal-time-pop {
+  border-radius: 8px;
+  background: rgba(18, 20, 26, 0.96);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+
+/* v5.6.1 GTA VI Harmonization for Timer Mode Switch & Presets */
+[data-theme="gta6"] .pomo-mode-pill,
+[data-theme="gta6"] .pomo-mode-switch,
+[data-theme="gta6"] .pomo-ms-btn,
+[data-theme="gta6"] .pomo-timer-presets,
+[data-theme="gta6"] .pomo-tpreset,
+[data-theme="gta6"] .pomo-tpreset-exp {
+  border-radius: 2px;
+}
+
+
+/* v5.6.2 — GTA VI Sharp Geometry for Progress Event Rows */
+[data-theme="gta6"] .yp-wrap.yp-mode-events .yp-ev-row,
+[data-theme="gta6"] .yp-wrap.yp-mode-mixed .yp-ev-row,
+[data-theme="gta6"] .yp-track,
+[data-theme="gta6"] .yp-fill {
+  border-radius: 2px;
+}
+
+
+/* v5.9.0 — GTA VI Vice HUD geometry for Ambient Mixer, Sessions & Pomodoro Overlay Toggle */
+[data-theme="gta6"] .amb-transport,
+[data-theme="gta6"] .amb-preset,
+[data-theme="gta6"] .amb-ch,
+[data-theme="gta6"] .conv-row,
+[data-theme="gta6"] .sess-card,
+[data-theme="gta6"] .sess-save-btn,
+[data-theme="gta6"] .sess-save-close-btn,
+[data-theme="gta6"] .sess-open-btn,
+[data-theme="gta6"] .sess-ico-btn,
+[data-theme="gta6"] .sess-search-inp,
+[data-theme="gta6"] .sess-fallback-banner {
+  border-radius: 3px;
+}
+[data-theme="gta6"] .amb-play-btn {
+  border-radius: 4px;
+}
+[data-theme="gta6"] .amb-transport,
+[data-theme="gta6"] .amb-ch,
+[data-theme="gta6"] .sess-card,
+[data-theme="gta6"] .conv-row {
+  background: rgba(12, 14, 24, 0.42);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+[data-theme="gta6"] .amb-preset {
+  background: rgba(12, 14, 24, 0.46);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+[data-theme="gta6"] .amb-preset.active {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* v5.10.2 — GTA VI Vice HUD cohesion for settings rows & new widgets */
+[data-theme="gta6"] .set-pane .settings-row {
+  padding: 9px 13px;
+  min-height: 44px;
+  background: var(--modal-row);
+  border: 1px solid var(--modal-border);
+  border-radius: 2px;
+}
+[data-theme="gta6"] .pomo-overlay-track,
+[data-theme="gta6"] .pomo-overlay-thumb,
+[data-theme="gta6"] .net-pill,
+[data-theme="gta6"] .net-icon-btn,
+[data-theme="gta6"] .photo-controls,
+[data-theme="gta6"] .photo-ctrl-btn,
+[data-theme="gta6"] .photo-inline-sheet,
+[data-theme="gta6"] .wc-ed-item,
+[data-theme="gta6"] .wc-ed-del {
+  border-radius: 2px;
+}

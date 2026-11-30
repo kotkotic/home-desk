@@ -1,0 +1,300 @@
+/* Clay Studio Design System v5.2 — Tactile Matte Ceramic (WCAG AA Verified) */
+:root {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-chip: 9px;
+  --radius-pill: 999px;
+  --gap: 10px;
+  --cell: 36px;
+  --cols: 12;
+
+  --anim: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: 280ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* === SAND CLAY (Default) === */
+  --desk: #DFD3C5;
+  --board: rgba(239, 230, 219, 0.86);
+  --surface: rgba(246, 239, 230, 0.85);
+  --surface-elev: rgba(250, 244, 236, 0.90);
+  --surface-hover: rgba(239, 228, 215, 0.90);
+  --well: rgba(229, 217, 202, 0.84);
+  --well-focus: rgba(239, 229, 216, 0.92);
+
+  --ink: #2B2520;
+  --ink-secondary: #534940;
+  --ink-muted: #65594E;
+
+  --border: rgba(96, 78, 62, 0.20);
+  --border-subtle: rgba(96, 78, 62, 0.12);
+  --border-strong: rgba(96, 78, 62, 0.34);
+
+  /* Primary Accent — Molded Lavender (WCAG AA >= 4.5:1 on surface & white ink) */
+  --accent: #6E5CB4;
+  --accent-hover: #5E4CA4;
+  --accent-lip: #4E3E8E;
+  --accent-soft: rgba(110, 92, 180, 0.16);
+  --accent-ink: #FFFFFF;
+  --focus-ring: rgba(110, 92, 180, 0.36);
+
+  /* Functional Clay Chips */
+  --butter-bg: #F1D996;
+  --butter-border: rgba(154, 120, 38, 0.32);
+  --butter-lip: #D4B86A;
+  --butter-ink: #35290E;
+  --butter-muted: #5F4D22;
+
+  --sage-bg: #C5D0A2;
+  --sage-ink: #253014;
+  --sage-dot: #446522;
+
+  --peach-bg: #E9B48B;
+  --peach-ink: #3E220F;
+
+  --slate-bg: #BCC9D7;
+  --slate-lip: #96A7B9;
+  --slate-ink: #1E2B3A;
+
+  /* Tactile Clay Lighting & Depth */
+  --clay-hi: inset 0 1.5px 0 rgba(255, 253, 249, 0.88);
+  --clay-lo: inset 0 -2px 0 rgba(122, 99, 78, 0.14);
+  --clay-shadow: 0 8px 20px rgba(72, 52, 34, 0.09), 0 2px 5px rgba(72, 52, 34, 0.07);
+  --clay-shadow-sm: 0 3px 8px rgba(72, 52, 34, 0.08), 0 1px 2px rgba(72, 52, 34, 0.06);
+  --well-shadow: inset 0 2px 5px rgba(72, 52, 34, 0.13), inset 0 -1px 0 rgba(255, 253, 249, 0.72);
+  --tile-lip: #C7B7A5;
+  --tile-lip-hover: #BBA894;
+  --overlay-bg: rgba(42, 32, 24, 0.42);
+
+  /* Semantic aliases consumed by all widgets */
+  --bg: var(--desk);
+  --card: var(--surface);
+  --card-hover: var(--surface-elev);
+  --card-border: var(--border);
+  --card-border-hover: var(--border-strong);
+  --card-highlight: rgba(255, 253, 249, 0.88);
+  --card-shadow: var(--clay-hi), var(--clay-lo), var(--clay-shadow);
+  --panel: var(--board);
+  --surface-2: var(--well);
+  --surface-3: var(--surface-hover);
+  --text: var(--ink);
+  --text-dim: var(--ink-secondary);
+  --text-faint: var(--ink-muted);
+  --danger: #B33A32;
+  --ok: #3F6B28;
+  --warn: #8E5E12;
+  --scroll-thumb: rgba(112, 92, 74, 0.26);
+  --scroll-thumb-hover: rgba(112, 92, 74, 0.44);
+  color-scheme: light;
+}
+
+/* === PALETTE 2: WARM ALMOND (WCAG AA Verified) === */
+[data-palette="almond"] {
+  --desk: #D4C1AD;
+  --board: rgba(232, 217, 200, 0.86);
+  --surface: rgba(240, 227, 212, 0.85);
+  --surface-elev: rgba(246, 236, 224, 0.90);
+  --surface-hover: rgba(231, 214, 195, 0.90);
+  --well: rgba(220, 202, 182, 0.84);
+  --well-focus: rgba(231, 216, 199, 0.92);
+
+  --ink: #29211B;
+  --ink-secondary: #4D4137;
+  --ink-muted: #5D5045;
+
+  --accent: #9E4E28;
+  --accent-hover: #8B421F;
+  --accent-lip: #763618;
+  --accent-soft: rgba(158, 78, 40, 0.18);
+  --accent-ink: #FFFFFF;
+  --focus-ring: rgba(158, 78, 40, 0.36);
+
+  --danger: #AE372F;
+  --ok: #3B6624;
+  --warn: #8C5C10;
+
+  --tile-lip: #BCAA95;
+  --tile-lip-hover: #AE9A84;
+  color-scheme: light;
+}
+
+/* === PALETTE 3: ESPRESSO CLAY (Matte Dark Ceramic — WCAG AA Verified) === */
+[data-palette="espresso"] {
+  --desk: #1C1917;
+  --board: rgba(37, 33, 30, 0.86);
+  --surface: rgba(47, 42, 38, 0.84);
+  --surface-elev: rgba(56, 50, 45, 0.89);
+  --surface-hover: rgba(61, 54, 49, 0.90);
+  --well: rgba(32, 28, 25, 0.84);
+  --well-focus: rgba(39, 34, 30, 0.92);
+
+  --ink: #F2EBE3;
+  --ink-secondary: #C4B9AE;
+  --ink-muted: #A3978C;
+
+  --border: rgba(242, 235, 227, 0.13);
+  --border-subtle: rgba(242, 235, 227, 0.08);
+  --border-strong: rgba(242, 235, 227, 0.24);
+
+  --accent: #ABA0EA;
+  --accent-hover: #B9AFF0;
+  --accent-lip: #6A58B2;
+  --accent-soft: rgba(171, 160, 234, 0.22);
+  --accent-ink: #191522;
+  --focus-ring: rgba(171, 160, 234, 0.42);
+
+  --butter-bg: #3D3422;
+  --butter-border: rgba(235, 200, 110, 0.26);
+  --butter-lip: #282115;
+  --butter-ink: #F4E4B6;
+  --butter-muted: #CEBA86;
+
+  --sage-bg: #2E3724;
+  --sage-ink: #CFE0AE;
+  --sage-dot: #95C470;
+
+  --peach-bg: #412E22;
+  --peach-ink: #F1C4A2;
+
+  --slate-bg: #2B343E;
+  --slate-lip: #1C232A;
+  --slate-ink: #C9D8E8;
+
+  --clay-hi: inset 0 1px 0 rgba(255, 248, 240, 0.09);
+  --clay-lo: inset 0 -2px 0 rgba(0, 0, 0, 0.34);
+  --clay-shadow: 0 10px 24px rgba(0, 0, 0, 0.36), 0 2px 5px rgba(0, 0, 0, 0.28);
+  --clay-shadow-sm: 0 3px 8px rgba(0, 0, 0, 0.28);
+  --well-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42), inset 0 -1px 0 rgba(255, 248, 240, 0.06);
+  --tile-lip: #1B1714;
+  --tile-lip-hover: #14110F;
+  --overlay-bg: rgba(10, 8, 7, 0.64);
+
+  --card-highlight: rgba(255, 248, 240, 0.09);
+  --danger: #EA857D;
+  --ok: #95C470;
+  --warn: #E8BA62;
+  --scroll-thumb: rgba(242, 235, 227, 0.18);
+  --scroll-thumb-hover: rgba(242, 235, 227, 0.32);
+  color-scheme: dark;
+}
+
+/* === FLAT CRAFT MODE === */
+[data-relief="flat"] {
+  --clay-hi: inset 0 0 0 transparent;
+  --clay-lo: inset 0 0 0 transparent;
+  --clay-shadow: 0 1px 2px rgba(52, 40, 28, 0.06);
+  --clay-shadow-sm: 0 1px 2px rgba(52, 40, 28, 0.05);
+  --well-shadow: inset 0 1px 2px rgba(52, 40, 28, 0.09);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: color var(--anim), background-color var(--anim);
+}
+
+/* Subtle matte paper / plaster grain */
+#bgGrain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  transition: opacity var(--anim);
+}
+body[data-grain="0"] #bgGrain { opacity: 0; }
+
+/* Optional custom solid color or user photo wallpaper */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: none;
+  pointer-events: none;
+}
+body[data-bg="color"] { background: var(--bg-color, var(--bg)); }
+body[data-bg="color"]::before { background: var(--bg-color, var(--bg)); }
+body[data-bg="image"]::before { background: var(--bg-image, none) center / cover no-repeat; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+button { font-family: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+input, textarea, select { font-family: inherit; color: inherit; }
+a { color: inherit; }
+
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Matte scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+
+
+/* === CUSTOM WALLPAPER LAYER (Image / GIF / Video + Readability Scrim) === */
+#customBgLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--desk);
+}
+#customBgLayer[hidden] {
+  display: none !important;
+}
+#customBgImg,
+#customBgVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--wp-fit, cover);
+  object-position: center;
+  filter: blur(var(--wp-blur, 0px));
+  transform: scale(var(--wp-scale, 1));
+  transform-origin: center;
+  will-change: transform, filter;
+  transition: filter 180ms ease, transform 180ms ease, opacity 220ms ease;
+}
+#customBgImg[hidden],
+#customBgVideo[hidden] {
+  display: none !important;
+}
+#customBgScrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(125% 110% at 50% 50%, rgba(10, 12, 18, calc(var(--wp-dim, 0.18) * 0.72)) 0%, rgba(8, 10, 16, calc(var(--wp-dim, 0.18) * 1.18)) 100%);
+  transition: background 180ms ease;
+}
+body[data-bg="media"] #bgBackdrop {
+  display: none !important;
+}
+/* Subtle frosted lift on Clay Studio surfaces when custom wallpaper is active */
+body[data-bg="media"] .card,
+body[data-bg="media"] #pagesBar,
+body[data-bg="media"] .settings-modal,
+body[data-bg="media"] .dialog,
+body[data-bg="media"] .net-badge {
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+}

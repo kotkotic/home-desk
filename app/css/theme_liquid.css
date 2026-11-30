@@ -1,0 +1,816 @@
+/* =========================================================================
+   Liquid Glass Theme — quiet graphite room, sunset light through a window,
+   and every surface as softly curved glass. Palette #14161A → #2A2D34,
+   light beams at ~38°, ink-white text, backdrop-filter glass.
+   ========================================================================= */
+
+/* =========================================================================
+   PART 1: BACKDROP — graphite gradient, diagonal window light, soft shadows
+   ========================================================================= */
+[data-theme="liquid"] #bgBackdrop {
+  display: block;
+  background: #14161a;
+}
+body[data-bg="color"] #bgBackdrop,
+body[data-bg="image"] #bgBackdrop,
+body[data-bg="media"] #bgBackdrop {
+  display: none;
+}
+/* Base: graphite vertical wash + three slanted light rays (window light) */
+[data-theme="liquid"] #bgBackdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    /* Ray 1 — wide main beam from upper-left corner */
+    linear-gradient(38deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.11) 9%, rgba(255, 255, 255, 0.03) 18%, transparent 24%),
+    /* Ray 2 — broad center beam */
+    linear-gradient(38deg, transparent 42%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.05) 55%, transparent 60%),
+    /* Ray 3 — soft far beam near upper-right */
+    linear-gradient(38deg, transparent 78%, rgba(255, 255, 255, 0.10) 87%, rgba(255, 255, 255, 0.03) 93%, transparent 98%),
+    linear-gradient(152deg, #2a2d34 0%, #1f2228 48%, #14161a 100%);
+  transition: background 240ms ease;
+}
+/* Window-frame shadow bands (between the rays, never over them) + floor vignette */
+[data-theme="liquid"] #bgBackdrop::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  background:
+    linear-gradient(38deg,
+      transparent 24%, rgba(11, 12, 15, 0.28) 29%, rgba(11, 12, 15, 0.38) 33%,
+      rgba(11, 12, 15, 0.09) 39%, transparent 42%,
+      transparent 60%, rgba(11, 12, 15, 0.26) 65%, rgba(11, 12, 15, 0.34) 69%,
+      rgba(11, 12, 15, 0.07) 75%, transparent 78%),
+    radial-gradient(120% 90% at 50% 108%, rgba(11, 12, 15, 0.50) 0%, rgba(11, 12, 15, 0.18) 46%, transparent 74%),
+    radial-gradient(70% 55% at 82% 8%, rgba(255, 255, 255, 0.09) 0%, transparent 62%);
+  filter: blur(9px);
+  transition: background 240ms ease;
+}
+
+/* Midsummer style: warm honey light through the same window */
+[data-theme="liquid"][data-palette="liquid-midsummer"] #bgBackdrop::before {
+  background:
+    linear-gradient(38deg, rgba(255, 214, 150, 0.17) 0%, rgba(255, 210, 145, 0.10) 9%, rgba(255, 205, 140, 0.03) 18%, transparent 24%),
+    linear-gradient(38deg, transparent 42%, rgba(255, 214, 150, 0.13) 50%, rgba(255, 205, 140, 0.05) 55%, transparent 60%),
+    linear-gradient(38deg, transparent 78%, rgba(255, 214, 150, 0.09) 87%, rgba(255, 205, 140, 0.03) 93%, transparent 98%),
+    linear-gradient(152deg, #322c24 0%, #262119 48%, #1a1815 100%);
+}
+[data-theme="liquid"][data-palette="liquid-midsummer"] #bgBackdrop::after {
+  background:
+    linear-gradient(38deg,
+      transparent 24%, rgba(10, 9, 7, 0.28) 29%, rgba(10, 9, 7, 0.38) 33%,
+      rgba(10, 9, 7, 0.09) 39%, transparent 42%,
+      transparent 60%, rgba(10, 9, 7, 0.26) 65%, rgba(10, 9, 7, 0.34) 69%,
+      rgba(10, 9, 7, 0.07) 75%, transparent 78%),
+    radial-gradient(120% 90% at 50% 108%, rgba(10, 9, 7, 0.50) 0%, rgba(10, 9, 7, 0.18) 46%, transparent 74%),
+    radial-gradient(70% 55% at 82% 8%, rgba(255, 214, 150, 0.10) 0%, transparent 62%);
+}
+
+/* =========================================================================
+   PART 2: TOKEN OVERRIDES — all widgets recolor through these
+   ========================================================================= */
+[data-theme="liquid"] {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", Consolas, ui-monospace, monospace;
+
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --radius-chip: 10px;
+  --radius-pill: 999px;
+  --slot-skew: 0deg;
+
+  /* Glass recipe: translucent graphite slab + saturated backdrop blur */
+  --glass-blur: 22px;
+  --glass-sat: 1.55;
+  --glass-tint: rgba(30, 32, 38, 0.42);
+  --glass-tint-strong: rgba(28, 30, 36, 0.55);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+  --glass-edge: rgba(255, 255, 255, 0.13);
+  --glass-edge-strong: rgba(255, 255, 255, 0.26);
+  --glass-shadow: 0 14px 34px rgba(5, 6, 9, 0.38), 0 3px 9px rgba(5, 6, 9, 0.26);
+  --glass-shadow-sm: 0 6px 16px rgba(5, 6, 9, 0.30);
+
+  /* Surfaces */
+  --desk: #14161a;
+  --board: rgba(28, 30, 36, 0.50);
+  --surface: rgba(32, 34, 41, 0.44);
+  --surface-hover: rgba(44, 47, 56, 0.56);
+  --surface-elev: rgba(40, 43, 52, 0.52);
+  --well: rgba(18, 20, 25, 0.44);
+  --well-focus: rgba(26, 28, 34, 0.60);
+
+  /* Ink */
+  --ink: #FFFFFF;
+  --ink-secondary: rgba(255, 255, 255, 0.70);
+  --ink-muted: rgba(255, 255, 255, 0.50);
+  --ink-on-hover: #0F1116;
+  --ink-dim-on-hover: rgba(15, 17, 22, 0.74);
+
+  /* Borders: thin luminous glass contour */
+  --border: rgba(255, 255, 255, 0.11);
+  --border-subtle: rgba(255, 255, 255, 0.065);
+  --border-strong: rgba(255, 255, 255, 0.24);
+
+  /* Accent: cool studio white (native, before any user override) */
+  --accent: #E8ECF4;
+  --accent-hover: #FFFFFF;
+  --accent-lip: #AAB2C2;
+  --accent-soft: rgba(232, 236, 244, 0.13);
+  --accent-ink: #12141A;
+  --focus-ring: rgba(232, 236, 244, 0.34);
+
+  /* Depth tokens consumed by base sheets */
+  --clay-hi: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --clay-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+  --clay-shadow: 0 14px 34px rgba(5, 6, 9, 0.38), 0 3px 9px rgba(5, 6, 9, 0.26);
+  --clay-shadow-sm: 0 6px 16px rgba(5, 6, 9, 0.30);
+  --well-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
+  --tile-lip: rgba(255, 255, 255, 0.10);
+  --tile-lip-hover: rgba(255, 255, 255, 0.16);
+  --overlay-bg: rgba(8, 9, 12, 0.55);
+  --scroll-thumb: rgba(255, 255, 255, 0.16);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.30);
+
+  /* Modal glass */
+  --modal-bg: rgba(24, 26, 32, 0.72);
+  --modal-header: rgba(30, 32, 39, 0.78);
+  --modal-row: rgba(38, 40, 49, 0.62);
+  --modal-border: rgba(255, 255, 255, 0.11);
+  --modal-ink: #F4F6FA;
+  --modal-muted: rgba(228, 233, 243, 0.56);
+  --modal-accent: #E8ECF4;
+
+  /* Liquid-light hover wash on cards */
+  --hover-glow: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.015) 46%, transparent 72%);
+  --tile-hover-glow: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%);
+
+  /* Functional chips harmonized to graphite glass (neutral white/gray ink for notes) */
+  --butter-bg: rgba(255, 255, 255, 0.06);
+  --butter-border: rgba(255, 255, 255, 0.14);
+  --butter-lip: rgba(255, 255, 255, 0.18);
+  --butter-ink: #F2F4F8;
+  --butter-muted: rgba(232, 236, 244, 0.58);
+  --sage-bg: rgba(129, 199, 168, 0.14);
+  --sage-ink: #A9E6CB;
+  --sage-dot: #7ED0A8;
+  --peach-bg: rgba(240, 158, 138, 0.16);
+  --peach-ink: #FFD2C4;
+  --slate-bg: rgba(255, 255, 255, 0.09);
+  --slate-lip: rgba(0, 0, 0, 0.42);
+  --slate-ink: #E9EEF8;
+
+  /* Semantic aliases */
+  --bg: var(--desk);
+  --card: var(--surface);
+  --card-hover: var(--surface-hover);
+  --card-border: var(--border);
+  --card-border-hover: var(--border-strong);
+  --card-highlight: rgba(255, 255, 255, 0.12);
+  --card-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow);
+  --panel: var(--board);
+  --surface-2: var(--well);
+  --surface-3: var(--surface-hover);
+  --text: var(--ink);
+  --text-dim: var(--ink-secondary);
+  --text-faint: var(--ink-muted);
+  --danger: #F0807F;
+  --ok: #7ED0A8;
+  --warn: #EFC083;
+  color-scheme: dark;
+
+}
+[data-theme="liquid"][data-palette="liquid-midsummer"] {
+  --accent: #F0C98A;
+  --accent-hover: #F7D8A8;
+  --accent-lip: #C79A5B;
+  --accent-soft: rgba(240, 201, 138, 0.14);
+  --accent-ink: #1C1812;
+  --focus-ring: rgba(240, 201, 138, 0.36);
+  --modal-accent: #F0C98A;
+  --hover-glow: linear-gradient(180deg, rgba(255, 214, 150, 0.10) 0%, rgba(255, 214, 150, 0.018) 46%, transparent 72%);
+  --tile-hover-glow: linear-gradient(180deg, rgba(255, 214, 150, 0.13) 0%, rgba(255, 214, 150, 0.025) 46%, transparent 72%);
+}
+
+[data-theme="liquid"] #bgGrain {
+  opacity: 0;
+}
+
+/* =========================================================================
+   PART 3: TOP BAR — glass pill dock, tabs, buttons
+   ========================================================================= */
+[data-theme="liquid"] #pagesBar {
+  padding: 14px 22px 10px;
+}
+[data-theme="liquid"] .pill-group {
+  background: var(--glass-tint);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow-sm);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+}
+[data-theme="liquid"] .page-tab {
+  border-radius: var(--radius-pill);
+  color: var(--ink-secondary);
+  background: transparent;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="liquid"] .page-tab:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.07);
+}
+[data-theme="liquid"] .page-tab.active {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+[data-theme="liquid"] .bar-btn {
+  border-radius: var(--radius-pill);
+  background: var(--glass-tint);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  color: var(--ink);
+  box-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow-sm);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="liquid"] .bar-btn:hover {
+  transform: translateY(-1.5px);
+  background: var(--surface-hover);
+  border-color: var(--glass-edge-strong);
+  box-shadow: var(--glass-hi), var(--glass-lo), 0 10px 24px rgba(5, 6, 9, 0.40);
+}
+[data-theme="liquid"] .bar-btn:active {
+  transform: translateY(0.5px);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), var(--glass-lo);
+}
+[data-theme="liquid"] .bar-btn.accent-btn,
+[data-theme="liquid"] button.primary {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.10) 100%), var(--glass-tint);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 6px 18px rgba(5, 6, 9, 0.34);
+}
+[data-theme="liquid"] .bar-btn.accent-btn:hover,
+[data-theme="liquid"] button.primary:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.16) 100%), var(--glass-tint);
+  border-color: rgba(255, 255, 255, 0.52);
+}
+[data-theme="liquid"] button.ghost {
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: var(--ink-secondary);
+  box-shadow: var(--glass-hi);
+}
+[data-theme="liquid"] button.ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: var(--ink);
+}
+
+/* GTA time dock must not appear for liquid (JS hides it; belt-and-braces CSS) */
+[data-theme="liquid"] .gta-time-dock {
+  display: none;
+}
+
+/* =========================================================================
+   PART 4: CARDS — liquid glass slabs with top-left highlight point
+   ========================================================================= */
+[data-theme="liquid"] .card {
+  position: relative;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.015) 42%, transparent 66%),
+    var(--surface);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow);
+  color: var(--ink);
+  will-change: transform;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="liquid"] .card:not(.expanded-card):hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-edge-strong);
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 42%, transparent 66%),
+    var(--surface-hover);
+  box-shadow: var(--glass-hi), var(--glass-lo), 0 20px 44px rgba(5, 6, 9, 0.44);
+}
+[data-theme="liquid"] .card:not(.expanded-card):active {
+  transform: translateY(0);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.26), var(--glass-lo);
+}
+[data-theme="liquid"] .card > .card-body {
+  position: relative;
+  z-index: 1;
+}
+/* Re-purpose base ambient glow: calm white top sheen, no colored halo */
+[data-theme="liquid"] .card::before {
+  background: var(--hover-glow);
+  opacity: 0;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="liquid"] .card:not(.expanded-card):hover::before {
+  background: var(--tile-hover-glow);
+  opacity: 1;
+}
+[data-theme="liquid"] .card.dragging { opacity: 0.4; transform: scale(0.985); }
+
+[data-theme="liquid"] .empty-card {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.085) 0%, transparent 60%),
+    var(--surface);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow);
+}
+[data-theme="liquid"] .empty-glyph {
+  color: var(--ink-secondary);
+}
+
+/* Typography: quiet uppercase headers, thin huge clock */
+[data-theme="liquid"] .card .title,
+[data-theme="liquid"] .mk-title,
+[data-theme="liquid"] .hb-title-row strong,
+[data-theme="liquid"] .hb-title,
+[data-theme="liquid"] .cal-month,
+[data-theme="liquid"] .pp-brand {
+  font-family: var(--font);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+/* Clock: the large ultra-thin accent of the theme (reference: huge thin white time) */
+[data-theme="liquid"] .clock-time,
+[data-theme="liquid"] .clk-time {
+  font-family: var(--font-display);
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  /* +15-20% over base clamp(24px, min(22cqw, 52cqh), 82px): thin strokes read lighter, so size compensates */
+  font-size: clamp(29px, min(26.5cqw, 60cqh), 98px);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.30);
+}
+[data-theme="liquid"] .clock-date {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+/* Timer readout joins the thin accent; market/calc keep the slightly denser weight */
+[data-theme="liquid"] .pomo-time {
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  /* +18% over base clamp(13px, 20cqmin, 32px) */
+  font-size: clamp(15px, 23.5cqmin, 37px);
+}
+[data-theme="liquid"] .card.expanded-card .pomo-time {
+  /* +18% over base clamp(32px, 21cqmin, 56px) */
+  font-size: clamp(37px, 24.5cqmin, 66px);
+}
+[data-theme="liquid"] .mk-price,
+[data-theme="liquid"] .calc-val {
+  font-weight: 250;
+  letter-spacing: -0.02em;
+}
+
+/* Notes stay the same neutral glass as every other card (reference shows no amber card) */
+[data-theme="liquid"] .card.note,
+[data-theme="liquid"] .card[data-type="note"] {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.015) 42%, transparent 66%),
+    var(--surface);
+  border-color: var(--glass-edge);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Inputs & widget innards: recessed glass wells */
+[data-theme="liquid"] .search-field,
+[data-theme="liquid"] .todo-input,
+[data-theme="liquid"] .dialog-row input[type="text"],
+[data-theme="liquid"] .mp-search,
+[data-theme="liquid"] .set-bg-input {
+  background: rgba(12, 13, 17, 0.34);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+}
+[data-theme="liquid"] .search-field:focus-within,
+[data-theme="liquid"] .dialog-row input[type="text"]:focus {
+  border-color: var(--glass-edge-strong);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--focus-ring);
+}
+[data-theme="liquid"] .todo-row,
+[data-theme="liquid"] .kb-card,
+[data-theme="liquid"] .hb-row,
+[data-theme="liquid"] .mf-item,
+[data-theme="liquid"] .city-card,
+[data-theme="liquid"] .mp-card,
+[data-theme="liquid"] .snip-item {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink);
+}
+[data-theme="liquid"] .todo-row:hover,
+[data-theme="liquid"] .kb-card:hover,
+[data-theme="liquid"] .mf-item:hover,
+[data-theme="liquid"] .mp-card:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: var(--border);
+}
+[data-theme="liquid"] .calc-display {
+  background: rgba(12, 13, 17, 0.34);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+  color: var(--ink);
+}
+
+/* =========================================================================
+   PART 5: MODALS, DIALOGS, MENUS, TOAST — glass editorial surfaces
+   ========================================================================= */
+[data-theme="liquid"] .settings-modal,
+[data-theme="liquid"] .dialog,
+[data-theme="liquid"] .modal-picker,
+[data-theme="liquid"] .expand-modal,
+[data-theme="liquid"] .ctx-menu,
+[data-theme="liquid"] .ui-select-menu,
+[data-theme="liquid"] .ui-color-pop,
+[data-theme="liquid"] .cal-time-pop {
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(26px) saturate(1.5);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  color: var(--modal-ink);
+  box-shadow: 0 30px 70px rgba(4, 5, 8, 0.55), var(--glass-hi);
+}
+[data-theme="liquid"] .settings-head,
+[data-theme="liquid"] .dialog-head,
+[data-theme="liquid"] .expand-head {
+  background: var(--modal-header);
+  border-bottom: 1px solid var(--modal-border);
+}
+[data-theme="liquid"] .settings-head strong,
+[data-theme="liquid"] .dialog-head strong {
+  color: var(--modal-ink);
+}
+[data-theme="liquid"] .settings-rail {
+  background: rgba(16, 17, 22, 0.55);
+  border-right: 1px solid var(--modal-border);
+}
+[data-theme="liquid"] .set-nav-btn {
+  border-radius: var(--radius-control);
+  color: var(--modal-muted);
+}
+[data-theme="liquid"] .set-nav-btn:hover {
+  background: var(--modal-row);
+  color: var(--modal-ink);
+}
+[data-theme="liquid"] .set-nav-btn.active {
+  background: var(--modal-row);
+  color: var(--modal-ink);
+  box-shadow: inset 0 0 0 1px var(--modal-border);
+}
+[data-theme="liquid"] .settings-row,
+[data-theme="liquid"] .kbd-row {
+  background: var(--modal-row);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--radius-control);
+  color: var(--modal-ink);
+}
+[data-theme="liquid"] .kbd-row kbd {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--modal-border);
+  color: var(--modal-ink);
+}
+[data-theme="liquid"] .expand-modal .card.expanded-card,
+[data-theme="liquid"] .expand-modal .card.expanded-card:hover {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 60%),
+    rgba(34, 36, 44, 0.60);
+  border: 1px solid var(--modal-border);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-theme="liquid"] .expand-modal .card.expanded-card::before {
+  opacity: 0;
+}
+[data-theme="liquid"] .expand-modal .card.expanded-card.note,
+[data-theme="liquid"] .expand-modal .card.expanded-card.note:hover {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.06) 0%, transparent 60%),
+    var(--surface-hover);
+  border-color: var(--glass-edge);
+}
+[data-theme="liquid"] .theme-card {
+  border-radius: var(--radius-control);
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  box-shadow: var(--glass-hi);
+}
+[data-theme="liquid"] .theme-card.active {
+  border-color: var(--glass-edge-strong);
+  box-shadow: 0 0 0 1px var(--glass-edge-strong), 0 8px 20px rgba(5, 6, 9, 0.30);
+}
+[data-theme="liquid"] .theme-card.active .tc-check {
+  background: var(--modal-ink);
+  border-color: var(--modal-ink);
+  color: #12141A;
+}
+[data-theme="liquid"] .style-studio {
+  border-radius: var(--radius-control);
+  background: rgba(16, 17, 22, 0.55);
+  border-color: var(--modal-border);
+}
+[data-theme="liquid"] .style-tile {
+  border-radius: var(--radius-control);
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+}
+[data-theme="liquid"] .style-tile:hover {
+  border-color: var(--glass-edge-strong);
+  background: rgba(52, 55, 66, 0.66);
+}
+[data-theme="liquid"] .style-tile.active {
+  border-color: var(--glass-edge-strong);
+  box-shadow: 0 0 0 1px var(--glass-edge-strong);
+}
+[data-theme="liquid"] .toast {
+  border-radius: var(--radius-pill);
+  background: rgba(30, 32, 39, 0.86);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  color: var(--ink);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 12px 30px rgba(4, 5, 8, 0.45), var(--glass-hi);
+}
+
+/* Widget gallery fullscreen */
+[data-theme="liquid"] .wg-gallery-back {
+  background: rgba(8, 9, 12, 0.55);
+}
+[data-theme="liquid"] .wg-gallery {
+  background: var(--modal-bg);
+  border: 1px solid var(--modal-border);
+  color: var(--modal-ink);
+  box-shadow: 0 34px 80px rgba(4, 5, 8, 0.58);
+}
+[data-theme="liquid"] .wg-gal-sidebar {
+  background: rgba(16, 17, 22, 0.55);
+  border-right-color: var(--modal-border);
+}
+[data-theme="liquid"] .wg-gal-search-box {
+  background: rgba(12, 13, 17, 0.34);
+  border-color: var(--modal-border);
+  border-radius: var(--radius-control);
+}
+[data-theme="liquid"] .wg-gal-card {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+  border-radius: var(--radius-control);
+}
+[data-theme="liquid"] .wg-gal-card:hover,
+[data-theme="liquid"] .wg-gal-card:focus-visible {
+  background: rgba(52, 55, 66, 0.66);
+  border-color: var(--glass-edge-strong);
+}
+[data-theme="liquid"] .wg-gal-preview {
+  background: rgba(12, 13, 17, 0.40);
+  border-color: var(--border-subtle);
+  border-radius: 12px;
+}
+[data-theme="liquid"] .wg-gal-cat.active {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--modal-ink);
+  border-color: var(--modal-border);
+  box-shadow: inset 2px 0 0 var(--glass-edge-strong);
+}
+
+/* =========================================================================
+   PART 6: MARKET, POMODORO, HABITS & SMALL PARTS HARMONIZATION
+   ========================================================================= */
+[data-theme="liquid"] .mk-compact-stage.up .mk-chg,
+[data-theme="liquid"] .mk-exp-main.up .mk-chg,
+[data-theme="liquid"] .mk-list-row.up .mk-chg {
+  color: #8FE0B6;
+  background: rgba(126, 208, 168, 0.15);
+}
+[data-theme="liquid"] .mk-compact-stage.down .mk-chg,
+[data-theme="liquid"] .mk-exp-main.down .mk-chg,
+[data-theme="liquid"] .mk-list-row.down .mk-chg {
+  color: #FFA3A2;
+  background: rgba(240, 128, 127, 0.16);
+}
+[data-theme="liquid"] .card-expand-btn {
+  border-radius: var(--radius-chip);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  box-shadow: var(--glass-hi);
+}
+[data-theme="liquid"] .card-expand-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--glass-edge-strong);
+  color: var(--ink);
+}
+[data-theme="liquid"] .mp-close,
+[data-theme="liquid"] .settings-close,
+[data-theme="liquid"] .sym-btn,
+[data-theme="liquid"] .dialog-pill,
+[data-theme="liquid"] .ui-select,
+[data-theme="liquid"] .ui-color-pill,
+[data-theme="liquid"] .size-preset-btn,
+[data-theme="liquid"] .todo-check-btn,
+[data-theme="liquid"] .city-pin,
+[data-theme="liquid"] .snip-card,
+[data-theme="liquid"] .snip-composer,
+[data-theme="liquid"] .snip-search-box,
+[data-theme="liquid"] .snip-filter-pill,
+[data-theme="liquid"] .snip-tag,
+[data-theme="liquid"] .pomo-mode-pill,
+[data-theme="liquid"] .pomo-tab,
+[data-theme="liquid"] .wx-stat,
+[data-theme="liquid"] .mood-day,
+[data-theme="liquid"] .cal-btn,
+[data-theme="liquid"] .cal-ev-chip {
+  border-radius: var(--radius-control);
+}
+[data-theme="liquid"] .todo-check-btn.on {
+  background: var(--ok);
+  border-color: transparent;
+  box-shadow: 0 0 12px -2px var(--ok);
+}
+[data-theme="liquid"] .mp-cat.active,
+[data-theme="liquid"] .dialog-pill.active,
+[data-theme="liquid"] .sym-btn.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}
+[data-theme="liquid"] .ui-select,
+[data-theme="liquid"] .ui-color-pill {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  box-shadow: var(--glass-hi);
+}
+[data-theme="liquid"] .ui-switch-track {
+  background: rgba(12, 13, 17, 0.40);
+  border-color: var(--border);
+}
+[data-theme="liquid"] .ui-switch input:checked + .ui-switch-track {
+  background: color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, 0.14));
+  border-color: color-mix(in srgb, var(--accent) 78%, var(--glass-edge-strong));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 12px -3px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+[data-theme="liquid"] .ui-switch input:checked + .ui-switch-track .ui-switch-thumb {
+  background: #FFFFFF;
+}
+
+/* =========================================================================
+   PART 7: THEME CARD MINIATURE (Liquid Glass live preview in settings)
+   ========================================================================= */
+.tc-stage.stage-liquid {
+  background: var(--tc-desk, linear-gradient(150deg, #2A2D34 0%, #1F2228 46%, #14161A 100%));
+}
+.tc-stage.stage-liquid::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  background:
+    linear-gradient(38deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%, transparent 46%),
+    linear-gradient(38deg, transparent 58%, rgba(255, 255, 255, 0.055) 72%, transparent 90%);
+  z-index: 0;
+}
+.tc-stage.stage-liquid .tc-mini-bar,
+.tc-stage.stage-liquid .tc-mini-grid {
+  position: relative;
+  z-index: 1;
+}
+.tc-stage.stage-liquid .tc-mini-tabs {
+  background: rgba(30, 32, 38, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.tc-stage.stage-liquid .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 3px;
+  background: transparent;
+}
+.tc-stage.stage-liquid .tc-mini-tab.on {
+  width: 28px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.tc-stage.stage-liquid .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.tc-stage.stage-liquid .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.tc-stage.stage-liquid .tc-mini-card {
+  border-radius: 7px;
+  background: rgba(46, 49, 58, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.tc-stage.stage-liquid .tc-mini-card.hi {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.30);
+}
+
+/* =========================================================================
+   PART 8: REDUCED MOTION & MOBILE
+   ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="liquid"],
+  [data-theme="liquid"] .card,
+  [data-theme="liquid"] .pill-group,
+  [data-theme="liquid"] .bar-btn,
+  [data-theme="liquid"] .page-tab,
+  [data-theme="liquid"] .card::before {
+    animation: none !important;
+    transition-duration: 1ms !important;
+  }
+  [data-theme="liquid"] .card:not(.expanded-card):hover,
+  [data-theme="liquid"] .bar-btn:hover {
+    transform: none !important;
+  }
+}
+@media (max-width: 640px) {
+  [data-theme="liquid"] .card:not(.expanded-card):hover {
+    transform: none;
+  }
+}
+
+
+/* v5.9.0 — Liquid Glass surfaces for Ambient Mixer, Sessions & Pomodoro Overlay Toggle */
+[data-theme="liquid"] .amb-transport,
+[data-theme="liquid"] .amb-ch,
+[data-theme="liquid"] .sess-card,
+[data-theme="liquid"] .conv-row,
+[data-theme="liquid"] .sess-search-inp,
+[data-theme="liquid"] .sess-fallback-banner {
+  background: color-mix(in srgb, var(--well) 74%, transparent);
+  border-color: var(--border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+[data-theme="liquid"] .amb-preset,
+[data-theme="liquid"] .sess-open-btn {
+  background: color-mix(in srgb, var(--surface-elev) 78%, transparent);
+  border-color: var(--border);
+}
+[data-theme="liquid"] .amb-preset.active,
+[data-theme="liquid"] .sess-open-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* v5.10.2 — Liquid Glass cohesion for settings rows & new widgets */
+[data-theme="liquid"] .set-pane .settings-row {
+  padding: 9px 13px;
+  min-height: 44px;
+  background: var(--modal-row);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--radius-control);
+}
+[data-theme="liquid"] .pomo-overlay-track {
+  background: rgba(12, 13, 17, 0.42);
+  border-color: var(--border);
+}
+[data-theme="liquid"] .photo-inline-sheet,
+[data-theme="liquid"] .wc-ed-item {
+  background: var(--modal-row);
+  border-color: var(--modal-border);
+}
