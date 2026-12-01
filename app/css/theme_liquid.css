@@ -67,132 +67,7 @@ body[data-bg="media"] #bgBackdrop {
     radial-gradient(70% 55% at 82% 8%, rgba(255, 214, 150, 0.10) 0%, transparent 62%);
 }
 
-/* =========================================================================
-   PART 2: TOKEN OVERRIDES — all widgets recolor through these
-   ========================================================================= */
-[data-theme="liquid"] {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", sans-serif;
-  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", Consolas, ui-monospace, monospace;
-
-  --radius-card: 20px;
-  --radius-control: 14px;
-  --radius-chip: 10px;
-  --radius-pill: 999px;
-  --slot-skew: 0deg;
-
-  /* Glass recipe: translucent graphite slab + saturated backdrop blur */
-  --glass-blur: 22px;
-  --glass-sat: 1.55;
-  --glass-tint: rgba(30, 32, 38, 0.42);
-  --glass-tint-strong: rgba(28, 30, 36, 0.55);
-  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --glass-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.30);
-  --glass-edge: rgba(255, 255, 255, 0.13);
-  --glass-edge-strong: rgba(255, 255, 255, 0.26);
-  --glass-shadow: 0 14px 34px rgba(5, 6, 9, 0.38), 0 3px 9px rgba(5, 6, 9, 0.26);
-  --glass-shadow-sm: 0 6px 16px rgba(5, 6, 9, 0.30);
-
-  /* Surfaces */
-  --desk: #14161a;
-  --board: rgba(28, 30, 36, 0.50);
-  --surface: rgba(32, 34, 41, 0.44);
-  --surface-hover: rgba(44, 47, 56, 0.56);
-  --surface-elev: rgba(40, 43, 52, 0.52);
-  --well: rgba(18, 20, 25, 0.44);
-  --well-focus: rgba(26, 28, 34, 0.60);
-
-  /* Ink */
-  --ink: #FFFFFF;
-  --ink-secondary: rgba(255, 255, 255, 0.70);
-  --ink-muted: rgba(255, 255, 255, 0.50);
-  --ink-on-hover: #0F1116;
-  --ink-dim-on-hover: rgba(15, 17, 22, 0.74);
-
-  /* Borders: thin luminous glass contour */
-  --border: rgba(255, 255, 255, 0.11);
-  --border-subtle: rgba(255, 255, 255, 0.065);
-  --border-strong: rgba(255, 255, 255, 0.24);
-
-  /* Accent: cool studio white (native, before any user override) */
-  --accent: #E8ECF4;
-  --accent-hover: #FFFFFF;
-  --accent-lip: #AAB2C2;
-  --accent-soft: rgba(232, 236, 244, 0.13);
-  --accent-ink: #12141A;
-  --focus-ring: rgba(232, 236, 244, 0.34);
-
-  /* Depth tokens consumed by base sheets */
-  --clay-hi: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --clay-lo: inset 0 -1px 0 rgba(0, 0, 0, 0.30);
-  --clay-shadow: 0 14px 34px rgba(5, 6, 9, 0.38), 0 3px 9px rgba(5, 6, 9, 0.26);
-  --clay-shadow-sm: 0 6px 16px rgba(5, 6, 9, 0.30);
-  --well-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.30), inset 0 -1px 0 rgba(255, 255, 255, 0.07);
-  --tile-lip: rgba(255, 255, 255, 0.10);
-  --tile-lip-hover: rgba(255, 255, 255, 0.16);
-  --overlay-bg: rgba(8, 9, 12, 0.55);
-  --scroll-thumb: rgba(255, 255, 255, 0.16);
-  --scroll-thumb-hover: rgba(255, 255, 255, 0.30);
-
-  /* Modal glass */
-  --modal-bg: rgba(24, 26, 32, 0.72);
-  --modal-header: rgba(30, 32, 39, 0.78);
-  --modal-row: rgba(38, 40, 49, 0.62);
-  --modal-border: rgba(255, 255, 255, 0.11);
-  --modal-ink: #F4F6FA;
-  --modal-muted: rgba(228, 233, 243, 0.56);
-  --modal-accent: #E8ECF4;
-
-  /* Liquid-light hover wash on cards */
-  --hover-glow: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.015) 46%, transparent 72%);
-  --tile-hover-glow: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%);
-
-  /* Functional chips harmonized to graphite glass (neutral white/gray ink for notes) */
-  --butter-bg: rgba(255, 255, 255, 0.06);
-  --butter-border: rgba(255, 255, 255, 0.14);
-  --butter-lip: rgba(255, 255, 255, 0.18);
-  --butter-ink: #F2F4F8;
-  --butter-muted: rgba(232, 236, 244, 0.58);
-  --sage-bg: rgba(129, 199, 168, 0.14);
-  --sage-ink: #A9E6CB;
-  --sage-dot: #7ED0A8;
-  --peach-bg: rgba(240, 158, 138, 0.16);
-  --peach-ink: #FFD2C4;
-  --slate-bg: rgba(255, 255, 255, 0.09);
-  --slate-lip: rgba(0, 0, 0, 0.42);
-  --slate-ink: #E9EEF8;
-
-  /* Semantic aliases */
-  --bg: var(--desk);
-  --card: var(--surface);
-  --card-hover: var(--surface-hover);
-  --card-border: var(--border);
-  --card-border-hover: var(--border-strong);
-  --card-highlight: rgba(255, 255, 255, 0.12);
-  --card-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow);
-  --panel: var(--board);
-  --surface-2: var(--well);
-  --surface-3: var(--surface-hover);
-  --text: var(--ink);
-  --text-dim: var(--ink-secondary);
-  --text-faint: var(--ink-muted);
-  --danger: #F0807F;
-  --ok: #7ED0A8;
-  --warn: #EFC083;
-  color-scheme: dark;
-
-}
-[data-theme="liquid"][data-palette="liquid-midsummer"] {
-  --accent: #F0C98A;
-  --accent-hover: #F7D8A8;
-  --accent-lip: #C79A5B;
-  --accent-soft: rgba(240, 201, 138, 0.14);
-  --accent-ink: #1C1812;
-  --focus-ring: rgba(240, 201, 138, 0.36);
-  --modal-accent: #F0C98A;
-  --hover-glow: linear-gradient(180deg, rgba(255, 214, 150, 0.10) 0%, rgba(255, 214, 150, 0.018) 46%, transparent 72%);
-  --tile-hover-glow: linear-gradient(180deg, rgba(255, 214, 150, 0.13) 0%, rgba(255, 214, 150, 0.025) 46%, transparent 72%);
-}
+/* Liquid Glass color & surface tokens live in css/theme_tokens.css */
 
 [data-theme="liquid"] #bgGrain {
   opacity: 0;
@@ -327,7 +202,7 @@ body[data-bg="media"] #bgBackdrop {
   background: var(--tile-hover-glow);
   opacity: 1;
 }
-[data-theme="liquid"] .card.dragging { opacity: 0.4; transform: scale(0.985); }
+[data-theme="liquid"] .card.dragging { opacity: 0.96; }
 
 [data-theme="liquid"] .empty-card {
   background:
@@ -813,4 +688,54 @@ body[data-bg="media"] #bgBackdrop {
 [data-theme="liquid"] .wc-ed-item {
   background: var(--modal-row);
   border-color: var(--modal-border);
+}
+
+/* =========================================================================
+   CUSTOM ACCENT OVERRIDE (ONLY active when customAccent !== null)
+   When customAccent === null, data-custom-accent is removed and Liquid Glass
+   remains 100% identical to its native frosted-glass design.
+   ========================================================================= */
+[data-theme="liquid"][data-custom-accent="1"] .bar-btn.accent-btn,
+[data-theme="liquid"][data-custom-accent="1"] button.primary {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 100%), var(--accent);
+  border-color: var(--accent-border, var(--accent));
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px color-mix(in srgb, var(--accent) 34%, rgba(5, 6, 9, 0.40));
+}
+[data-theme="liquid"][data-custom-accent="1"] .bar-btn.accent-btn:hover,
+[data-theme="liquid"][data-custom-accent="1"] button.primary:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.06) 100%), var(--accent-hover);
+  border-color: var(--accent);
+}
+[data-theme="liquid"][data-custom-accent="1"] .page-tab.active {
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent-border, var(--accent)), 0 2px 8px rgba(0, 0, 0, 0.20);
+}
+[data-theme="liquid"][data-custom-accent="1"] .set-nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-border, var(--accent));
+}
+[data-theme="liquid"][data-custom-accent="1"] .theme-card.active,
+[data-theme="liquid"][data-custom-accent="1"] .style-tile.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 20px rgba(5, 6, 9, 0.30);
+}
+[data-theme="liquid"][data-custom-accent="1"] .theme-card.active .tc-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+[data-theme="liquid"][data-custom-accent="1"] .wg-gal-cat.active {
+  background: var(--accent-soft);
+  color: var(--modal-ink);
+  border-color: var(--accent-border, var(--accent));
+  box-shadow: inset 2.5px 0 0 var(--accent);
+}
+[data-theme="liquid"][data-custom-accent="1"] .search-field:focus-within,
+[data-theme="liquid"][data-custom-accent="1"] .dialog-row input[type="text"]:focus,
+[data-theme="liquid"][data-custom-accent="1"] .wg-gal-card:focus-visible {
+  border-color: var(--accent-border, var(--accent));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 3px var(--focus-ring);
 }

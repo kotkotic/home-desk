@@ -148,18 +148,20 @@ export function createCommandPalette(api) {
     const state = api.getState();
     const items = [];
 
+    const hk = (id, fallback = '') => (api.getHotkeyLabel ? api.getHotkeyLabel(id) : fallback);
+
     // 1. Core Actions
     items.push(
       {
         id: 'act-zen', cat: 'actions', group: 'Действия', icon: ICONS.bolt,
-        title: api.isZen() ? 'Выйти из Zen-режима фокуса' : 'Включить Zen-режим фокуса',
-        sub: 'Чистый экран с часами, целью дня и таймером', meta: 'F',
+        title: api.isZen() ? 'Выйти из режима фокуса' : 'Включить режим фокуса',
+        sub: 'Чистый экран с часами, целью дня и таймером', meta: hk('focusMode', 'F'),
         run: () => api.toggleZen(),
       },
       {
         id: 'act-tidy', cat: 'actions', group: 'Действия', icon: ICONS.widget,
         title: 'Выровнять сетку красиво (Bento)',
-        sub: 'Сбалансированная Bento-раскладка с выравниванием высот', meta: 'T',
+        sub: 'Сбалансированная Bento-раскладка с выравниванием высот', meta: hk('autoTidy', 'T'),
         run: () => api.autoTidy('bento'),
       },
       {
@@ -177,19 +179,19 @@ export function createCommandPalette(api) {
       {
         id: 'act-edit', cat: 'actions', group: 'Действия', icon: ICONS.widget,
         title: api.isEditing() ? 'Выйти из режима редактирования сетки' : 'Режим редактирования сетки',
-        sub: 'Перетаскивание и изменение размеров виджетов', meta: 'E',
+        sub: 'Перетаскивание и изменение размеров виджетов', meta: hk('editGrid', 'E'),
         run: () => api.toggleEdit(),
       },
       {
         id: 'act-picker', cat: 'actions', group: 'Действия', icon: ICONS.widget,
         title: 'Открыть каталог виджетов',
-        sub: '26 виджетов с живым превью', meta: 'N',
+        sub: '26 виджетов с живым превью', meta: hk('addWidget', 'N'),
         run: () => api.openWidgetPicker(),
       },
       {
         id: 'act-settings', cat: 'actions', group: 'Действия', icon: ICONS.palette,
         title: 'Открыть настройки Home Desk',
-        sub: 'Темы, обои, индикатор сети, обновления и бэкап', meta: '⚙',
+        sub: 'Внешний вид, поиск и сеть, клавиши, система', meta: '⚙',
         run: () => api.openSettings(),
       },
       {
@@ -201,10 +203,9 @@ export function createCommandPalette(api) {
       {
         id: 'act-shortcuts', cat: 'actions', group: 'Действия', icon: ICONS.bolt,
         title: 'Шпаргалка по горячим клавишам',
-        sub: 'Все сочетания клавиш Home Desk', meta: '?',
+        sub: 'Все сочетания клавиш Home Desk', meta: hk('shortcutsHelp', '?'),
         run: () => api.openShortcutsHelp(),
       },
-
     );
 
     // 2. Pages

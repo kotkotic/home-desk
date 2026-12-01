@@ -2,6 +2,9 @@
 // supports multi-theme + per-theme style variants (Clay Studio & GTA VI Vice HUD),
 // and safely migrates removed legacy widgets (such as teleprompter -> note archive).
 import { QUOTES } from './presets.js';
+import { DEFAULT_HOTKEYS, normalizeHotkeys } from './hotkeys.js';
+import { defaultSurfaceAlpha, normalizeSurfaceAlpha } from './surface_alpha.js';
+import { normalizeIconScale } from './icon_scale.js';
 
 export const VERSION = 3;
 
@@ -464,6 +467,29 @@ export function defOf(type) {
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
+export function getLauncherThemeOptions() {
+  const opts = [
+    { value: 'sync', label: 'Как на домашней странице' },
+    { value: 'dark', label: 'Тёмная (Obsidian)' },
+  ];
+  for (const th of Object.values(THEMES)) {
+    for (const st of th.styles) {
+      opts.push({
+        value: `${th.id}:${st.id}`,
+        label: `${th.name} · ${st.label}`,
+      });
+    }
+  }
+  return opts;
+}
+
+export function isValidLauncherTheme(val) {
+  if (val === 'sync' || val === 'dark') return true;
+  if (typeof val !== 'string' || !val.includes(':')) return false;
+  const [tid, sid] = val.split(':');
+  return Boolean(THEMES[tid] && THEMES[tid].styles.some((s) => s.id === sid));
+}
+
 export function defaultSettings() {
   return {
     theme: 'clay',       // clay | gta6 | liquid
@@ -471,6 +497,7 @@ export function defaultSettings() {
       clay: 'sand',      // sand | almond | espresso
       gta6: 'auto',      // auto | day | dusk | night
       liquid: 'noir',    // default Liquid Glass style (falls back to THEMES.liquid.defaultStyle if renamed)
+      nothing: 'obsidian',
     },
     palette: 'sand',     // synced active palette for backward compat
     gtaDock: true,       // show side time-of-day dock in GTA VI theme
@@ -480,10 +507,15 @@ export function defaultSettings() {
     grain: true,
     density: DEFAULT_DENSITY,
     cols: 12,
-    accent: '',
+    customAccent: null,
+    surfaceAlpha: defaultSurfaceAlpha(),
+    iconScale: null,
     radius: 20,
     showNetBadge: true,
     netBadgeMetric: 'ping', // ping | speed
+    hotkeysEnabled: true,
+    hotkeys: { ...DEFAULT_HOTKEYS },
+    launcherTheme: 'sync', // sync | dark | <themeId>:<styleId>
     background: { type: 'theme', value: '', mediaId: '', dim: 18, blur: 0, fit: 'cover', videoPaused: false, playbackRate: 1, adaptive: true, adaptiveIntensity: 'balanced', adaptiveSurfaces: true, adaptiveSwatch: '', cachedPalette: null }, // theme | color | media | image
   };
 }
@@ -818,6 +850,10 @@ export function createItem(type, extra = {}) {
   if (type === 'minifolder') return {
     ...base,
     label: 'Быстрые ссылки',
+    iconSize: 'auto',
+    gridCols: 'auto',
+    align: 'center',
+    hideLabels: false,
     bookmarks: [
       { label: 'YouTube', url: 'https://www.youtube.com', icon: '▶', color: '#ff2b4a' },
       { label: 'GitHub', url: 'https://github.com', icon: '⌘', color: '#c9d1d9' },
@@ -986,6 +1022,124 @@ export function fixItemSpan(item, cols, rows) {
   return changed;
 }
 
+export function clampSpanForDef(def, w, h, cols = 24, rows = 28) {
+  const c = Math.max(1, Math.floor(Number(cols) || 24));
+  const r = Math.max(1, Math.floor(Number(rows) || 28));
+  const minW = Math.min(def.min[0], c);
+  const minH = Math.min(def.min[1], r);
+  const maxW = Math.max(minW, Math.min(def.max[0], c));
+  const maxH = Math.max(minH, Math.min(def.max[1], r));
+  return [
+    Math.round(clampNum(Number(w) || def.span[0], minW, maxW)),
+    Math.round(clampNum(Number(h) || def.span[1], minH, maxH)),
+  ];
+}
+
+// Per-widget unique size presets (S / M / L / W) + mutually exclusive Auto.
+// Guarantees every rendered fixed preset maps to a distinct (w x h) within [min..max] and grid bounds.
+export function getWidgetSizePresets(type, cols = 24, rows = 28) {
+  const def = defOf(type);
+  const c = Math.max(1, Math.floor(Number(cols) || 24));
+  const r = Math.max(1, Math.floor(Number(rows) || 28));
+  const minW = Math.min(def.min[0], c);
+  const minH = Math.min(def.min[1], r);
+  const maxW = Math.max(minW, Math.min(def.max[0], c));
+  const maxH = Math.max(minH, Math.min(def.max[1], r));
+  const [defW, defH] = clampSpanForDef(def, def.span[0], def.span[1], c, r);
+
+  const clamp = (w, h) => [
+    Math.round(clampNum(w, minW, maxW)),
+    Math.round(clampNum(h, minH, maxH)),
+  ];
+
+  // S = compact minimum
+  const sSpan = [minW, minH];
+
+  // M = medium step (use def.span if it is strictly larger than S and leaves room for L/W; otherwise step up from S)
+  let mSpan;
+  const defLargerThanS = (defW > minW || defH > minH);
+  const defSmallerThanMax = (defW < maxW || defH < maxH);
+  if (defLargerThanS && defSmallerThanMax && (maxW - defW >= 2 || maxH - defH >= 2 || (maxW - minW <= 3 && maxH - minH <= 2))) {
+    mSpan = [defW, defH];
+  } else {
+    const stepW = maxW > minW ? Math.min(maxW, minW + Math.max(1, Math.round((maxW - minW) * 0.35))) : minW;
+    const stepH = (stepW === minW && maxH > minH)
+      ? Math.min(maxH, minH + Math.max(1, Math.round((maxH - minH) * 0.35)))
+      : (maxH > minH && defH > minH ? Math.min(maxH, defH) : minH);
+    mSpan = clamp(stepW, stepH);
+  }
+
+  // L = large balanced step (taller and/or wider than M)
+  const lW = maxW > mSpan[0]
+    ? Math.min(maxW, mSpan[0] + Math.max(1, Math.round((maxW - mSpan[0]) * 0.5)))
+    : maxW;
+  const lH = maxH > mSpan[1]
+    ? Math.min(maxH, mSpan[1] + Math.max(1, Math.round((maxH - mSpan[1]) * 0.6)))
+    : maxH;
+  let lSpan = clamp(lW, lH);
+  if (lSpan[0] === mSpan[0] && lSpan[1] === mSpan[1]) {
+    if (maxH > mSpan[1]) lSpan = clamp(mSpan[0], mSpan[1] + 1);
+    else if (maxW > mSpan[0]) lSpan = clamp(mSpan[0] + 1, mSpan[1]);
+  }
+
+  // W = wide horizontal format (wider than L when possible, or maxW with shorter height than L)
+  let wW = Math.max(lSpan[0] + 1, Math.round(minW + (maxW - minW) * 0.85));
+  let wH = maxH > minH ? Math.min(lSpan[1], Math.max(minH, defH)) : minH;
+  let wSpan = clamp(wW, wH);
+  if (wSpan[0] === lSpan[0] && wSpan[1] === lSpan[1]) {
+    if (wSpan[1] > minH) wSpan = clamp(maxW, Math.max(minH, lSpan[1] - 1));
+    else if (maxW > lSpan[0]) wSpan = clamp(maxW, lSpan[1]);
+  }
+
+  const rawFixed = [
+    { key: 's', label: 'S', span: sSpan },
+    { key: 'm', label: 'M', span: mSpan },
+    { key: 'l', label: 'L', span: lSpan },
+    { key: 'wide', label: 'W', span: wSpan },
+  ];
+
+  // Deduplicate fixed presets: if S collides with M (e.g. min === M on narrow grid), drop S;
+  // otherwise keep the earlier preset and omit any colliding later preset.
+  const fixed = [];
+  const seen = new Set();
+  for (let i = 0; i < rawFixed.length; i++) {
+    const opt = rawFixed[i];
+    const sig = `${opt.span[0]}x${opt.span[1]}`;
+    if (opt.key === 's' && `${mSpan[0]}x${mSpan[1]}` === sig) {
+      continue; // S physically impossible (equals M) -> omit S button
+    }
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    fixed.push(opt);
+  }
+
+  fixed.push({ key: 'auto', label: 'Авто', span: [defW, defH] });
+  return fixed;
+}
+
+// Returns strictly at most ONE active preset key ('s' | 'm' | 'l' | 'wide' | 'auto' | null).
+// Keeps 'auto' and fixed presets mutually exclusive.
+export function getActiveSizePresetKey(item, presets) {
+  if (!item || !Array.isArray(presets) || !presets.length) return null;
+  const [curW, curH] = sizeOf(item);
+  const autoOpt = presets.find((p) => p.key === 'auto');
+  const fixed = presets.filter((p) => p.key !== 'auto');
+  const matches = (opt) => Boolean(opt && opt.span[0] === curW && opt.span[1] === curH);
+  const mode = item.sizeMode;
+
+  if (mode === 'auto' && matches(autoOpt)) return 'auto';
+  if (mode && mode !== 'auto' && mode !== 'custom') {
+    const explicit = fixed.find((p) => p.key === mode);
+    if (matches(explicit)) return explicit.key;
+  }
+  // Default (unset sizeMode) at default span -> strictly 'auto' (never also S/M)
+  if (mode !== 'custom' && matches(autoOpt)) return 'auto';
+  // Otherwise highlight at most one matching fixed preset
+  const matchedFixed = fixed.find(matches);
+  return matchedFixed ? matchedFixed.key : null;
+}
+
+
 function migrateLegacyItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (raw.type === 'teleprompter') {
@@ -1020,6 +1174,9 @@ export function normalizeItem(raw, fromV1 = false) {
   }
   const def = defOf(item.type);
   fixItemSpan(item, def.max[0], def.max[1]);
+  if (item.sizeMode && !['auto', 's', 'm', 'l', 'wide', 'custom'].includes(item.sizeMode)) {
+    delete item.sizeMode;
+  }
   if (Array.isArray(item.pos) && item.pos.length === 2) {
     const c = Math.round(Number(item.pos[0]));
     const r = Math.round(Number(item.pos[1]));
@@ -1041,6 +1198,15 @@ export function normalizeItem(raw, fromV1 = false) {
     if (!item.engine || typeof item.engine !== 'string') item.engine = 'google';
     if (typeof item.aiMode !== 'boolean') item.aiMode = false;
     if (!item.aiEngine || typeof item.aiEngine !== 'string') item.aiEngine = 'google_ai';
+  }
+  if (item.type === 'minifolder') {
+    if (!['auto', 's', 'm', 'l', 'xl'].includes(item.iconSize)) item.iconSize = 'auto';
+    if (item.gridCols !== 'auto') {
+      const nCols = Math.floor(Number(item.gridCols));
+      item.gridCols = (Number.isFinite(nCols) && nCols >= 2 && nCols <= 8) ? nCols : 'auto';
+    }
+    if (!['center', 'start', 'stretch'].includes(item.align)) item.align = 'center';
+    if (typeof item.hideLabels !== 'boolean') item.hideLabels = false;
   }
   if (item.type === 'clock') {
     if (!Array.isArray(item.worldClocks)) {
@@ -1122,8 +1288,26 @@ export function normalizeState(raw) {
   if (typeof state.settings.grain !== 'boolean') state.settings.grain = true;
   if (typeof state.settings.showNetBadge !== 'boolean') state.settings.showNetBadge = true;
   if (!['ping', 'speed'].includes(state.settings.netBadgeMetric)) state.settings.netBadgeMetric = 'ping';
+  if (typeof state.settings.hotkeysEnabled !== 'boolean') state.settings.hotkeysEnabled = true;
+  state.settings.hotkeys = normalizeHotkeys(rawSet.hotkeys);
+  state.settings.launcherTheme = isValidLauncherTheme(rawSet.launcherTheme) ? rawSet.launcherTheme : 'sync';
   delete state.settings.surface;
   delete state.settings.glassOpacity;
+
+  // Normalize customAccent: string | null (migrates legacy settings.accent once)
+  const rawCustomAccent = rawSet.customAccent !== undefined ? rawSet.customAccent : rawSet.accent;
+  if (typeof rawCustomAccent === 'string' && /^#[0-9a-f]{6}$/i.test(rawCustomAccent.trim())) {
+    state.settings.customAccent = rawCustomAccent.trim().toUpperCase();
+  } else {
+    state.settings.customAccent = null;
+  }
+
+  // Normalize per-layer surface transparency: { widgets, modals, menus, panels } each number (0.15..1) | null
+  state.settings.surfaceAlpha = normalizeSurfaceAlpha(rawSet.surfaceAlpha);
+
+  // Normalize global widget icon scale: number (0.75..1.40, step 0.05) | null (1.0 = null)
+  state.settings.iconScale = normalizeIconScale(rawSet.iconScale);
+  delete state.settings.accent;
 
   // Normalize & migrate background config (supports theme, color, image URL, and IndexedDB media)
   const rawBg = state.settings.background && typeof state.settings.background === 'object'

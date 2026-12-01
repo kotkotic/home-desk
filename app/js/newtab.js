@@ -1,13 +1,21 @@
 import { loadState, saveState } from './storage.js';
+import { ACCENT_SWATCHES, applyCustomAccent, normalizeCustomAccent } from './accent_oklch.js';
+import { SURFACE_ALPHA_LAYERS, SURFACE_ALPHA_MIN_PCT, SURFACE_ALPHA_MAX_PCT, defaultSurfaceAlpha, normalizeAlphaValue, normalizeSurfaceAlpha, hasAnySurfaceAlphaOverride, getNativeLayerAlphaPct, applySurfaceAlpha } from './surface_alpha.js';
+import { ICON_SCALE_MIN, ICON_SCALE_MAX, ICON_SCALE_STEP, ICON_SCALE_DEFAULT, normalizeIconScale, getEffectiveIconScale, formatIconScaleBadge, applyIconScale } from './icon_scale.js';
 import { createCommandPalette } from './command_palette.js';
 import { createZenMode } from './zen_mode.js';
 import { createSmartContextMenu, openShortcutsModal } from './context_menu.js';
 import { computeAutoTidyLayout } from './auto_tidy.js';
 import {
-  SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig,
-  EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES,
-  createItem, createPage, createStarterItems, createTemplateItems, STARTER_TEMPLATES, normalizeState, quoteOfDay, sizeOf, fixItemSpan, defOf, uid,
+  SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig, getLauncherThemeOptions, isValidLauncherTheme,
+  EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES, defaultSettings,
+  createItem, createPage, createStarterItems, createTemplateItems, STARTER_TEMPLATES, normalizeState, quoteOfDay, sizeOf, fixItemSpan, getWidgetSizePresets, defOf, uid,
 } from './model.js';
+import {
+  HOTKEY_ACTIONS, DEFAULT_HOTKEYS, isTypingTarget,
+  comboFromKeyEvent, matchesCombo, formatCombo,
+  findHotkeyConflict, hasCustomHotkeys, normalizeHotkeys,
+} from './hotkeys.js';
 import { SHORTCUT_CATEGORIES, SHORTCUT_PRESETS, AI_ENGINES } from './presets.js';
 import { widgetIcon, EXPAND_ICON, serviceIconSvg, resolveBrandId } from './icons.js';
 import { renderPomodoro, attachPomodoro, renderSnippets, attachSnippets } from './widgets_gridpeek.js';
@@ -15,7 +23,7 @@ import {
   createGlassSelect, createGlassSwitch, createGlassSlider, createGlassColor, closeUiPopovers,
 } from './ui_kit.js';
 import {
-  renderWeather, attachWeather, openCityPickerModal,
+  renderWeather, attachWeather, openCityPickerModal, searchCitiesGeo, POPULAR_CITIES,
   renderColorPicker, attachColorPicker,
   renderCalendar, attachCalendar,
   renderHabits, attachHabits,
@@ -120,7 +128,7 @@ function launchWelcomeGuide() {
       return {
         themeId: cfg.themeId,
         styleId: cfg.styleId,
-        accent: state?.settings?.accent || '',
+        accent: state?.settings?.customAccent || '',
       };
     },
     onPickTheme: (themeId, styleId) => {
@@ -130,7 +138,6 @@ function launchWelcomeGuide() {
         state.settings.themeStyles = {};
       }
       state.settings.themeStyles[themeId] = styleId;
-      state.settings.accent = '';
       if (themeId === 'clay') state.settings.palette = styleId;
       applyTheme();
       render();
@@ -138,7 +145,7 @@ function launchWelcomeGuide() {
     },
     onPickAccent: (color) => {
       if (!state?.settings) return;
-      state.settings.accent = color || '';
+      state.settings.customAccent = normalizeCustomAccent(color);
       applyTheme();
       saveOnly();
     },
@@ -163,7 +170,82 @@ const safeUrl = (raw) => {
 };
 const safeColor = (v, fallback) => (/^#[0-9a-f]{3,8}$/i.test(String(v || '')) ? v : fallback);
 const cellKey = (c, r) => c * 1000 + r;
-const isTyping = (el) => !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
+const isTyping = (el) => isTypingTarget(el);
+const NON_TEXT_INPUT_TYPES = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden']);
+function isEditableContextTarget(target) {
+  const el = target && target.nodeType === 1 ? target : target?.parentElement;
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA') return !el.disabled && !el.readOnly;
+  if (el.tagName === 'INPUT') {
+    const t = (el.type || 'text').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(t) && !el.disabled && !el.readOnly;
+  }
+  return Boolean(el.isContentEditable);
+}
+function blurActiveEditable() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return;
+  if (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable) {
+    try { active.blur(); } catch (_) {}
+  }
+}
+let isRecordingHotkey = false;
+let cachedChromeLauncherShortcut = 'Alt+T';
+
+function getHotkeysMap() {
+  if (!state?.settings) return DEFAULT_HOTKEYS;
+  if (!state.settings.hotkeys || typeof state.settings.hotkeys !== 'object') {
+    state.settings.hotkeys = normalizeHotkeys(null);
+  }
+  return state.settings.hotkeys;
+}
+
+function getHotkeyLabel(actionId) {
+  const combo = getHotkeysMap()[actionId];
+  return combo ? formatCombo(combo) : '';
+}
+
+function syncHotkeyTooltips() {
+  const enabled = state?.settings?.hotkeysEnabled !== false;
+  const hint = (id) => {
+    if (!enabled) return '';
+    const lbl = getHotkeyLabel(id);
+    return lbl ? ` (${lbl})` : '';
+  };
+  const setTip = (el, base, id) => {
+    if (el) el.title = `${base}${hint(id)}`;
+  };
+  setTip(document.getElementById('undoBtn'), 'Отменить', 'undo');
+  setTip(document.getElementById('redoBtn'), 'Повторить', 'redo');
+  setTip(document.getElementById('tidyBtn'), 'Выровнять сетку · Bento', 'autoTidy');
+  setTip(document.getElementById('cmdkBtn'), 'Командная палитра', 'commandPalette');
+  setTip(document.getElementById('zenBtn'), 'Режим фокуса', 'focusMode');
+  setTip(document.getElementById('addWidgetBtn'), 'Добавить виджет', 'addWidget');
+  setTip(document.getElementById('editBtn'), 'Режим редактирования', 'editGrid');
+  const cmdkKbd = document.querySelector('#cmdkBtn .cmdk-kbd');
+  if (cmdkKbd) {
+    const lbl = enabled ? getHotkeyLabel('commandPalette') : '';
+    cmdkKbd.textContent = lbl;
+    cmdkKbd.hidden = !lbl;
+  }
+}
+
+function openShortcutsHelpModal() {
+  openShortcutsModal({
+    hotkeysEnabled: state?.settings?.hotkeysEnabled !== false,
+    chromeShortcut: cachedChromeLauncherShortcut,
+    getLabel: (id) => getHotkeyLabel(id),
+    openSettings: () => openSettings('pane-hotkeys'),
+  });
+}
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+  try {
+    chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_GET_SHORTCUT' }, (r) => {
+      if (!chrome.runtime.lastError && r?.shortcut) cachedChromeLauncherShortcut = r.shortcut;
+    });
+  } catch (_) {}
+}
 
 // Minimal SVG icons for context menus and dialogs
 const CTX_ICONS = {
@@ -298,31 +380,10 @@ const THEME_BG_LABELS = {
 };
 
 // ---------- Clay Studio theme & background ----------
-function darkenHex(hex, amount = 0.22) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return '';
-  const r = Math.max(0, Math.round(parseInt(hex.slice(1, 3), 16) * (1 - amount)));
-  const g = Math.max(0, Math.round(parseInt(hex.slice(3, 5), 16) * (1 - amount)));
-  const b = Math.max(0, Math.round(parseInt(hex.slice(5, 7), 16) * (1 - amount)));
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
-
-function applyAccent(hex) {
-  if (hex && /^#[0-9a-f]{6}$/i.test(hex)) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    app.style.setProperty('--accent', hex);
-    app.style.setProperty('--accent-hover', darkenHex(hex, 0.10));
-    app.style.setProperty('--accent-lip', darkenHex(hex, 0.26));
-    app.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.17)`);
-    app.style.setProperty('--focus-ring', `rgba(${r},${g},${b},0.34)`);
-  } else {
-    app.style.removeProperty('--accent');
-    app.style.removeProperty('--accent-hover');
-    app.style.removeProperty('--accent-lip');
-    app.style.removeProperty('--accent-soft');
-    app.style.removeProperty('--focus-ring');
-  }
+function applyAccent(customAccent) {
+  const cfg = resolveThemeConfig(state?.settings || {});
+  const isDark = isCurrentThemeDark(cfg);
+  return applyCustomAccent(app, customAccent, { isDark });
 }
 
 const GTA_TONE_ICONS = {
@@ -412,8 +473,11 @@ function applyTheme() {
     app.style.removeProperty('--gta-blur');
   }
 
-  applyAccent(s.accent);
   syncAdaptivePaletteForBackground();
+  applyAccent(s.customAccent);
+  applySurfaceAlpha(app, s.surfaceAlpha);
+  applyIconScale(app, s.iconScale);
+  document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
   renderGtaTimeDock();
 
   if (gtaAutoTimer) { clearInterval(gtaAutoTimer); gtaAutoTimer = null; }
@@ -439,6 +503,7 @@ function syncAdaptivePaletteForBackground() {
   const cfg = resolveThemeConfig(s);
   const hasMedia = b.type === 'media' && Boolean(b.mediaId || String(b.value || '').trim());
 
+  const explicitAccent = normalizeCustomAccent(s.customAccent);
   if (hasMedia && b.adaptive !== false && b.cachedPalette) {
     applyAdaptivePalette(app, b.cachedPalette, {
       enabled: true,
@@ -448,9 +513,14 @@ function syncAdaptivePaletteForBackground() {
       themeId: cfg.themeId,
       isDarkTheme: isCurrentThemeDark(cfg),
     });
+    if (explicitAccent) {
+      applyAccent(explicitAccent);
+    } else {
+      app.removeAttribute('data-custom-accent');
+    }
   } else {
     clearAdaptivePalette(app);
-    applyAccent(s.accent);
+    applyAccent(explicitAccent);
   }
 }
 
@@ -622,21 +692,55 @@ function centerItemsOnGrid(items, cols, visRows = visibleGridRows()) {
   }
   return items;
 }
-function resolveDrop(want, item) {
-  const [w, h] = sizeOf(item);
-  const cw = Math.max(0, Math.min(Math.round(Number(want[0]) || 0), gridCols - w));
-  const ch = Math.max(0, Math.min(Math.round(Number(want[1]) || 0), maxRows - h));
-  if (fitsAt(cw, ch, item)) return [cw, ch];
-  for (let rad = 1; rad <= Math.max(gridCols, maxRows); rad++) {
+function rectFitsIn(c, r, w, h, taken) {
+  if (w < 1 || h < 1 || w > gridCols || h > maxRows) return false;
+  if (c < 0 || r < 0 || c + w > gridCols || r + h > maxRows) return false;
+  for (let dx = 0; dx < w; dx++) {
+    for (let dy = 0; dy < h; dy++) {
+      if (taken.has(cellKey(c + dx, r + dy))) return false;
+    }
+  }
+  return true;
+}
+
+function resolveDropIn(wantC, wantR, w, h, taken, fallbackPos = null) {
+  const cw = Math.max(0, Math.min(Math.round(Number(wantC) || 0), gridCols - w));
+  const ch = Math.max(0, Math.min(Math.round(Number(wantR) || 0), maxRows - h));
+  if (rectFitsIn(cw, ch, w, h, taken)) return { pos: [cw, ch], exact: true };
+
+  // Find genuinely closest valid slot by Euclidean distance (zero Set allocations)
+  let best = null;
+  let bestDist = Infinity;
+  const maxRad = Math.max(gridCols, maxRows);
+  for (let rad = 1; rad <= maxRad; rad++) {
+    if (best && rad * rad > bestDist) break;
     for (let dr = -rad; dr <= rad; dr++) {
+      const tr = ch + dr;
+      if (tr < 0 || tr + h > maxRows) continue;
       for (let dc = -rad; dc <= rad; dc++) {
         if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
-        if (fitsAt(cw + dc, ch + dr, item)) return [cw + dc, ch + dr];
+        const tc = cw + dc;
+        if (tc < 0 || tc + w > gridCols) continue;
+        const d2 = dc * dc + dr * dr;
+        if (d2 >= bestDist) continue;
+        if (rectFitsIn(tc, tr, w, h, taken)) {
+          bestDist = d2;
+          best = [tc, tr];
+        }
       }
     }
   }
-  if (Array.isArray(item.pos) && fitsAt(item.pos[0], item.pos[1], item)) return item.pos.slice();
-  return findFreeIn(occupiedCells(item), w, h) || [0, 0];
+  if (best) return { pos: best, exact: false };
+  if (Array.isArray(fallbackPos) && rectFitsIn(fallbackPos[0], fallbackPos[1], w, h, taken)) {
+    return { pos: fallbackPos.slice(), exact: false };
+  }
+  return { pos: findFreeIn(taken, w, h) || [0, 0], exact: false };
+}
+
+function resolveDrop(want, item) {
+  const [w, h] = sizeOf(item);
+  const taken = occupiedCells(item);
+  return resolveDropIn(want[0], want[1], w, h, taken, item.pos).pos;
 }
 
 // ---------- render ----------
@@ -825,9 +929,10 @@ function renderBoard() {
     attachWidgets(card, item, false);
     if (EXPANDABLE_TYPES.has(item.type)) injectExpandBtn(card, item);
     card.addEventListener('contextmenu', (e) => {
-      if (isTyping(e.target)) return;
+      if (isEditableContextTarget(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
+      blurActiveEditable();
       closeMenu();
       smartCtx.openForCard(item, e.clientX, e.clientY);
     });
@@ -1001,6 +1106,56 @@ const WORLD_CLOCK_PRESETS = [
   { label: 'Бали', timeZone: 'Asia/Makassar', sub: 'Индонезия · Asia/Makassar' },
   { label: 'Сидней', timeZone: 'Australia/Sydney', sub: 'Австралия · Australia/Sydney' },
 ];
+
+// Standard UTC offsets for offline fallback (IANA Etc/GMT signs are inverted: Etc/GMT-3 === UTC+3)
+const OFFLINE_UTC_ZONES = [
+  { label: 'UTC−12 (Бейкер)', timeZone: 'Etc/GMT+12', utc: 'UTC−12' },
+  { label: 'UTC−11 (Самоа)', timeZone: 'Etc/GMT+11', utc: 'UTC−11' },
+  { label: 'UTC−10 (Гонолулу)', timeZone: 'Etc/GMT+10', utc: 'UTC−10' },
+  { label: 'UTC−9 (Анкоридж)', timeZone: 'Etc/GMT+9', utc: 'UTC−9' },
+  { label: 'UTC−8 (Лос-Анджелес)', timeZone: 'Etc/GMT+8', utc: 'UTC−8' },
+  { label: 'UTC−7 (Денвер)', timeZone: 'Etc/GMT+7', utc: 'UTC−7' },
+  { label: 'UTC−6 (Чикаго)', timeZone: 'Etc/GMT+6', utc: 'UTC−6' },
+  { label: 'UTC−5 (Нью-Йорк)', timeZone: 'Etc/GMT+5', utc: 'UTC−5' },
+  { label: 'UTC−4 (Сантьяго)', timeZone: 'Etc/GMT+4', utc: 'UTC−4' },
+  { label: 'UTC−3 (Сан-Паулу)', timeZone: 'Etc/GMT+3', utc: 'UTC−3' },
+  { label: 'UTC−2 (Атлантика)', timeZone: 'Etc/GMT+2', utc: 'UTC−2' },
+  { label: 'UTC−1 (Азоры)', timeZone: 'Etc/GMT+1', utc: 'UTC−1' },
+  { label: 'UTC+0 (Лондон / GMT)', timeZone: 'Etc/UTC', utc: 'UTC+0' },
+  { label: 'UTC+1 (Берлин / Париж)', timeZone: 'Etc/GMT-1', utc: 'UTC+1' },
+  { label: 'UTC+2 (Киев / Афины)', timeZone: 'Etc/GMT-2', utc: 'UTC+2' },
+  { label: 'UTC+3 (Москва / Стамбул)', timeZone: 'Etc/GMT-3', utc: 'UTC+3' },
+  { label: 'UTC+3:30 (Тегеран)', timeZone: 'Asia/Tehran', utc: 'UTC+3:30' },
+  { label: 'UTC+4 (Дубай / Тбилиси)', timeZone: 'Etc/GMT-4', utc: 'UTC+4' },
+  { label: 'UTC+5 (Екатеринбург / Ташкент)', timeZone: 'Etc/GMT-5', utc: 'UTC+5' },
+  { label: 'UTC+5:30 (Дели / Мумбаи)', timeZone: 'Asia/Kolkata', utc: 'UTC+5:30' },
+  { label: 'UTC+6 (Алматы / Омск)', timeZone: 'Etc/GMT-6', utc: 'UTC+6' },
+  { label: 'UTC+7 (Новосибирск / Бангкок)', timeZone: 'Etc/GMT-7', utc: 'UTC+7' },
+  { label: 'UTC+8 (Пекин / Сингапур)', timeZone: 'Etc/GMT-8', utc: 'UTC+8' },
+  { label: 'UTC+9 (Токио / Сеул)', timeZone: 'Etc/GMT-9', utc: 'UTC+9' },
+  { label: 'UTC+10 (Владивосток / Сидней)', timeZone: 'Etc/GMT-10', utc: 'UTC+10' },
+  { label: 'UTC+11 (Магадан)', timeZone: 'Etc/GMT-11', utc: 'UTC+11' },
+  { label: 'UTC+12 (Камчатка / Окленд)', timeZone: 'Etc/GMT-12', utc: 'UTC+12' },
+  { label: 'UTC+13 (Тонга)', timeZone: 'Etc/GMT-13', utc: 'UTC+13' },
+  { label: 'UTC+14 (Кирибати)', timeZone: 'Etc/GMT-14', utc: 'UTC+14' },
+];
+
+function formatUtcOffset(timeZone, now = new Date()) {
+  try {
+    const target = getTzNumericParts(now, timeZone);
+    const utcNow = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes());
+    const targetUtc = Date.UTC(target.year, target.month - 1, target.day, target.hour, target.minute);
+    const offsetMin = Math.round((targetUtc - utcNow) / 60000);
+    if (offsetMin === 0) return 'UTC+0';
+    const sign = offsetMin > 0 ? '+' : '−';
+    const abs = Math.abs(offsetMin);
+    const h = Math.floor(abs / 60);
+    const m = abs % 60;
+    return m ? `UTC${sign}${h}:${String(m).padStart(2, '0')}` : `UTC${sign}${h}`;
+  } catch (_) {
+    return '';
+  }
+}
 
 function getTzNumericParts(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -2053,9 +2208,11 @@ function minifolderContent(item) {
       <span class="minifolder-empty-hint">или ПКМ для управления</span>
     </div>`;
   }
+  const align = ['center', 'start', 'stretch'].includes(item.align) ? item.align : 'center';
+  const hideLabels = Boolean(item.hideLabels);
   const marks = bookmarks.map((b, i) => `<a class="minifolder-mark" href="${esc(safeUrl(b.url) || '#')}" target="_blank" rel="noopener" data-i="${i}" title="${esc(b.label || 'Ссылка')}" style="--sc:${esc(safeColor(b.color, '#60a5fa'))}">
     <span class="mf-ico">${renderBookmarkIcon(b)}</span><span class="mf-lbl">${esc(b.label || 'Ссылка')}</span></a>`).join('');
-  return `<div class="minifolder-marks">${marks}</div>`;
+  return `<div class="minifolder-marks${hideLabels ? ' mf-no-labels' : ''}" data-mf-align="${esc(align)}">${marks}</div>`;
 }
 
 // ---------- Mood Tracker (Zero-clipping grid + sleek level pills) ----------
@@ -3274,6 +3431,13 @@ function attachWidgets(card, item, expanded = false) {
 
     const marksEl = card.querySelector('.minifolder-marks');
     if (marksEl) {
+      const MF_ICON_PRESETS = {
+        s:  { ico: 28, gap: 5, tileW: 54, lbl: 10 },
+        m:  { ico: 38, gap: 7, tileW: 72, lbl: 11.5 },
+        l:  { ico: 48, gap: 9, tileW: 88, lbl: 12.5 },
+        xl: { ico: 60, gap: 11, tileW: 108, lbl: 13.5 },
+      };
+
       const syncMfGrid = () => {
         if (!marksEl.isConnected) {
           if (card._mfRo) { card._mfRo.disconnect(); card._mfRo = null; }
@@ -3284,51 +3448,120 @@ function attachWidgets(card, item, expanded = false) {
         const n = item.bookmarks.length;
         if (!w || !h || !n) return;
 
+        const sizeMode = ['auto', 's', 'm', 'l', 'xl'].includes(item.iconSize) ? item.iconSize : 'auto';
+        const hasLocalSize = sizeMode !== 'auto';
+        const globalScale = hasLocalSize ? 1 : getEffectiveIconScale(state?.settings?.iconScale);
+        const fixedCols = (item.gridCols !== 'auto' && Number.isInteger(Number(item.gridCols)) && Number(item.gridCols) >= 2)
+          ? Math.min(8, Number(item.gridCols))
+          : null;
+        const align = ['center', 'start', 'stretch'].includes(item.align) ? item.align : 'center';
+        const hideLabels = Boolean(item.hideLabels);
+
         const pad = (w < 220 || h < 110) ? 4 : 8;
         const iw = Math.max(40, w - pad * 2);
         const ih = Math.max(40, h - pad * 2);
 
-        let best = null;
-        const maxColsTry = Math.min(n, 10);
-        for (let c = 1; c <= maxColsTry; c++) {
-          const r = Math.ceil(n / c);
-          const gap = Math.max(4, Math.min(10, Math.round(Math.min(iw / c, ih / r) * 0.08)));
-          const cellW = (iw - gap * (c - 1)) / c;
-          const cellH = (ih - gap * (r - 1)) / r;
-          if (cellW < 46 || cellH < 48) continue;
+        let cols = 1;
+        let ico = 38;
+        let gap = 7;
+        let idealTileW = 72;
+        let lbl = 11.5;
+        let forceScroll = false;
 
-          const ico = Math.max(26, Math.min(52, Math.floor(Math.min(cellH - 24, cellW * 0.66))));
-          const aspect = cellW / cellH;
-          const aspectPenalty = Math.abs(Math.log(aspect / 1.15)) * 10;
-          const emptyPenalty = ((c * r - n) / c) * 9;
-          const labelBonus = cellW >= 72 ? 6 : (cellW >= 60 ? 2 : -4);
-          const score = ico * 1.4 + labelBonus - aspectPenalty - emptyPenalty;
+        if (sizeMode !== 'auto') {
+          const pr = MF_ICON_PRESETS[sizeMode];
+          ico = pr.ico;
+          gap = pr.gap;
+          lbl = pr.lbl;
+          idealTileW = hideLabels ? (ico + 14) : pr.tileW;
+          if (fixedCols) {
+            cols = fixedCols;
+          } else {
+            cols = Math.max(1, Math.min(n, Math.floor((iw + gap) / (idealTileW + gap))));
+          }
+          const cellWAvail = (iw - gap * (cols - 1)) / cols;
+          if (cellWAvail < ico + 8) {
+            ico = Math.max(22, Math.floor(cellWAvail - 8));
+          }
+          const rows = Math.ceil(n / cols);
+          const estRowH = ico + (hideLabels ? 12 : Math.round(lbl * 1.4) + 14);
+          forceScroll = (rows * estRowH + Math.max(0, rows - 1) * gap) > ih + 2;
+        } else {
+          // Smart Auto size that respects fixedCols and avoids giant empty holes when stretched
+          let best = null;
+          const minC = fixedCols || 1;
+          const maxC = fixedCols || Math.min(n, 10);
+          for (let c = minC; c <= maxC; c++) {
+            const r = Math.ceil(n / c);
+            const g = Math.max(4, Math.min(10, Math.round(Math.min(iw / c, ih / r) * 0.08)));
+            const cellW = (iw - g * (c - 1)) / c;
+            const cellH = (ih - g * (r - 1)) / r;
+            const minCellW = hideLabels ? 36 : 46;
+            const minCellH = hideLabels ? 36 : 48;
+            if (!fixedCols && (cellW < minCellW || cellH < minCellH)) continue;
 
-          if (!best || score > best.score) {
-            best = { cols: c, ico, gap, scroll: false, score };
+            const maxIcoByH = hideLabels ? (cellH - 10) : (cellH - 24);
+            const maxIcoByW = hideLabels ? (cellW - 10) : (cellW * 0.66);
+            const candIco = Math.max(24, Math.min(54, Math.floor(Math.min(maxIcoByH, maxIcoByW))));
+            const aspect = cellW / Math.max(1, cellH);
+            const aspectPenalty = Math.abs(Math.log(Math.max(0.25, aspect) / 1.1)) * 10;
+            const emptyPenalty = ((c * r - n) / c) * 9;
+            const labelBonus = hideLabels ? 0 : (cellW >= 72 ? 6 : (cellW >= 60 ? 2 : -4));
+            const score = candIco * 1.4 + labelBonus - aspectPenalty - emptyPenalty;
+
+            if (!best || score > best.score) {
+              best = { cols: c, ico: candIco, gap: g, scroll: false, score };
+            }
+          }
+
+          if (!best) {
+            gap = w < 220 ? 4 : 6;
+            const minCell = hideLabels ? 40 : (w < 220 ? 48 : 64);
+            cols = fixedCols || Math.max(2, Math.min(n, Math.floor((iw + gap) / (minCell + gap))));
+            const cellW = (iw - gap * (cols - 1)) / cols;
+            ico = Math.max(24, Math.min(40, Math.floor(cellW * (hideLabels ? 0.7 : 0.54))));
+            forceScroll = true;
+          } else {
+            cols = best.cols;
+            ico = best.ico;
+            gap = best.gap;
+            forceScroll = best.scroll;
+          }
+          lbl = ico >= 46 ? 12.5 : (ico >= 36 ? 11.5 : 10);
+          idealTileW = hideLabels ? (ico + 14) : Math.max(ico + 26, Math.round(ico * 1.85));
+
+          if (globalScale !== 1) {
+            ico = Math.max(18, Math.min(80, Math.round(ico * globalScale)));
+            lbl = Math.max(8.5, Math.min(16, Math.round(lbl * (1 + (globalScale - 1) * 0.45) * 10) / 10));
+            idealTileW = hideLabels ? (ico + 14) : Math.max(ico + 22, Math.round(ico * 1.75));
+            if (!fixedCols) {
+              cols = Math.max(1, Math.min(n, Math.floor((iw + gap) / (idealTileW + gap))));
+            }
+            const cellWAvail = (iw - gap * (cols - 1)) / cols;
+            if (cellWAvail < ico + 8) {
+              ico = Math.max(18, Math.floor(cellWAvail - 8));
+            }
+            const rows = Math.ceil(n / cols);
+            const estRowH = ico + (hideLabels ? 12 : Math.round(lbl * 1.4) + 14);
+            forceScroll = (rows * estRowH + Math.max(0, rows - 1) * gap) > ih + 2;
           }
         }
 
-        if (!best) {
-          const gap = w < 220 ? 3 : 6;
-          const minCell = w < 220 ? 48 : 64;
-          const cols = Math.max(2, Math.min(n, Math.floor((iw + gap) / (minCell + gap))));
-          const cellW = (iw - gap * (cols - 1)) / cols;
-          const ico = Math.max(26, Math.min(38, Math.floor(cellW * 0.52)));
-          best = { cols, ico, gap, scroll: true };
-        }
-
-        const ico = best.ico;
-        const svg = Math.max(14, Math.round(ico * 0.52));
-        const fav = Math.max(15, Math.round(ico * 0.58));
-        const glyph = Math.max(14, Math.round(ico * 0.50));
-        const rad = Math.max(7, Math.min(15, Math.round(ico * 0.28)));
-        const lbl = ico >= 44 ? 12 : (ico >= 34 ? 11 : 10);
-        const tier = ico >= 42 ? 'large' : (ico <= 30 ? 'compact' : 'medium');
+        const svg = Math.max(13, Math.round(ico * 0.52));
+        const fav = Math.max(14, Math.round(ico * 0.58));
+        const glyph = Math.max(13, Math.round(ico * 0.50));
+        const rad = Math.max(7, Math.min(17, Math.round(ico * 0.28)));
+        const tier = ico >= 44 ? 'large' : (ico <= 30 ? 'compact' : 'medium');
+        const maxPerColW = Math.max(32, Math.floor((iw - gap * (cols - 1)) / cols));
+        const tileW = Math.min(idealTileW, maxPerColW);
 
         marksEl.dataset.mfSize = tier;
-        marksEl.style.setProperty('--mf-cols', String(best.cols));
-        marksEl.style.setProperty('--mf-gap', `${best.gap}px`);
+        marksEl.dataset.mfLocalSize = hasLocalSize ? '1' : '0';
+        marksEl.dataset.mfAlign = align;
+        marksEl.classList.toggle('mf-no-labels', hideLabels);
+        marksEl.style.setProperty('--mf-cols', String(cols));
+        marksEl.style.setProperty('--mf-tile-w', `${tileW}px`);
+        marksEl.style.setProperty('--mf-gap', `${gap}px`);
         marksEl.style.setProperty('--mf-pad', `${pad}px`);
         marksEl.style.setProperty('--mf-ico', `${ico}px`);
         marksEl.style.setProperty('--mf-svg', `${svg}px`);
@@ -3337,11 +3570,12 @@ function attachWidgets(card, item, expanded = false) {
         marksEl.style.setProperty('--mf-rad', `${rad}px`);
         marksEl.style.setProperty('--mf-lbl', `${lbl}px`);
 
-        const needsScroll = best.scroll || (marksEl.scrollHeight > marksEl.clientHeight + 2);
+        const needsScroll = forceScroll || (marksEl.scrollHeight > marksEl.clientHeight + 2);
         marksEl.classList.toggle('mf-scrollable', needsScroll);
         marksEl.classList.toggle('mf-fit', !needsScroll);
-        marksEl.classList.toggle('mf-single-row', !needsScroll && n <= best.cols);
+        marksEl.classList.toggle('mf-single-row', !needsScroll && n <= cols);
       };
+      card._syncMfGrid = syncMfGrid;
 
       syncMfGrid();
       requestAnimationFrame(syncMfGrid);
@@ -3679,66 +3913,211 @@ function refreshLive() {
   }
 }
 
-// ---------- Drag & Drop ----------
-let drag = null, ghostPos = null, dropGhost = null, dropHint = null;
-function resetDrag() { drag = null; clearGhost(); }
+// ---------- Drag & Drop (Decoupled GPU Flight + Smooth Ghost Placeholder) ----------
+let drag = null, ghostPos = null, dropHint = null;
+function resetDrag() {
+  if (drag) {
+    if (drag.onKey) window.removeEventListener('keydown', drag.onKey);
+    if (drag.card) {
+      drag.card.classList.remove('dragging');
+      drag.card.style.transform = '';
+    }
+    body.classList.remove('is-dragging');
+    drag = null;
+  }
+  clearGhost();
+}
 function clearGhost() {
   ghostPos = null;
-  if (dropGhost) { dropGhost.remove(); dropGhost = null; }
   if (dropHint) { dropHint.remove(); dropHint = null; }
 }
-function placeGhost(item, pos, valid) {
-  const [w, h] = sizeOf(item);
-  const c = Math.max(0, Math.min(pos[0], gridCols - w));
-  const r = Math.max(0, Math.min(pos[1], maxRows - h));
+function placeGhost(d, pos, exact) {
+  const c = Math.max(0, Math.min(pos[0], gridCols - d.w));
+  const r = Math.max(0, Math.min(pos[1], maxRows - d.h));
+  const changed = !ghostPos || ghostPos[0] !== c || ghostPos[1] !== r;
   ghostPos = [c, r];
-  if (!dropHint) { dropHint = document.createElement('div'); dropHint.className = 'drop-hint'; board.appendChild(dropHint); }
-  dropHint.style.setProperty('--c', c); dropHint.style.setProperty('--r', r);
-  dropHint.style.setProperty('--w', w); dropHint.style.setProperty('--h', h);
-  dropHint.classList.toggle('invalid', !valid);
-  if (dropGhost) dropGhost.remove();
-  const ghost = document.createElement('div');
-  ghost.className = `drop-ghost ${item.type}`;
-  ghost.style.setProperty('--c', c); ghost.style.setProperty('--r', r);
-  ghost.style.setProperty('--w', w); ghost.style.setProperty('--h', h);
-  board.appendChild(ghost);
-  dropGhost = ghost;
+  if (!dropHint) {
+    dropHint = document.createElement('div');
+    dropHint.className = 'drop-hint';
+    dropHint.style.width = `${Math.max(0, d.w * d.px - d.gap)}px`;
+    dropHint.style.height = `${Math.max(0, d.h * d.py - d.gap)}px`;
+    dropHint.style.transform = `translate3d(${c * d.px}px, ${r * d.py}px, 0)`;
+    board.appendChild(dropHint);
+    requestAnimationFrame(() => { if (dropHint) dropHint.classList.add('is-ready'); });
+  } else if (changed) {
+    dropHint.style.transform = `translate3d(${c * d.px}px, ${r * d.py}px, 0)`;
+  }
+  dropHint.classList.toggle('is-displaced', !exact);
 }
 function attachDrag(card, item) {
-  card.addEventListener('pointerdown', (e) => {
-    if (!editing || e.button !== 0 || e.target.closest('.resize-handle')) return;
-    e.preventDefault();
-    drag = { card, item, sx: e.clientX, sy: e.clientY, startPos: item.pos ? item.pos.slice() : [0, 0], moved: false, pointerId: e.pointerId };
-    try { card.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  });
-  card.addEventListener('pointermove', (e) => {
-    if (!drag || drag.card !== card) return;
-    if (!drag.moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3) {
-      drag.moved = true; window.getSelection()?.removeAllRanges();
-      card.classList.add('dragging'); placeGhost(item, item.pos || [0, 0], true);
-    }
-    if (!drag.moved) return;
-    const want = [drag.startPos[0] + Math.round((e.clientX - drag.sx) / pitchX()), drag.startPos[1] + Math.round((e.clientY - drag.sy) / pitchY())];
-    const free = fitsAt(want[0], want[1], item);
-    placeGhost(item, free ? want : resolveDrop(want, item), free);
-  });
   const finish = (apply) => {
     const d = drag;
     if (!d || d.card !== card) return;
+    if (d.onKey) window.removeEventListener('keydown', d.onKey);
     const target = ghostPos ? ghostPos.slice() : null;
-    drag = null; clearGhost(); card.classList.remove('dragging');
+    const beforeRect = (apply && d.moved) ? card.getBoundingClientRect() : null;
+    drag = null;
+    clearGhost();
+    body.classList.remove('is-dragging');
+    card.classList.remove('dragging');
+    card.style.transform = '';
     try { card.releasePointerCapture(d.pointerId); } catch (_) { /* ignore */ }
     if (!apply || !d.moved || !activePage || !target) return;
     if (target[0] === d.startPos[0] && target[1] === d.startPos[1]) return;
-    pushUndo(); d.item.pos = target; commit();
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pushUndo();
+    d.item.pos = target;
+    commit();
+    if (!reduceMotion && beforeRect && board) {
+      const landed = board.querySelector(`.card[data-id="${CSS.escape(d.item.id)}"]`);
+      if (landed) {
+        const afterRect = landed.getBoundingClientRect();
+        const fx = beforeRect.left - afterRect.left;
+        const fy = beforeRect.top - afterRect.top;
+        if (Math.abs(fx) > 0.5 || Math.abs(fy) > 0.5) {
+          landed.style.transition = 'none';
+          landed.style.transform = `translate3d(${fx}px, ${fy}px, 0) scale(1.015)`;
+          landed.style.zIndex = '40';
+          landed.getBoundingClientRect();
+          landed.style.transition = 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)';
+          landed.style.transform = 'translate3d(0, 0, 0) scale(1)';
+          const cleanupFlip = () => {
+            landed.style.transition = '';
+            landed.style.transform = '';
+            landed.style.zIndex = '';
+          };
+          landed.addEventListener('transitionend', cleanupFlip, { once: true });
+          setTimeout(cleanupFlip, 240);
+        }
+      }
+    }
   };
-  card.addEventListener('pointerup', () => finish(true));
-  card.addEventListener('pointercancel', () => finish(false));
-  card.addEventListener('lostpointercapture', () => finish(false));
+
+  card.addEventListener('pointerdown', (e) => {
+    if (!editing || e.button !== 0 || e.target.closest('.resize-handle')) return;
+    if (drag) return;
+    e.preventDefault();
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    };
+    drag = {
+      card,
+      item,
+      sx: e.clientX,
+      sy: e.clientY,
+      startPos: item.pos ? item.pos.slice() : [0, 0],
+      moved: false,
+      pointerId: e.pointerId,
+      px: 0,
+      py: 0,
+      gap: 0,
+      w: 0,
+      h: 0,
+      startScrollTop: 0,
+      taken: null,
+      lastWantKey: '',
+      onKey,
+    };
+    window.addEventListener('keydown', onKey);
+    try { card.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+  });
+
+  card.addEventListener('pointermove', (e) => {
+    if (!drag || drag.card !== card || e.pointerId !== drag.pointerId) return;
+    const rawDx = e.clientX - drag.sx;
+    const rawDy = e.clientY - drag.sy;
+    if (!drag.moved && Math.abs(rawDx) + Math.abs(rawDy) > 3) {
+      drag.moved = true;
+      window.getSelection()?.removeAllRanges();
+      const [w, h] = sizeOf(item);
+      drag.w = w;
+      drag.h = h;
+      drag.px = pitchX();
+      drag.py = pitchY();
+      drag.gap = D().gap;
+      drag.startScrollTop = boardWrap ? boardWrap.scrollTop : 0;
+      drag.taken = occupiedCells(item);
+      body.classList.add('is-dragging');
+      card.classList.add('dragging');
+      placeGhost(drag, drag.startPos, true);
+    }
+    if (!drag.moved) return;
+
+    const scrollDy = (boardWrap ? boardWrap.scrollTop : 0) - drag.startScrollTop;
+    const dx = rawDx;
+    const dy = rawDy + scrollDy;
+    card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
+
+    const wantC = drag.startPos[0] + Math.round(dx / drag.px);
+    const wantR = drag.startPos[1] + Math.round(dy / drag.py);
+    const wantKey = `${wantC},${wantR}`;
+    if (wantKey !== drag.lastWantKey) {
+      drag.lastWantKey = wantKey;
+      const resolved = resolveDropIn(wantC, wantR, drag.w, drag.h, drag.taken, drag.startPos);
+      placeGhost(drag, resolved.pos, resolved.exact);
+    }
+  });
+
+  card.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.pointerId) finish(true); });
+  card.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.pointerId) finish(false); });
+  card.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.pointerId) finish(false); });
 }
 
-// ---------- Resize Handles ----------
+// ---------- Resize Handles (Live Collision Clamp — zero overlap, zero jump) ----------
 const HANDLE_DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+function clampResizeRect(startC, startR, startW, startH, wantW, wantH, dir, taken) {
+  const right = startC + startW;
+  const bottom = startR + startH;
+  const hasW = dir.includes('w');
+  const hasE = dir.includes('e');
+  const hasN = dir.includes('n');
+  const hasS = dir.includes('s');
+
+  const clampX = (r, h, targetW) => {
+    if (!hasE && !hasW) return { c: startC, w: startW };
+    if (targetW <= startW) {
+      const c = hasW ? right - targetW : startC;
+      return rectFitsIn(c, r, targetW, h, taken) ? { c, w: targetW } : { c: startC, w: startW };
+    }
+    let bestW = startW;
+    for (let tw = startW + 1; tw <= targetW; tw++) {
+      const tc = hasW ? right - tw : startC;
+      if (rectFitsIn(tc, r, tw, h, taken)) bestW = tw;
+      else break;
+    }
+    return { c: hasW ? right - bestW : startC, w: bestW };
+  };
+
+  const clampY = (c, w, targetH) => {
+    if (!hasN && !hasS) return { r: startR, h: startH };
+    if (targetH <= startH) {
+      const r = hasN ? bottom - targetH : startR;
+      return rectFitsIn(c, r, w, targetH, taken) ? { r, h: targetH } : { r: startR, h: startH };
+    }
+    let bestH = startH;
+    for (let th = startH + 1; th <= targetH; th++) {
+      const tr = hasN ? bottom - th : startR;
+      if (rectFitsIn(c, tr, w, th, taken)) bestH = th;
+      else break;
+    }
+    return { r: hasN ? bottom - bestH : startR, h: bestH };
+  };
+
+  const xFirst = clampX(startR, startH, wantW);
+  const yAfterX = clampY(xFirst.c, xFirst.w, wantH);
+  const candA = { c: xFirst.c, r: yAfterX.r, w: xFirst.w, h: yAfterX.h };
+
+  const yFirst = clampY(startC, startW, wantH);
+  const xAfterY = clampX(yFirst.r, yFirst.h, wantW);
+  const candB = { c: xAfterY.c, r: yFirst.r, w: xAfterY.w, h: yFirst.h };
+
+  const scoreA = candA.w * candA.h;
+  const scoreB = candB.w * candB.h;
+  const best = scoreB > scoreA ? candB : candA;
+  const hitObstacle = best.w !== wantW || best.h !== wantH;
+  return { ...best, hitObstacle };
+}
+
 function attachResize(card, item) {
   const badge = document.createElement('div');
   badge.className = 'size-badge';
@@ -3758,34 +4137,43 @@ function startResize(e, card, handle, badge, item, dir) {
   e.preventDefault(); e.stopPropagation(); window.getSelection()?.removeAllRanges();
   const def = defOf(item.type), start = sizeOf(item), startPos = item.pos ? item.pos.slice() : [0, 0];
   const sx = e.clientX, sy = e.clientY;
+  const px = pitchX(), py = pitchY();
+  const taken = occupiedCells(item);
+  const minW = Math.min(def.min[0], gridCols), minH = Math.min(def.min[1], maxRows);
+  const maxW = Math.max(minW, Math.min(def.max[0], gridCols)), maxH = Math.max(minH, Math.min(def.max[1], maxRows));
+  const right = startPos[0] + start[0], bottom = startPos[1] + start[1];
+
   let cur = { c: startPos[0], r: startPos[1], w: start[0], h: start[1] }, moved = false, finished = false;
   body.classList.add('resizing'); card.classList.add('is-resizing');
   body.style.cursor = getComputedStyle(handle).cursor || 'nwse-resize';
   try { handle.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
 
   const move = (ev) => {
-    const dx = Math.round((ev.clientX - sx) / pitchX()), dy = Math.round((ev.clientY - sy) / pitchY());
+    if (ev.pointerId !== e.pointerId) return;
+    const dx = Math.round((ev.clientX - sx) / px), dy = Math.round((ev.clientY - sy) / py);
     if (dx || dy) moved = true;
-    const minW = Math.min(def.min[0], gridCols), minH = Math.min(def.min[1], maxRows);
-    const maxW = Math.max(minW, Math.min(def.max[0], gridCols)), maxH = Math.max(minH, Math.min(def.max[1], maxRows));
-    let { c, r, w, h } = { c: startPos[0], r: startPos[1], w: start[0], h: start[1] };
-    if (dir.includes('e')) w = Math.max(minW, Math.min(start[0] + dx, maxW, gridCols - startPos[0]));
-    if (dir.includes('s')) h = Math.max(minH, Math.min(start[1] + dy, maxH, maxRows - startPos[1]));
-    if (dir.includes('w')) { const right = startPos[0] + start[0]; w = Math.max(minW, Math.min(start[0] - dx, maxW, right)); c = right - w; }
-    if (dir.includes('n')) { const bottom = startPos[1] + start[1]; h = Math.max(minH, Math.min(start[1] - dy, maxH, bottom)); r = bottom - h; }
-    cur = { c, r, w, h };
-    card.style.setProperty('--c', c); card.style.setProperty('--r', r); card.style.setProperty('--w', w); card.style.setProperty('--h', h);
-    if (badge) badge.textContent = `${w}×${h}`;
-    const taken = occupiedCells(item);
-    let conflict = false;
-    for (let ix = 0; ix < w && !conflict; ix++) for (let iy = 0; iy < h; iy++) if (taken.has(cellKey(c + ix, r + iy))) { conflict = true; break; }
-    card.classList.toggle('resize-conflict', conflict);
+    let wantW = start[0], wantH = start[1];
+    if (dir.includes('e')) wantW = Math.max(minW, Math.min(start[0] + dx, maxW, gridCols - startPos[0]));
+    if (dir.includes('s')) wantH = Math.max(minH, Math.min(start[1] + dy, maxH, maxRows - startPos[1]));
+    if (dir.includes('w')) wantW = Math.max(minW, Math.min(start[0] - dx, maxW, right));
+    if (dir.includes('n')) wantH = Math.max(minH, Math.min(start[1] - dy, maxH, bottom));
+
+    const next = clampResizeRect(startPos[0], startPos[1], start[0], start[1], wantW, wantH, dir, taken);
+    card.classList.toggle('resize-clamped', next.hitObstacle);
+    if (next.c !== cur.c || next.r !== cur.r || next.w !== cur.w || next.h !== cur.h) {
+      cur = { c: next.c, r: next.r, w: next.w, h: next.h };
+      card.style.setProperty('--c', cur.c);
+      card.style.setProperty('--r', cur.r);
+      card.style.setProperty('--w', cur.w);
+      card.style.setProperty('--h', cur.h);
+      if (badge) badge.textContent = `${cur.w}×${cur.h}`;
+    }
   };
   const cleanup = () => {
     handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', applyEnd);
     handle.removeEventListener('pointercancel', cancelEnd); handle.removeEventListener('lostpointercapture', cancelEnd);
     window.removeEventListener('blur', cancelEnd); window.removeEventListener('keydown', onKey);
-    body.classList.remove('resizing'); card.classList.remove('is-resizing', 'resize-conflict'); body.style.cursor = '';
+    body.classList.remove('resizing'); card.classList.remove('is-resizing', 'resize-conflict', 'resize-clamped'); body.style.cursor = '';
     try { handle.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   };
   const restore = () => {
@@ -3799,8 +4187,12 @@ function startResize(e, card, handle, badge, item, dir) {
     if (finished) return;
     finished = true; cleanup();
     if (!moved || (cur.w === start[0] && cur.h === start[1] && cur.c === startPos[0] && cur.r === startPos[1])) { restore(); return; }
-    pushUndo(); item.span = [cur.w, cur.h]; delete item.size; delete item.spanWant; item.pos = [cur.c, cur.r];
-    if (!fitsAt(cur.c, cur.r, item)) item.pos = resolveDrop([cur.c, cur.r], item);
+    pushUndo();
+    item.span = [cur.w, cur.h];
+    item.sizeMode = 'custom';
+    delete item.size;
+    delete item.spanWant;
+    item.pos = [cur.c, cur.r];
     commit();
   };
   handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', applyEnd);
@@ -4882,6 +5274,12 @@ function openItemEditor(item) {
   let draftWorldClocks = item.type === 'clock'
     ? (Array.isArray(item.worldClocks) ? item.worldClocks.map((c) => ({ ...c })) : [])
     : null;
+  const draftMf = item.type === 'minifolder' ? {
+    iconSize: ['auto', 's', 'm', 'l', 'xl'].includes(item.iconSize) ? item.iconSize : 'auto',
+    gridCols: item.gridCols === 'auto' ? 'auto' : (Number.isInteger(Number(item.gridCols)) ? Number(item.gridCols) : 'auto'),
+    align: ['center', 'start', 'stretch'].includes(item.align) ? item.align : 'center',
+    hideLabels: Boolean(item.hideLabels),
+  } : null;
   if (item.type === 'photo') {
     values.intervalSec = String(Number(item.intervalSec) || 0);
   }
@@ -4891,6 +5289,12 @@ function openItemEditor(item) {
     Object.assign(item, out);
     if (item.type === 'clock' && Array.isArray(draftWorldClocks)) {
       item.worldClocks = draftWorldClocks.slice(0, 6);
+    }
+    if (item.type === 'minifolder' && draftMf) {
+      item.iconSize = draftMf.iconSize;
+      item.gridCols = draftMf.gridCols;
+      item.align = draftMf.align;
+      item.hideLabels = draftMf.hideLabels;
     }
     if (item.type === 'photo') {
       item.intervalSec = Math.max(0, Math.floor(Number(out.intervalSec) || 0));
@@ -4920,6 +5324,73 @@ function openItemEditor(item) {
   const bodyBox = form?.querySelector('.dialog-body');
   const actionsBar = form?.querySelector('.dialog-actions');
 
+  if (bodyBox && item.type === 'minifolder' && draftMf) {
+    const mfBox = document.createElement('div');
+    mfBox.className = 'dialog-row mf-editor-box';
+    const sizeOpts = [
+      { v: 'auto', l: 'Авто' },
+      { v: 's', l: 'S' },
+      { v: 'm', l: 'M' },
+      { v: 'l', l: 'L' },
+      { v: 'xl', l: 'XL' },
+    ];
+    const colOpts = [
+      { v: 'auto', l: 'Авто' },
+      { v: 2, l: '2' },
+      { v: 3, l: '3' },
+      { v: 4, l: '4' },
+      { v: 5, l: '5' },
+      { v: 6, l: '6' },
+    ];
+    const alignOpts = [
+      { v: 'center', l: 'По центру' },
+      { v: 'start', l: 'Сверху-слева' },
+      { v: 'stretch', l: 'Равномерно' },
+    ];
+
+    mfBox.innerHTML = `
+      <div class="mf-ed-group">
+        <span class="dialog-lbl">Размер иконок</span>
+        <div class="mf-seg" data-field="iconSize" role="group" aria-label="Размер иконок">
+          ${sizeOpts.map((o) => `<button type="button" class="mf-seg-btn${draftMf.iconSize === o.v ? ' active' : ''}" data-val="${esc(o.v)}">${esc(o.l)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="mf-ed-group">
+        <span class="dialog-lbl">Колонки сетки</span>
+        <div class="mf-seg" data-field="gridCols" role="group" aria-label="Колонки сетки">
+          ${colOpts.map((o) => `<button type="button" class="mf-seg-btn${String(draftMf.gridCols) === String(o.v) ? ' active' : ''}" data-val="${esc(o.v)}">${esc(o.l)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="mf-ed-group">
+        <span class="dialog-lbl">Выравнивание</span>
+        <div class="mf-seg" data-field="align" role="group" aria-label="Выравнивание">
+          ${alignOpts.map((o) => `<button type="button" class="mf-seg-btn${draftMf.align === o.v ? ' active' : ''}" data-val="${esc(o.v)}">${esc(o.l)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="mf-ed-switch-row">
+        <span class="dialog-lbl">Скрывать подписи иконок</span>
+        <div class="mf-ed-switch-host"></div>
+      </div>`;
+
+    mfBox.querySelectorAll('.mf-seg').forEach((seg) => {
+      const field = seg.dataset.field;
+      seg.querySelectorAll('.mf-seg-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const raw = btn.dataset.val;
+          draftMf[field] = field === 'gridCols' ? (raw === 'auto' ? 'auto' : Number(raw)) : raw;
+          seg.querySelectorAll('.mf-seg-btn').forEach((x) => x.classList.toggle('active', x === btn));
+        };
+      });
+    });
+
+    const sw = createGlassSwitch({
+      checked: draftMf.hideLabels,
+      onChange: (val) => { draftMf.hideLabels = Boolean(val); },
+    });
+    mfBox.querySelector('.mf-ed-switch-host').appendChild(sw);
+    bodyBox.appendChild(mfBox);
+  }
+
   if (bodyBox && item.type === 'clock' && Array.isArray(draftWorldClocks)) {
     const wcBox = document.createElement('div');
     wcBox.className = 'dialog-row wc-editor-row';
@@ -4928,36 +5399,194 @@ function openItemEditor(item) {
         <span class="dialog-lbl">Мировые часы</span>
         <span class="wc-ed-count">0 / 6</span>
       </div>
-      <div class="wc-ed-add">
-        <div class="wc-ed-sel-host"></div>
-        <button type="button" class="ghost wc-ed-add-btn">Добавить</button>
+      <div class="wc-search-well">
+        <svg class="wc-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="text" class="wc-search-inp" placeholder="Найти любой город (например: Шахты, Токио)…" autocomplete="off" spellcheck="false">
+        <button type="button" class="wc-search-clear" title="Очистить" hidden>✕</button>
       </div>
+      <div class="wc-search-results" hidden></div>
       <div class="wc-ed-list"></div>`;
 
-    const selHost = wcBox.querySelector('.wc-ed-sel-host');
-    const addBtn = wcBox.querySelector('.wc-ed-add-btn');
+    const searchInp = wcBox.querySelector('.wc-search-inp');
+    const clearBtn = wcBox.querySelector('.wc-search-clear');
+    const resultsEl = wcBox.querySelector('.wc-search-results');
     const listEl = wcBox.querySelector('.wc-ed-list');
     const countEl = wcBox.querySelector('.wc-ed-count');
 
-    const presetOptions = WORLD_CLOCK_PRESETS.map((p, idx) => ({
-      value: `${idx}:${p.timeZone}`,
-      label: p.label,
-      sub: p.sub,
-      preset: p,
-    }));
+    let searchTimer = 0;
+    let activeCtrl = null;
+    let currentMatches = [];
+    let activeIdx = -1;
 
-    const citySelect = createGlassSelect({
-      options: presetOptions,
-      value: presetOptions[0].value,
-      compact: true,
-      searchable: true,
-      searchPlaceholder: 'Найти город или пояс…',
+    const addWorldClock = (entry) => {
+      if (!entry || !entry.timeZone) return;
+      if (draftWorldClocks.length >= 6) {
+        toast('Максимум 6 мировых часов');
+        return;
+      }
+      if (draftWorldClocks.some((c) => c.label === entry.label && c.timeZone === entry.timeZone)) {
+        toast(`Город «${entry.label}» уже добавлен`);
+        return;
+      }
+      draftWorldClocks.push({ id: uid(), label: entry.label, timeZone: entry.timeZone });
+      renderWcList();
+      searchInp.value = '';
+      clearBtn.hidden = true;
+      resultsEl.hidden = true;
+      currentMatches = [];
+      activeIdx = -1;
+    };
+
+    const renderMatches = (list, headerText = '', isOffline = false) => {
+      currentMatches = list;
+      activeIdx = list.length ? 0 : -1;
+      resultsEl.hidden = false;
+      const now = new Date();
+      if (!list.length) {
+        resultsEl.innerHTML = `<div class="wc-search-status">${esc(headerText || 'Ничего не найдено — попробуй другое написание')}</div>`;
+        return;
+      }
+      const headHtml = headerText
+        ? `<div class="wc-search-sec${isOffline ? ' is-offline' : ''}">${esc(headerText)}</div>`
+        : '';
+      resultsEl.innerHTML = headHtml + list.map((m, idx) => {
+        const info = worldClockParts({ label: m.label, timeZone: m.timeZone }, item, now);
+        const utc = m.utc || formatUtcOffset(m.timeZone, now);
+        const metaParts = [m.sub, utc].filter(Boolean).join(' · ');
+        const already = draftWorldClocks.some((c) => c.label === m.label && c.timeZone === m.timeZone);
+        return `<button type="button" class="wc-res-item${idx === activeIdx ? ' active' : ''}${already ? ' is-added' : ''}" data-idx="${idx}" ${already ? 'disabled' : ''}>
+          <span class="wc-res-main">
+            <strong>${esc(m.label)}</strong>
+            <small>${esc(metaParts)}</small>
+          </span>
+          <span class="wc-res-right">
+            <span class="wc-res-time">${esc(info.time)}</span>
+            <span class="wc-res-add">${already ? '✓' : '+'}</span>
+          </span>
+        </button>`;
+      }).join('');
+      resultsEl.querySelectorAll('.wc-res-item').forEach((btn) => {
+        btn.onclick = () => {
+          const entry = currentMatches[Number(btn.dataset.idx)];
+          if (entry) addWorldClock(entry);
+        };
+      });
+    };
+
+    const buildOfflineList = (q) => {
+      const ql = q.trim().toLowerCase();
+      const presetHits = WORLD_CLOCK_PRESETS
+        .filter((p) => !ql || p.label.toLowerCase().includes(ql) || p.sub.toLowerCase().includes(ql) || p.timeZone.toLowerCase().includes(ql))
+        .map((p) => ({ label: p.label, timeZone: p.timeZone, sub: p.timeZone }));
+      const utcHits = OFFLINE_UTC_ZONES
+        .filter((z) => !ql || z.label.toLowerCase().includes(ql) || z.utc.toLowerCase().replace('−', '-').includes(ql.replace('−', '-')))
+        .map((z) => ({ label: z.label, timeZone: z.timeZone, sub: z.timeZone, utc: z.utc }));
+      return [...presetHits.slice(0, 6), ...utcHits];
+    };
+
+    const showPopular = () => {
+      const list = POPULAR_CITIES.filter((c) => c.timezone).map((c) => ({
+        label: c.name,
+        timeZone: c.timezone,
+        sub: [c.country, c.timezone].filter(Boolean).join(' · '),
+      }));
+      renderMatches(list, 'Популярные города');
+    };
+
+    const doCitySearch = async () => {
+      const q = searchInp.value.trim();
+      if (activeCtrl) { activeCtrl.abort(); activeCtrl = null; }
+      if (!q) { showPopular(); return; }
+      if (q.length < 2) {
+        const quick = buildOfflineList(q).slice(0, 8);
+        renderMatches(quick, 'Введи от 2 символов для поиска по миру');
+        return;
+      }
+
+      // Direct UTC offset query (e.g. "UTC+3", "+5", "-4")
+      if (/^(utc|gmt)?\s*[+\-−]\d/i.test(q)) {
+        const utcMatches = buildOfflineList(q);
+        renderMatches(utcMatches, 'Часовые пояса (UTC)');
+        return;
+      }
+
+      resultsEl.hidden = false;
+      resultsEl.innerHTML = '<div class="wc-search-status">Поиск городов…</div>';
+      const ctrl = new AbortController();
+      activeCtrl = ctrl;
+      try {
+        const geoList = await searchCitiesGeo(q, { count: 8, language: 'ru', signal: ctrl.signal });
+        if (ctrl.signal.aborted) return;
+        const valid = geoList
+          .filter((g) => g.timezone)
+          .map((g) => ({
+            label: g.name,
+            timeZone: g.timezone,
+            sub: [g.admin1, g.country].filter(Boolean).join(', ') || g.timezone,
+          }));
+        if (!valid.length) {
+          const fallback = buildOfflineList(q).slice(0, 8);
+          if (fallback.length) renderMatches(fallback, 'Совпадения из часовых поясов');
+          else renderMatches([], 'Ничего не найдено — попробуй другое написание или UTC+3');
+          return;
+        }
+        renderMatches(valid, 'Результаты поиска');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        const offlineList = buildOfflineList(q);
+        renderMatches(offlineList, 'Офлайн-режим — выбор из часовых поясов (UTC)', true);
+      }
+    };
+
+    searchInp.addEventListener('focus', () => {
+      if (draftWorldClocks.length >= 6) return;
+      if (!searchInp.value.trim()) showPopular();
     });
-    selHost.appendChild(citySelect);
+    searchInp.addEventListener('input', () => {
+      clearBtn.hidden = !searchInp.value.length;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(doCitySearch, 280);
+    });
+    searchInp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && currentMatches.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentMatches.length;
+        resultsEl.querySelectorAll('.wc-res-item').forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        resultsEl.querySelector('.wc-res-item.active')?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp' && currentMatches.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + currentMatches.length) % currentMatches.length;
+        resultsEl.querySelectorAll('.wc-res-item').forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        resultsEl.querySelector('.wc-res-item.active')?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!resultsEl.hidden && activeIdx >= 0 && currentMatches[activeIdx]) {
+          addWorldClock(currentMatches[activeIdx]);
+        } else {
+          clearTimeout(searchTimer);
+          doCitySearch();
+        }
+      } else if (e.key === 'Escape' && !resultsEl.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        resultsEl.hidden = true;
+      }
+    });
+    clearBtn.onclick = () => {
+      searchInp.value = '';
+      clearBtn.hidden = true;
+      showPopular();
+      searchInp.focus();
+    };
 
     const renderWcList = () => {
       countEl.textContent = `${draftWorldClocks.length} / 6`;
-      addBtn.disabled = draftWorldClocks.length >= 6;
+      const isFull = draftWorldClocks.length >= 6;
+      searchInp.disabled = isFull;
+      searchInp.placeholder = isFull
+        ? 'Достигнут лимит (6 городов)'
+        : 'Найти любой город (например: Шахты, Токио)…';
+      if (isFull) resultsEl.hidden = true;
       if (!draftWorldClocks.length) {
         listEl.innerHTML = '<div class="wc-ed-empty">Города не добавлены — часы остаются минималистичными</div>';
         return;
@@ -4965,10 +5594,11 @@ function openItemEditor(item) {
       const now = new Date();
       listEl.innerHTML = draftWorldClocks.map((wc) => {
         const info = worldClockParts(wc, item, now);
+        const utc = formatUtcOffset(wc.timeZone, now);
         return `<div class="wc-ed-item" data-id="${esc(wc.id)}">
           <div class="wc-ed-item-main">
             <strong>${esc(wc.label)}</strong>
-            <small>${esc(wc.timeZone)} · ${esc(info.time)} (${esc(info.diff)})</small>
+            <small>${esc(wc.timeZone)}${utc ? ` (${esc(utc)})` : ''} · ${esc(info.time)} (${esc(info.diff)})</small>
           </div>
           <button type="button" class="wc-ed-del" data-del="${esc(wc.id)}" title="Удалить">✕</button>
         </div>`;
@@ -4979,20 +5609,6 @@ function openItemEditor(item) {
           renderWcList();
         };
       });
-    };
-
-    addBtn.onclick = () => {
-      if (draftWorldClocks.length >= 6) return;
-      const val = citySelect.getValue();
-      const opt = presetOptions.find((o) => o.value === val);
-      if (!opt) return;
-      const p = opt.preset;
-      if (draftWorldClocks.some((c) => c.label === p.label && c.timeZone === p.timeZone)) {
-        toast(`Город «${p.label}» уже добавлен`);
-        return;
-      }
-      draftWorldClocks.push({ id: uid(), label: p.label, timeZone: p.timeZone });
-      renderWcList();
     };
 
     renderWcList();
@@ -5047,13 +5663,24 @@ function openItemEditor(item) {
 function closeSettings() {
   closeUiPopovers();
   if (!settingsEl) return;
+  settingsEl._cleanupHotkeyRecorder?.();
   settingsEl.remove();
   settingsEl = null;
   settingsBtn?.classList.remove('on');
 }
 
-function openSettings(initialPane = 'pane-palette') {
+function openSettings(initialPane = 'pane-appearance') {
   closeSettings(); closeMenu(); closeExpandModal();
+  const PANE_ALIAS = {
+    'pane-palette': 'pane-appearance',
+    'pane-surface': 'pane-appearance',
+    'pane-backup': 'pane-system',
+    'pane-updates': 'pane-system',
+  };
+  initialPane = PANE_ALIAS[initialPane] || initialPane;
+  if (!['pane-appearance', 'pane-modules', 'pane-hotkeys', 'pane-system'].includes(initialPane)) {
+    initialPane = 'pane-appearance';
+  }
   const s = state.settings;
   if (!s.themeStyles || typeof s.themeStyles !== 'object') s.themeStyles = defaultThemeStyles();
   if (!s.background || typeof s.background !== 'object') {
@@ -5238,46 +5865,42 @@ function openSettings(initialPane = 'pane-palette') {
     </div>
     <div class="settings-split">
       <nav class="settings-rail" aria-label="Разделы настроек">
-        <button type="button" class="set-nav-btn${initialPane === 'pane-palette' ? ' active' : ''}" data-pane="pane-palette">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Тема и стиль</span>
+        <button type="button" class="set-nav-btn${initialPane === 'pane-appearance' ? ' active' : ''}" data-pane="pane-appearance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Внешний вид</span>
         </button>
-        <button type="button" class="set-nav-btn${initialPane === 'pane-surface' ? ' active' : ''}" data-pane="pane-surface">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/></svg>
-          <span>Фон и материалы</span>
+        <button type="button" class="set-nav-btn${initialPane === 'pane-modules' ? ' active' : ''}" data-pane="pane-modules">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Поиск и сеть</span>
         </button>
-        <button type="button" class="set-nav-btn${initialPane === 'pane-backup' ? ' active' : ''}" data-pane="pane-backup">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Бэкап и клавиши</span>
+        <button type="button" class="set-nav-btn${initialPane === 'pane-hotkeys' ? ' active' : ''}" data-pane="pane-hotkeys">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8"/></svg>
+          <span>Клавиши</span>
         </button>
-        <button type="button" class="set-nav-btn${initialPane === 'pane-updates' ? ' active' : ''}" data-pane="pane-updates">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-          <span>Обновления</span>
+        <button type="button" class="set-nav-btn${initialPane === 'pane-system' ? ' active' : ''}" data-pane="pane-system">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          <span>Система</span>
           <span class="set-nav-dot" aria-hidden="true"${latestUpdateInfo?.hasUpdate ? '' : ' hidden'}></span>
         </button>
       </nav>
 
       <div class="settings-panes">
-        <div class="set-pane${initialPane === 'pane-palette' ? ' active' : ''}" id="pane-palette">
-          <div class="set-section">Тема оформления</div>
+        <div class="set-pane${initialPane === 'pane-appearance' ? ' active' : ''}" id="pane-appearance">
+          <div class="set-section">Тема и стиль</div>
           <div class="theme-gallery">${renderThemeCardsHtml()}</div>
           <div class="host-style-studio">${renderStyleStudioHtml()}</div>
-          <div class="settings-row"><span>Акцентный цвет</span><div class="host-accent"></div></div>
+          <div class="host-accent"></div>
+          <div class="host-surface-alpha"></div>
+          <div class="host-icon-scale"></div>
           <div class="host-theme-palette-opts"></div>
-        </div>
-
-        <div class="set-pane${initialPane === 'pane-surface' ? ' active' : ''}" id="pane-surface">
-          <div class="set-section">Обои и поверхность рабочего стола</div>
+          <div class="set-section">Обои и материалы</div>
           <div class="host-wallpaper-studio"></div>
           <div class="host-theme-surface-opts"></div>
+        </div>
+
+        <div class="set-pane${initialPane === 'pane-modules' ? ' active' : ''}" id="pane-modules">
           <div class="set-section">Плавающий поиск Home Desk</div>
-          <div class="settings-row">
-            <span>Горячая клавиша поверх сайтов</span>
-            <div class="host-launcher-key" style="display:flex;align-items:center;gap:8px">
-              <kbd class="launcher-cur-kbd" style="font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:7px;background:var(--well);border:1px solid var(--border);color:var(--ink)">Alt+T</kbd>
-              <button type="button" class="ghost set-change-launcher-key">Изменить…</button>
-            </div>
-          </div>
+          <div class="settings-row"><span>Тема окна поиска (Alt+T)</span><div class="host-launcher-theme"></div></div>
           <div class="settings-row"><span>Открывать по Enter</span><div class="host-launcher-open"></div></div>
           <div class="settings-row"><span>Поисковик по умолчанию</span><div class="host-launcher-engine"></div></div>
           <div class="settings-row"><span>Живые подсказки поиска</span><div class="host-launcher-sugg"></div></div>
@@ -5287,7 +5910,11 @@ function openSettings(initialPane = 'pane-palette') {
           <div class="settings-row"><span>Метрика в капсуле</span><div class="host-net-metric"></div></div>
         </div>
 
-        <div class="set-pane${initialPane === 'pane-backup' ? ' active' : ''}" id="pane-backup">
+        <div class="set-pane${initialPane === 'pane-hotkeys' ? ' active' : ''}" id="pane-hotkeys">
+          <div class="host-hotkeys-manager"></div>
+        </div>
+
+        <div class="set-pane${initialPane === 'pane-system' ? ' active' : ''}" id="pane-system">
           <div class="set-section">Резервная копия</div>
           <p class="set-note">Все страницы, виджеты, заметки и сниппеты хранятся локально в браузере. Можно сохранить резервную копию в JSON.</p>
           <div class="set-backup">
@@ -5295,28 +5922,15 @@ function openSettings(initialPane = 'pane-palette') {
             <button type="button" class="ghost set-import">Импорт JSON</button>
             <input type="file" class="set-import-file" accept=".json,application/json" hidden>
           </div>
-          <div class="set-section">Горячие клавиши</div>
-          <div class="kbd-list">
-            <div class="kbd-row"><span>Плавающий Zen-поиск (везде)</span><kbd>Alt+T</kbd></div>
-            <div class="kbd-row"><span>Командная палитра (доска)</span><kbd>Ctrl+K</kbd></div>
-            <div class="kbd-row"><span>Авто-выравнивание (Bento)</span><kbd>T</kbd></div>
-            <div class="kbd-row"><span>Zen-режим фокуса</span><kbd>F</kbd></div>
-            <div class="kbd-row"><span>Добавить виджет</span><kbd>N</kbd></div>
-            <div class="kbd-row"><span>Режим сетки</span><kbd>E</kbd></div>
-            <div class="kbd-row"><span>Фокус на поиске</span><kbd>/</kbd></div>
-            <div class="kbd-row"><span>Страница по номеру</span><kbd>1 – 9</kbd></div>
-            <div class="kbd-row"><span>Пред. / След. страница</span><kbd>[ / ]</kbd></div>
-            <div class="kbd-row"><span>Отменить / Повторить</span><kbd>Ctrl+Z / Y</kbd></div>
-            <div class="kbd-row"><span>Шпаргалка клавиш</span><kbd>?</kbd></div>
+          <div class="set-section">Сброс и знакомство</div>
+          <div class="settings-row">
+            <span>Сбросить настройки оформления и клавиш</span>
+            <button type="button" class="ghost set-reset-settings">Сбросить</button>
           </div>
-          <div class="set-section">Знакомство с Home Desk</div>
           <div class="settings-row">
             <span>Приветственный мини-гид</span>
             <button type="button" class="ghost set-open-guide">Открыть гид</button>
           </div>
-        </div>
-
-        <div class="set-pane${initialPane === 'pane-updates' ? ' active' : ''}" id="pane-updates">
           <div class="set-section">Обновления через GitHub</div>
           <div class="host-updates-panel"></div>
         </div>
@@ -5811,37 +6425,335 @@ function openSettings(initialPane = 'pane-palette') {
 
   refreshWpGalleryData().then(renderWallpaperStudio);
 
-  const curAccent = /^#[0-9a-f]{6}$/i.test(s.accent)
-    ? s.accent
-    : (cfg.effectiveStyle?.accent || '#6E5CB4');
-  const accentCtrl = createGlassColor({
-    value: curAccent,
-    onChange: (hex) => { s.accent = hex; applyTheme(); saveOnly(); },
-    onReset: () => {
-      s.accent = '';
-      accentCtrl.setValue(resolveThemeConfig(s).effectiveStyle?.accent || '#6E5CB4');
+  const accentHost = el.querySelector('.host-accent');
+  const buildAccentPicker = () => {
+    if (!accentHost) return { sync: () => {} };
+    const swatchesHtml = ACCENT_SWATCHES.map((sw) => `
+      <button type="button" class="accent-swatch" data-accent-hex="${sw.hex}" title="${esc(sw.name)} (${sw.hex})" aria-label="${esc(sw.name)}" style="--sw:${sw.hex}"></button>
+    `).join('');
+
+    accentHost.innerHTML = `
+      <div class="accent-picker-card">
+        <div class="accent-picker-head">
+          <span class="accent-picker-title">Акцентный цвет</span>
+          <button type="button" class="accent-default-btn" data-accent-default="1">
+            <span class="accent-default-dot" aria-hidden="true"></span>
+            <span>По умолчанию (тема)</span>
+          </button>
+        </div>
+        <div class="accent-swatches-row">
+          ${swatchesHtml}
+          <label class="accent-custom-btn" title="Свой цвет">
+            <input type="color" class="accent-color-input" aria-label="Выбрать произвольный акцентный цвет">
+            <span class="accent-custom-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+            </span>
+            <span class="accent-custom-hex">Свой</span>
+          </label>
+        </div>
+      </div>`;
+
+    const defBtn = accentHost.querySelector('.accent-default-btn');
+    const defDot = accentHost.querySelector('.accent-default-dot');
+    const swBtns = Array.from(accentHost.querySelectorAll('.accent-swatch'));
+    const customLabel = accentHost.querySelector('.accent-custom-btn');
+    const colorInp = accentHost.querySelector('.accent-color-input');
+    const customHexSpan = accentHost.querySelector('.accent-custom-hex');
+
+    const sync = () => {
+      const curCfg = resolveThemeConfig(s);
+      const nativeHex = curCfg.effectiveStyle?.accent || '#6E5CB4';
+      const active = normalizeCustomAccent(s.customAccent);
+      if (defDot) defDot.style.background = nativeHex;
+      if (defBtn) {
+        defBtn.classList.toggle('active', active === null);
+        defBtn.setAttribute('aria-pressed', active === null ? 'true' : 'false');
+      }
+      let matchedSwatch = false;
+      swBtns.forEach((btn) => {
+        const isMatch = active !== null && btn.dataset.accentHex === active;
+        if (isMatch) matchedSwatch = true;
+        btn.classList.toggle('active', isMatch);
+        btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+      });
+      const isCustom = active !== null && !matchedSwatch;
+      if (customLabel) {
+        customLabel.classList.toggle('active', isCustom);
+        customLabel.style.setProperty('--sw', active || nativeHex);
+      }
+      if (colorInp) colorInp.value = active || nativeHex;
+      if (customHexSpan) customHexSpan.textContent = isCustom ? active : 'Свой';
+    };
+
+    defBtn?.addEventListener('click', () => {
+      if (s.customAccent === null) return;
+      s.customAccent = null;
       applyTheme();
+      sync();
       saveOnly();
-    },
-  });
-  el.querySelector('.host-accent').appendChild(accentCtrl);
+    });
+
+    swBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const hex = normalizeCustomAccent(btn.dataset.accentHex);
+        if (!hex) return;
+        s.customAccent = hex;
+        applyAccent(hex);
+        sync();
+        saveOnly();
+      });
+    });
+
+    colorInp?.addEventListener('input', () => {
+      const hex = normalizeCustomAccent(colorInp.value);
+      if (!hex) return;
+      s.customAccent = hex;
+      applyAccent(hex);
+      sync();
+    });
+
+    colorInp?.addEventListener('change', () => {
+      const hex = normalizeCustomAccent(colorInp.value);
+      if (!hex) return;
+      s.customAccent = hex;
+      applyAccent(hex);
+      sync();
+      saveOnly();
+    });
+
+    sync();
+    return { sync };
+  };
+  const accentPickerCtrl = buildAccentPicker();
+
+  const surfaceAlphaHost = el.querySelector('.host-surface-alpha');
+  const buildSurfaceAlphaControls = () => {
+    if (!surfaceAlphaHost) return { sync: () => {} };
+    if (!s.surfaceAlpha || typeof s.surfaceAlpha !== 'object') {
+      s.surfaceAlpha = defaultSurfaceAlpha();
+    } else {
+      s.surfaceAlpha = normalizeSurfaceAlpha(s.surfaceAlpha);
+    }
+
+    const rowsHtml = SURFACE_ALPHA_LAYERS.map((layer) => `
+      <div class="sa-row" data-sa-layer="${layer.key}">
+        <div class="sa-row-top">
+          <span class="sa-layer-name">${esc(layer.label)}</span>
+          <div class="sa-row-right">
+            <span class="sa-val-badge" data-sa-val="${layer.key}">Авто</span>
+            <button type="button" class="sa-reset-btn" data-sa-reset="${layer.key}" title="Вернуть прозрачность активной темы">Авто / По теме</button>
+          </div>
+        </div>
+        <div class="ui-slider sa-slider" data-sa-slider="${layer.key}">
+          <input type="range" min="${SURFACE_ALPHA_MIN_PCT}" max="${SURFACE_ALPHA_MAX_PCT}" step="1" value="85" aria-label="${esc(layer.label)} — прозрачность">
+        </div>
+      </div>
+    `).join('');
+
+    surfaceAlphaHost.innerHTML = `
+      <div class="surface-alpha-card">
+        <div class="sa-card-head">
+          <span class="sa-card-title">Прозрачность поверхностей</span>
+          <button type="button" class="sa-reset-all-btn" data-sa-reset-all="1">Сбросить все</button>
+        </div>
+        <div class="sa-rows">${rowsHtml}</div>
+      </div>`;
+
+    const resetAllBtn = surfaceAlphaHost.querySelector('.sa-reset-all-btn');
+    const rowCtrls = SURFACE_ALPHA_LAYERS.map((layer) => {
+      const row = surfaceAlphaHost.querySelector(`.sa-row[data-sa-layer="${layer.key}"]`);
+      const badge = row?.querySelector('.sa-val-badge');
+      const resetBtn = row?.querySelector('.sa-reset-btn');
+      const sliderWrap = row?.querySelector('.sa-slider');
+      const inp = sliderWrap?.querySelector('input[type="range"]');
+      return { layer, row, badge, resetBtn, sliderWrap, inp };
+    });
+
+    const syncSliderFill = (wrap, pctVal) => {
+      if (!wrap) return;
+      const pct = ((pctVal - SURFACE_ALPHA_MIN_PCT) / (SURFACE_ALPHA_MAX_PCT - SURFACE_ALPHA_MIN_PCT)) * 100;
+      wrap.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    };
+
+    const sync = () => {
+      const curCfg = resolveThemeConfig(s);
+      s.surfaceAlpha = normalizeSurfaceAlpha(s.surfaceAlpha);
+      const anyOverride = hasAnySurfaceAlphaOverride(s.surfaceAlpha);
+      if (resetAllBtn) {
+        resetAllBtn.disabled = !anyOverride;
+        resetAllBtn.classList.toggle('is-active', anyOverride);
+      }
+
+      for (const ctrl of rowCtrls) {
+        const val = s.surfaceAlpha[ctrl.layer.key];
+        const isAuto = val === null;
+        const nativePct = getNativeLayerAlphaPct(curCfg.themeId, curCfg.palette, ctrl.layer.key);
+        const displayPct = isAuto ? nativePct : Math.round(val * 100);
+
+        if (ctrl.inp) ctrl.inp.value = String(displayPct);
+        syncSliderFill(ctrl.sliderWrap, displayPct);
+        if (ctrl.badge) {
+          ctrl.badge.textContent = isAuto ? `По теме · ${nativePct}%` : `${displayPct}%`;
+          ctrl.badge.classList.toggle('is-custom', !isAuto);
+        }
+        if (ctrl.resetBtn) {
+          ctrl.resetBtn.classList.toggle('active', isAuto);
+          ctrl.resetBtn.setAttribute('aria-pressed', isAuto ? 'true' : 'false');
+        }
+      }
+    };
+
+    for (const ctrl of rowCtrls) {
+      ctrl.inp?.addEventListener('input', () => {
+        const pct = Number(ctrl.inp.value);
+        const normVal = normalizeAlphaValue(pct);
+        s.surfaceAlpha[ctrl.layer.key] = normVal;
+        applySurfaceAlpha(app, s.surfaceAlpha);
+        syncSliderFill(ctrl.sliderWrap, Math.round((normVal ?? 1) * 100));
+        if (ctrl.badge) {
+          ctrl.badge.textContent = `${Math.round((normVal ?? 1) * 100)}%`;
+          ctrl.badge.classList.add('is-custom');
+        }
+        if (ctrl.resetBtn) {
+          ctrl.resetBtn.classList.remove('active');
+          ctrl.resetBtn.setAttribute('aria-pressed', 'false');
+        }
+        if (resetAllBtn) {
+          resetAllBtn.disabled = false;
+          resetAllBtn.classList.add('is-active');
+        }
+      });
+
+      ctrl.inp?.addEventListener('change', () => {
+        const normVal = normalizeAlphaValue(Number(ctrl.inp.value));
+        s.surfaceAlpha[ctrl.layer.key] = normVal;
+        applySurfaceAlpha(app, s.surfaceAlpha);
+        sync();
+        saveOnly();
+      });
+
+      ctrl.resetBtn?.addEventListener('click', () => {
+        if (s.surfaceAlpha[ctrl.layer.key] === null) return;
+        s.surfaceAlpha[ctrl.layer.key] = null;
+        applySurfaceAlpha(app, s.surfaceAlpha);
+        sync();
+        saveOnly();
+      });
+    }
+
+    resetAllBtn?.addEventListener('click', () => {
+      if (!hasAnySurfaceAlphaOverride(s.surfaceAlpha)) return;
+      s.surfaceAlpha = defaultSurfaceAlpha();
+      applySurfaceAlpha(app, s.surfaceAlpha);
+      sync();
+      saveOnly();
+    });
+
+    sync();
+    return { sync };
+  };
+  const surfaceAlphaCtrl = buildSurfaceAlphaControls();
+
+  const iconScaleHost = el.querySelector('.host-icon-scale');
+  const buildIconScaleControls = () => {
+    if (!iconScaleHost) return { sync: () => {} };
+    s.iconScale = normalizeIconScale(s.iconScale);
+
+    iconScaleHost.innerHTML = `
+      <div class="surface-alpha-card icon-scale-card">
+        <div class="sa-card-head">
+          <span class="sa-card-title">Масштаб иконок в виджетах</span>
+          <div class="sa-row-right">
+            <span class="sa-val-badge" data-is-val="1">100% · По теме</span>
+            <button type="button" class="sa-reset-btn" data-is-reset="1" title="Вернуть масштаб по умолчанию (100%)">Сброс · 100%</button>
+          </div>
+        </div>
+        <div class="ui-slider sa-slider is-slider">
+          <input type="range" min="${ICON_SCALE_MIN}" max="${ICON_SCALE_MAX}" step="${ICON_SCALE_STEP}" value="${ICON_SCALE_DEFAULT}" aria-label="Глобальный масштаб иконок в виджетах">
+        </div>
+        <div class="is-meta-row">
+          <span class="is-ticks"><span>75%</span><span>100%</span><span>140%</span></span>
+          <span class="is-hint">Локальный размер в Папке ссылок имеет приоритет</span>
+        </div>
+      </div>`;
+
+    const badge = iconScaleHost.querySelector('[data-is-val="1"]');
+    const resetBtn = iconScaleHost.querySelector('[data-is-reset="1"]');
+    const sliderWrap = iconScaleHost.querySelector('.is-slider');
+    const inp = sliderWrap?.querySelector('input[type="range"]');
+
+    const syncSliderFill = (val) => {
+      if (!sliderWrap) return;
+      const pct = ((val - ICON_SCALE_MIN) / (ICON_SCALE_MAX - ICON_SCALE_MIN)) * 100;
+      sliderWrap.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    };
+
+    const applyLive = (rawVal) => {
+      const norm = normalizeIconScale(rawVal);
+      s.iconScale = norm;
+      applyIconScale(app, norm);
+      document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
+      const eff = norm === null ? ICON_SCALE_DEFAULT : norm;
+      if (inp) inp.value = String(eff);
+      syncSliderFill(eff);
+      if (badge) {
+        badge.textContent = formatIconScaleBadge(norm);
+        badge.classList.toggle('is-custom', norm !== null);
+      }
+      if (resetBtn) {
+        const isDefault = norm === null;
+        resetBtn.classList.toggle('active', isDefault);
+        resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
+      }
+    };
+
+    const sync = () => {
+      s.iconScale = normalizeIconScale(s.iconScale);
+      const eff = s.iconScale === null ? ICON_SCALE_DEFAULT : s.iconScale;
+      if (inp) inp.value = String(eff);
+      syncSliderFill(eff);
+      if (badge) {
+        badge.textContent = formatIconScaleBadge(s.iconScale);
+        badge.classList.toggle('is-custom', s.iconScale !== null);
+      }
+      if (resetBtn) {
+        const isDefault = s.iconScale === null;
+        resetBtn.classList.toggle('active', isDefault);
+        resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
+      }
+    };
+
+    inp?.addEventListener('input', () => {
+      applyLive(Number(inp.value));
+    });
+    inp?.addEventListener('change', () => {
+      applyLive(Number(inp.value));
+      saveOnly();
+    });
+    resetBtn?.addEventListener('click', () => {
+      if (s.iconScale === null) return;
+      applyLive(null);
+      saveOnly();
+    });
+
+    sync();
+    return { sync };
+  };
+  const iconScaleCtrl = buildIconScaleControls();
 
   // Home Desk Quick Search settings controls
-  const curKbdEl = el.querySelector('.launcher-cur-kbd');
-  if (curKbdEl && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-    chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_GET_SHORTCUT' }, (r) => {
-      if (!chrome.runtime.lastError && r?.shortcut) curKbdEl.textContent = r.shortcut;
-    });
-  }
-  el.querySelector('.set-change-launcher-key')?.addEventListener('click', () => {
-    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-      chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_OPEN_SHORTCUTS_PAGE' });
-    }
-  });
+  el.querySelector('.host-launcher-theme')?.appendChild(createGlassSelect({
+    value: isValidLauncherTheme(s.launcherTheme) ? s.launcherTheme : 'sync',
+    options: getLauncherThemeOptions(),
+    onChange: (val) => {
+      s.launcherTheme = isValidLauncherTheme(val) ? val : 'sync';
+      saveOnly();
+    },
+  }));
   el.querySelector('.host-launcher-open')?.appendChild(createGlassSelect({
     value: s.launcherOpenIn === 'current' ? 'current' : 'newtab',
     options: [
-      { value: 'newtab', label: 'В новой вкладке (как в Zen)' },
+      { value: 'newtab', label: 'В новой вкладке' },
       { value: 'current', label: 'В текущей вкладке' },
     ],
     onChange: (val) => {
@@ -5910,9 +6822,7 @@ function openSettings(initialPane = 'pane-palette') {
         </div>
         <div class="settings-row"><span>Боковой док времени суток</span><div class="host-gta-dock"></div></div>`;
       surfHost.innerHTML = `
-        <div class="set-section">Параметры GTA VI HUD</div>
-        <div class="settings-row"><span>Боковой переключатель времени</span><div class="host-gta-dock-surf"></div></div>
-        <p class="set-note">В режиме «Авто» обои и палитра переключаются по часам: 06:00–16:59 День, 17:00–20:59 Вечер, 21:00–05:59 Ночь.</p>`;
+        <p class="set-note">В режиме «Авто» обои и палитра GTA VI переключаются по часам: 06:00–16:59 День, 17:00–20:59 Вечер, 21:00–05:59 Ночь.</p>`;
 
       const blurVal = palHost.querySelector('.val-gta-blur');
       palHost.querySelector('.host-gta-blur')?.appendChild(createGlassSlider({
@@ -5920,23 +6830,10 @@ function openSettings(initialPane = 'pane-palette') {
         onInput: (v) => { s.gtaBlur = v; if (blurVal) blurVal.textContent = `${v}px`; applyTheme(); saveOnly(); },
       }));
 
-      const dockSwitches = [];
-      const syncDockSwitches = (checked) => {
-        dockSwitches.forEach((sw) => {
-          const inp = sw.querySelector('input[type="checkbox"]');
-          if (inp && inp.checked !== checked) inp.checked = checked;
-        });
-      };
-      const bindDockSwitch = (root, sel) => {
-        const sw = createGlassSwitch({
-          checked: s.gtaDock !== false,
-          onChange: (v) => { s.gtaDock = v; syncDockSwitches(v); renderGtaTimeDock(); saveOnly(); },
-        });
-        dockSwitches.push(sw);
-        root.querySelector(sel)?.appendChild(sw);
-      };
-      bindDockSwitch(palHost, '.host-gta-dock');
-      bindDockSwitch(surfHost, '.host-gta-dock-surf');
+      palHost.querySelector('.host-gta-dock')?.appendChild(createGlassSwitch({
+        checked: s.gtaDock !== false,
+        onChange: (v) => { s.gtaDock = v; renderGtaTimeDock(); saveOnly(); },
+      }));
     } else {
       palHost.innerHTML = `
         <div class="settings-row slider-row">
@@ -6016,10 +6913,9 @@ function openSettings(initialPane = 'pane-palette') {
       styleStudioHost.innerHTML = renderStyleStudioHtml();
     }
 
-    const nextAccent = /^#[0-9a-f]{6}$/i.test(s.accent)
-      ? s.accent
-      : (curCfg.effectiveStyle?.accent || '#6E5CB4');
-    accentCtrl.setValue(nextAccent);
+    accentPickerCtrl.sync();
+    surfaceAlphaCtrl.sync();
+    iconScaleCtrl.sync();
 
     renderWallpaperStudio();
 
@@ -6034,7 +6930,6 @@ function openSettings(initialPane = 'pane-palette') {
       if (!THEMES[nextTheme] || resolveThemeConfig(s).themeId === nextTheme) return;
       withInstantThemeSwitch(() => {
         s.theme = nextTheme;
-        s.accent = ''; // reset custom accent override so new theme's native accent shines
         applyTheme();
         applyBackground();
         syncThemeUI();
@@ -6060,6 +6955,255 @@ function openSettings(initialPane = 'pane-palette') {
   });
 
   renderWallpaperStudio();
+
+  // ---------- Full Hotkey Manager (2.2) ----------
+  const hkHost = el.querySelector('.host-hotkeys-manager');
+  if (typeof s.hotkeysEnabled !== 'boolean') s.hotkeysEnabled = true;
+  if (!s.hotkeys || typeof s.hotkeys !== 'object') s.hotkeys = normalizeHotkeys(null);
+
+  let recordingActionId = null;
+  let pendingConflict = null; // { targetId, combo, conflict }
+  let chromeShortcutVal = cachedChromeLauncherShortcut || 'Alt+T';
+
+  const stopRecording = () => {
+    if (recordingActionId !== null) {
+      recordingActionId = null;
+      isRecordingHotkey = false;
+      document.removeEventListener('keydown', onRecordKeyDown, true);
+    }
+  };
+  back._cleanupHotkeyRecorder = stopRecording;
+
+  const onRecordKeyDown = (e) => {
+    if (!recordingActionId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+
+    const res = comboFromKeyEvent(e);
+    if (res === null) return; // modifier-only press, keep waiting
+    if (res === 'CANCEL') {
+      pendingConflict = null;
+      stopRecording();
+      renderHotkeysPane();
+      return;
+    }
+    if (res === 'INVALID') {
+      toast('Эта клавиша не поддерживается');
+      return;
+    }
+
+    const targetId = recordingActionId;
+    stopRecording();
+
+    const conflict = findHotkeyConflict(res, targetId, s.hotkeys, chromeShortcutVal);
+    if (conflict) {
+      pendingConflict = { targetId, combo: res, conflict };
+      renderHotkeysPane();
+      return;
+    }
+
+    pendingConflict = null;
+    s.hotkeys[targetId] = res;
+    syncHotkeyTooltips();
+    saveOnly();
+    renderHotkeysPane();
+  };
+
+  const startRecording = (actionId) => {
+    if (recordingActionId === actionId) {
+      stopRecording();
+      renderHotkeysPane();
+      return;
+    }
+    stopRecording();
+    pendingConflict = null;
+    recordingActionId = actionId;
+    isRecordingHotkey = true;
+    document.addEventListener('keydown', onRecordKeyDown, true);
+    renderHotkeysPane();
+  };
+
+  const clearSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+  const renderHotkeysPane = () => {
+    if (!hkHost) return;
+    const enabled = s.hotkeysEnabled !== false;
+    const customized = hasCustomHotkeys(s.hotkeys);
+
+    hkHost.innerHTML = `
+      <div class="settings-row hk-master-row">
+        <div class="hk-master-copy">
+          <strong>Включить горячие клавиши</strong>
+          <span>${enabled ? 'Перехват сочетаний активен на доске и поверх сайтов' : 'Все горячие клавиши Home Desk полностью отключены'}</span>
+        </div>
+        <div class="host-hk-master"></div>
+      </div>
+
+      <div class="hk-section-head">
+        <div class="set-section">Действия на доске</div>
+        <button type="button" class="ghost hk-reset-all"${customized ? '' : ' disabled'}>Сбросить по умолчанию</button>
+      </div>
+
+      <div class="hk-list${enabled ? '' : ' is-disabled'}">
+        ${HOTKEY_ACTIONS.map((act) => {
+          const combo = s.hotkeys[act.id] || '';
+          const isRec = recordingActionId === act.id;
+          const isConf = pendingConflict && pendingConflict.targetId === act.id;
+          const formatted = combo ? formatCombo(combo) : '';
+          const btnText = isRec ? 'Нажмите клавишу…' : (formatted || 'Не назначено');
+          return `
+            <div class="hk-item${isRec ? ' is-recording' : ''}${isConf ? ' has-conflict' : ''}" data-action-id="${esc(act.id)}">
+              <div class="hk-row-main">
+                <span class="hk-label">${esc(act.label)}</span>
+                <div class="hk-controls">
+                  <button type="button" class="hk-bind-btn${isRec ? ' is-recording' : ''}${!combo && !isRec ? ' is-empty' : ''}" data-record="${esc(act.id)}" title="${isRec ? 'Нажмите Esc для отмены' : 'Нажмите, чтобы задать клавишу'}">
+                    <span>${esc(btnText)}</span>
+                    ${isRec ? '<span class="hk-esc-hint">Esc</span>' : ''}
+                  </button>
+                  <button type="button" class="hk-clear-btn" data-clear="${esc(act.id)}" title="Очистить клавишу" aria-label="Очистить клавишу"${combo ? '' : ' hidden'}>${clearSvg}</button>
+                </div>
+              </div>
+              ${isConf ? `
+                <div class="hk-conflict-bar" role="alert">
+                  <span class="hk-conflict-msg">
+                    <strong>${esc(formatCombo(pendingConflict.combo))}</strong> уже занято: «${esc(pendingConflict.conflict.label)}»
+                  </span>
+                  <div class="hk-conflict-actions">
+                    ${pendingConflict.conflict.type === 'action' ? '<button type="button" class="hk-conf-btn primary" data-conflict-replace>Заменить</button>' : ''}
+                    <button type="button" class="hk-conf-btn" data-conflict-cancel>Отмена</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div class="set-section">Поверх любых сайтов (Chrome)</div>
+      <div class="hk-list${enabled ? '' : ' is-disabled'}">
+        <div class="hk-item">
+          <div class="hk-row-main">
+            <div class="hk-chrome-copy">
+              <span class="hk-label">Быстрый поиск поверх сайтов</span>
+              <span class="hk-sub">Назначается в браузере${enabled ? '' : ' · сейчас заглушён тумблером'}</span>
+            </div>
+            <div class="hk-controls">
+              <kbd class="hk-static-kbd">${esc(chromeShortcutVal)}</kbd>
+              <button type="button" class="ghost hk-chrome-btn">В Chrome…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hk-footnote">
+        <span>Также работают <kbd>1–9</kbd> и <kbd>Alt+←/→</kbd> для страниц. В полях ввода хоткеи автоматически игнорируются.</span>
+      </div>`;
+
+    hkHost.querySelector('.host-hk-master')?.appendChild(createGlassSwitch({
+      checked: enabled,
+      label: 'Включить горячие клавиши',
+      onChange: (v) => {
+        s.hotkeysEnabled = Boolean(v);
+        stopRecording();
+        pendingConflict = null;
+        syncHotkeyTooltips();
+        saveOnly();
+        renderHotkeysPane();
+        toast(v ? 'Горячие клавиши включены' : 'Горячие клавиши отключены');
+      },
+    }));
+
+    hkHost.querySelector('.hk-reset-all')?.addEventListener('click', () => {
+      stopRecording();
+      pendingConflict = null;
+      s.hotkeys = { ...DEFAULT_HOTKEYS };
+      syncHotkeyTooltips();
+      saveOnly();
+      renderHotkeysPane();
+      toast('Горячие клавиши сброшены по умолчанию');
+    });
+
+    hkHost.querySelectorAll('[data-record]').forEach((btn) => {
+      btn.addEventListener('click', () => startRecording(btn.dataset.record));
+    });
+
+    hkHost.querySelectorAll('[data-clear]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.clear;
+        if (recordingActionId === id) stopRecording();
+        if (pendingConflict?.targetId === id) pendingConflict = null;
+        s.hotkeys[id] = '';
+        syncHotkeyTooltips();
+        saveOnly();
+        renderHotkeysPane();
+      });
+    });
+
+    hkHost.querySelector('[data-conflict-replace]')?.addEventListener('click', () => {
+      if (!pendingConflict || pendingConflict.conflict.type !== 'action') return;
+      const { targetId, combo, conflict } = pendingConflict;
+      s.hotkeys[conflict.id] = '';
+      s.hotkeys[targetId] = combo;
+      pendingConflict = null;
+      syncHotkeyTooltips();
+      saveOnly();
+      renderHotkeysPane();
+      toast(`Назначено ${formatCombo(combo)} (прежняя привязка очищена)`);
+    });
+
+    hkHost.querySelector('[data-conflict-cancel]')?.addEventListener('click', () => {
+      pendingConflict = null;
+      renderHotkeysPane();
+    });
+
+    hkHost.querySelector('.hk-chrome-btn')?.addEventListener('click', () => {
+      if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+        chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_OPEN_SHORTCUTS_PAGE' });
+      }
+    });
+  };
+
+  renderHotkeysPane();
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    chrome.runtime.sendMessage({ type: 'HD_LAUNCHER_GET_SHORTCUT' }, (r) => {
+      if (!chrome.runtime.lastError && r?.shortcut) {
+        chromeShortcutVal = r.shortcut;
+        cachedChromeLauncherShortcut = r.shortcut;
+        renderHotkeysPane();
+      }
+    });
+  }
+
+  // Stop hotkey recording when switching away from pane-hotkeys
+  el.querySelectorAll('.set-nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.pane !== 'pane-hotkeys' && recordingActionId) {
+        stopRecording();
+        renderHotkeysPane();
+      }
+    });
+  });
+
+  el.querySelector('.set-reset-settings')?.addEventListener('click', () => {
+    openConfirm(
+      'Сбросить настройки',
+      'Вернуть тему, обои, модули и горячие клавиши к значениям по умолчанию? Страницы и виджеты сохранятся.',
+      'Сбросить',
+      () => {
+        pushUndo();
+        state.settings = defaultSettings();
+        applyTheme();
+        applyBackground();
+        netBadgeCtrl?.sync();
+        syncHotkeyTooltips();
+        render();
+        saveOnly();
+        closeSettings();
+        toast('Настройки сброшены по умолчанию');
+      },
+    );
+  });
 
   el.querySelector('.settings-close').onclick = closeSettings;
   back.addEventListener('pointerdown', (e) => { if (e.target === back) closeSettings(); });
@@ -6124,6 +7268,7 @@ function openSettings(initialPane = 'pane-palette') {
           state = normalizeState(candidate);
           await persistStateNow();
           closeSettings();
+          syncHotkeyTooltips();
           render();
           toast('Конфиг восстановлен');
         } catch (_) {
@@ -6446,23 +7591,7 @@ function openSettings(initialPane = 'pane-palette') {
 }
 
 // ---------- Global Events ----------
-document.addEventListener('keydown', (e) => {
-  if (isTyping(e.target)) return;
-  const mod = e.ctrlKey || e.metaKey;
-  if (mod && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
-  if (mod && !e.altKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if (!isSidePanel && !mod && !e.altKey && (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т')) { e.preventDefault(); openWidgetPicker(); return; }
-  if (!isSidePanel && !mod && !e.altKey && (e.key === 'e' || e.key === 'E' || e.key === 'у' || e.key === 'У')) {
-    e.preventDefault(); editing = !editing; if (editing) ensurePositions(activePage); render(); saveOnly(); return;
-  }
-  if (e.key === 'Escape') {
-    closeUiPopovers();
-    if (closeDialog()) return;
-    if (expandEl) { closeExpandModal(); return; }
-    closeMenu();
-    closeSettings();
-  }
-});
+// Unified keyboard dispatcher is mounted below after v6 controllers initialize.
 
 document.addEventListener('pointerdown', (e) => {
   if (menuEl && !menuEl.contains(e.target)) closeMenu();
@@ -6684,6 +7813,7 @@ async function syncFromExternalStorage() {
     if (nextJson === lastSavedJson) return;
     state = normalized;
     lastSavedJson = nextJson;
+    syncHotkeyTooltips();
     render();
     netBadgeCtrl?.sync();
     if (settingsEl && typeof settingsEl._syncThemeUI === 'function') {
@@ -6731,6 +7861,7 @@ window.addEventListener('beforeunload', flushSave);
     state.pages[0].items = centerItemsOnGrid(createStarterItems(gridCols), gridCols);
   }
   lastSavedJson = JSON.stringify(stateForSave());
+  syncHotkeyTooltips();
   netBadgeCtrl = initNetBadge({
     host: netBadgeHost,
     getSettings: () => state?.settings,
@@ -6795,11 +7926,14 @@ function moveItemToPage(item, targetPageId) {
 
 function quickResizeItem(item, szKey) {
   if (!activePage || !item) return;
-  const def = defOf(item.type);
-  const preset = szKey === 'auto' ? def.span : SPAN[szKey];
-  if (!preset) return;
+  const presets = getWidgetSizePresets(item.type, gridCols, maxRows);
+  const opt = presets.find((p) => p.key === szKey);
+  if (!opt) return;
   pushUndo();
-  item.span = [preset[0], preset[1]];
+  item.span = [opt.span[0], opt.span[1]];
+  item.sizeMode = opt.key;
+  delete item.size;
+  delete item.spanWant;
   fixItemSpan(item, gridCols, maxRows);
   if (Array.isArray(item.pos)) {
     item.pos = resolveDrop(item.pos, item);
@@ -6972,7 +8106,8 @@ const v6Api = {
   duplicatePage: (page) => duplicatePage(page),
   reorderPage: (pageId, delta) => reorderPage(pageId, delta),
   deletePage: (page) => deletePage(page),
-  openShortcutsHelp: () => openShortcutsModal(),
+  openShortcutsHelp: () => openShortcutsHelpModal(),
+  getHotkeyLabel: (id) => (state?.settings?.hotkeysEnabled === false ? '' : getHotkeyLabel(id)),
   openCommandPalette: () => cmdkCtrl.open(),
   switchPage: (pid) => {
     if (!state.pages.some((p) => p.id === pid)) return;
@@ -7026,6 +8161,28 @@ const v6Api = {
     commit();
   }),
   addFolderBookmark: (item) => addBookmark(item),
+  setFolderLayout: (item, patch) => {
+    if (!item || item.type !== 'minifolder' || !patch) return;
+    pushUndo();
+    Object.assign(item, patch);
+    saveOnly();
+    const card = board.querySelector(`.card[data-id="${item.id}"]`);
+    const marksEl = card?.querySelector('.minifolder-marks');
+    if (marksEl && typeof card._syncMfGrid === 'function') {
+      marksEl.classList.add('mf-resizing');
+      card._syncMfGrid();
+      clearTimeout(card._mfResizeTmr);
+      card._mfResizeTmr = setTimeout(() => marksEl.classList.remove('mf-resizing'), 220);
+    } else {
+      rerenderCard(item);
+    }
+    if (patch.iconSize) {
+      const names = { auto: 'Авто', s: 'S', m: 'M', l: 'L', xl: 'XL' };
+      toast(`Размер иконок: ${names[patch.iconSize] || patch.iconSize}`);
+    } else if (typeof patch.hideLabels === 'boolean') {
+      toast(patch.hideLabels ? 'Подписи скрыты' : 'Подписи показаны');
+    }
+  },
   duplicateItem: (item) => duplicateItem(item),
   moveItemToPage: (item, pid) => moveItemToPage(item, pid),
   quickResizeItem: (item, sz) => quickResizeItem(item, sz),
@@ -7056,16 +8213,18 @@ document.getElementById('tidyBtn')?.addEventListener('click', (e) => {
   autoTidyBoard();
 });
 
-board?.addEventListener('contextmenu', (e) => {
-  if (e.target.closest('.card') || isTyping(e.target)) return;
+(boardWrap || board)?.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('.card') || isEditableContextTarget(e.target)) return;
   e.preventDefault();
+  blurActiveEditable();
   closeMenu();
   const cellPos = gridCellFromClientPoint(e.clientX, e.clientY);
   smartCtx.openForBoard(e.clientX, e.clientY, cellPos);
 });
 
-// Show subtle 1-9 page index hints on tabs while holding Alt
+// Show subtle 1-9 page index hints on tabs while holding Alt (respects global hotkeys toggle)
 document.addEventListener('keydown', (e) => {
+  if (state?.settings?.hotkeysEnabled === false || isRecordingHotkey) return;
   if (e.key === 'Alt' && !isTyping(e.target) && !zenCtrl.isActive()) {
     body.classList.add('show-nav-hints');
   }
@@ -7075,59 +8234,114 @@ document.addEventListener('keyup', (e) => {
 });
 window.addEventListener('blur', () => body.classList.remove('show-nav-hints'));
 
+// Unified Global Hotkey Dispatcher (2.2)
 document.addEventListener('keydown', (e) => {
+  if (isRecordingHotkey) return;
+
+  // Universal Escape dismissal (works even when custom hotkeys are disabled)
+  if (e.key === 'Escape') {
+    if (cmdkCtrl.isOpen()) { cmdkCtrl.close(); return; }
+    if (zenCtrl.isActive() && !isTyping(e.target)) { zenCtrl.setActive(false); return; }
+    smartCtx.close();
+    if (!isTyping(e.target)) {
+      closeUiPopovers();
+      if (closeDialog()) return;
+      if (expandEl) { closeExpandModal(); return; }
+      closeMenu();
+      closeSettings();
+    }
+    return;
+  }
+
+  // Strictly ignore all custom hotkeys while typing in input / textarea / contenteditable / select
+  if (isTyping(e.target)) return;
+
+  // Global master toggle silences every custom shortcut on the board
+  if (state?.settings?.hotkeysEnabled === false) return;
+
+  const hk = getHotkeysMap();
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && !e.altKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'л')) {
+
+  if (cmdkCtrl.isOpen()) {
+    if (matchesCombo(e, hk.commandPalette)) {
+      e.preventDefault();
+      cmdkCtrl.close();
+    }
+    return;
+  }
+
+  if (matchesCombo(e, hk.commandPalette)) {
     e.preventDefault();
     cmdkCtrl.open();
     return;
   }
-  if (e.key === 'Escape') {
-    if (cmdkCtrl.isOpen()) { cmdkCtrl.close(); return; }
-    if (zenCtrl.isActive()) { zenCtrl.setActive(false); return; }
-    smartCtx.close();
-    return;
-  }
-  if (isTyping(e.target) || cmdkCtrl.isOpen()) return;
-
-  // Alt + Left / Right for quick page navigation
-  if (e.altKey && !mod && !zenCtrl.isActive()) {
-    if (e.key === 'ArrowLeft') { e.preventDefault(); switchPageByDelta(-1); return; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); switchPageByDelta(1); return; }
-  }
-
-  if (!isSidePanel && !mod && !e.altKey && (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А')) {
+  if (!isSidePanel && matchesCombo(e, hk.focusMode)) {
     e.preventDefault();
     zenCtrl.toggle();
     return;
   }
-  if (!isSidePanel && !mod && !e.altKey && !zenCtrl.isActive() && (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е')) {
+  if (matchesCombo(e, hk.shortcutsHelp)) {
+    e.preventDefault();
+    openShortcutsHelpModal();
+    return;
+  }
+  if (matchesCombo(e, hk.undo)) {
+    e.preventDefault();
+    undo();
+    return;
+  }
+  if (matchesCombo(e, hk.redo) || (mod && !e.altKey && e.shiftKey && e.code === 'KeyZ' && !Object.values(hk).includes('Mod+Shift+KeyZ'))) {
+    e.preventDefault();
+    redo();
+    return;
+  }
+
+  // Remaining board-level shortcuts stay inactive inside Focus Mode
+  if (zenCtrl.isActive()) return;
+
+  if (!isSidePanel && matchesCombo(e, hk.addWidget)) {
+    e.preventDefault();
+    openWidgetPicker();
+    return;
+  }
+  if (!isSidePanel && matchesCombo(e, hk.editGrid)) {
+    e.preventDefault();
+    editing = !editing;
+    if (editing) ensurePositions(activePage);
+    render();
+    saveOnly();
+    return;
+  }
+  if (!isSidePanel && matchesCombo(e, hk.autoTidy)) {
     e.preventDefault();
     autoTidyBoard();
     return;
   }
-  if (!mod && !e.altKey && !zenCtrl.isActive() && e.key === '/') {
+  if (matchesCombo(e, hk.focusSearch)) {
     e.preventDefault();
     focusSearchWidgetOrCmdk();
     return;
   }
-  if (!mod && !e.altKey && !zenCtrl.isActive() && (e.key === '[' || e.key === 'х' || e.key === 'Х')) {
+  if (matchesCombo(e, hk.prevPage)) {
     e.preventDefault();
     switchPageByDelta(-1);
     return;
   }
-  if (!mod && !e.altKey && !zenCtrl.isActive() && (e.key === ']' || e.key === 'ъ' || e.key === 'Ъ')) {
+  if (matchesCombo(e, hk.nextPage)) {
     e.preventDefault();
     switchPageByDelta(1);
     return;
   }
-  if (!mod && !e.altKey && (e.key === '?' || (e.shiftKey && e.key === '/'))) {
-    e.preventDefault();
-    openShortcutsModal();
-    return;
+
+  // Alt + Left / Right for quick page navigation
+  if (e.altKey && !mod && !e.shiftKey) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); switchPageByDelta(-1); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); switchPageByDelta(1); return; }
   }
-  if (!mod && !e.altKey && /^[1-9]$/.test(e.key) && !zenCtrl.isActive()) {
-    const idx = Number(e.key) - 1;
+
+  // 1-9 direct page switcher
+  if (!mod && !e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+    const idx = Number(e.code.slice(5)) - 1;
     const targetPage = state?.pages?.[idx];
     if (targetPage && targetPage.id !== state.activePageId) {
       e.preventDefault();
@@ -7135,5 +8349,12 @@ document.addEventListener('keydown', (e) => {
       render();
       saveOnly();
     }
+  }
+});
+
+window.addEventListener('hd:launcher-theme-changed', (ev) => {
+  const nextVal = ev?.detail?.launcherTheme;
+  if (state?.settings && isValidLauncherTheme(nextVal)) {
+    state.settings.launcherTheme = nextVal;
   }
 });

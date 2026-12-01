@@ -10,13 +10,7 @@ setlocal enabledelayedexpansion
 :: =========================================================================
 
 :: Укажи свой репозиторий в формате "username/repo":
-set "GITHUB_REPO="
-
-if "%GITHUB_REPO%"=="" (
-  echo.
-  echo [!] В скрипте ещё не указан GitHub-репозиторий.
-  set /p "GITHUB_REPO=Введи репозиторий (например, username/home-desk): "
-)
+set "GITHUB_REPO=kotkotic/home-desk"
 
 if "%GITHUB_REPO%"=="" (
   echo [Ошибка] Репозиторий не указан. Выход.

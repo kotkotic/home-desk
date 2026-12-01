@@ -14,16 +14,57 @@ const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() +
 // =========================================================================
 // 1. WEATHER (Open-Meteo live API + Premium Glass City Modal + hover-expand)
 // =========================================================================
-const POPULAR_CITIES = [
-  { name: 'New York', admin1: 'New York', country: 'USA', latitude: 40.7128, longitude: -74.0060 },
-  { name: 'London', admin1: 'England', country: 'United Kingdom', latitude: 51.5072, longitude: -0.1276 },
-  { name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', latitude: 35.6762, longitude: 139.6503 },
-  { name: 'Paris', admin1: 'Île-de-France', country: 'France', latitude: 48.8566, longitude: 2.3522 },
-  { name: 'Berlin', admin1: 'Berlin', country: 'Germany', latitude: 52.5200, longitude: 13.4050 },
-  { name: 'Dubai', admin1: 'Dubai', country: 'UAE', latitude: 25.2048, longitude: 55.2708 },
-  { name: 'Москва', admin1: 'Москва', country: 'Россия', latitude: 55.7558, longitude: 37.6173 },
-  { name: 'Санкт-Петербург', admin1: 'Санкт-Петербург', country: 'Россия', latitude: 59.9343, longitude: 30.3351 },
+export const POPULAR_CITIES = [
+  { name: 'Москва', admin1: 'Москва', country: 'Россия', latitude: 55.7558, longitude: 37.6173, timezone: 'Europe/Moscow' },
+  { name: 'Санкт-Петербург', admin1: 'Санкт-Петербург', country: 'Россия', latitude: 59.9343, longitude: 30.3351, timezone: 'Europe/Moscow' },
+  { name: 'New York', admin1: 'New York', country: 'USA', latitude: 40.7128, longitude: -74.0060, timezone: 'America/New_York' },
+  { name: 'London', admin1: 'England', country: 'United Kingdom', latitude: 51.5072, longitude: -0.1276, timezone: 'Europe/London' },
+  { name: 'Tokyo', admin1: 'Tokyo', country: 'Japan', latitude: 35.6762, longitude: 139.6503, timezone: 'Asia/Tokyo' },
+  { name: 'Paris', admin1: 'Île-de-France', country: 'France', latitude: 48.8566, longitude: 2.3522, timezone: 'Europe/Paris' },
+  { name: 'Berlin', admin1: 'Berlin', country: 'Germany', latitude: 52.5200, longitude: 13.4050, timezone: 'Europe/Berlin' },
+  { name: 'Dubai', admin1: 'Dubai', country: 'UAE', latitude: 25.2048, longitude: 55.2708, timezone: 'Asia/Dubai' },
 ];
+
+const GEO_CACHE = new Map();
+const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Shared Open-Meteo city geocoding helper (reused by Weather & World Clocks).
+ * Returns normalized array of { name, admin1, country, latitude, longitude, timezone }.
+ */
+export async function searchCitiesGeo(query, { count = 8, language = 'ru', signal } = {}) {
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
+  const cacheKey = `${language}:${count}:${q.toLowerCase()}`;
+  const cached = GEO_CACHE.get(cacheKey);
+  if (cached && (Date.now() - cached.ts) < GEO_CACHE_TTL_MS) {
+    return cached.results;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('offline');
+  }
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=${encodeURIComponent(count)}&language=${encodeURIComponent(language)}&format=json`;
+  const res = await fetch(url, signal ? { signal } : undefined);
+  if (!res.ok) throw new Error(`geo_http_${res.status}`);
+  const data = await res.json();
+  const raw = Array.isArray(data.results) ? data.results : [];
+  const list = raw
+    .filter((r) => r && r.name)
+    .map((r) => ({
+      name: String(r.name),
+      admin1: r.admin1 ? String(r.admin1) : '',
+      country: r.country ? String(r.country) : '',
+      latitude: r.latitude,
+      longitude: r.longitude,
+      timezone: r.timezone ? String(r.timezone) : '',
+    }));
+  GEO_CACHE.set(cacheKey, { ts: Date.now(), results: list });
+  if (GEO_CACHE.size > 60) {
+    const firstKey = GEO_CACHE.keys().next().value;
+    if (firstKey) GEO_CACHE.delete(firstKey);
+  }
+  return list;
+}
 
 const MAP_PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
 
@@ -151,20 +192,24 @@ export function openCityPickerModal(item, ctx) {
   renderList(POPULAR_CITIES, 'Популярные города');
 
   let timer = 0;
+  let activeCtrl = null;
   const doSearch = async () => {
     const q = input.value.trim();
+    if (activeCtrl) { activeCtrl.abort(); activeCtrl = null; }
     if (q.length < 2) { renderList(POPULAR_CITIES, 'Популярные города'); return; }
     results.innerHTML = '<div class="city-loading">Поиск городов…</div>';
+    const ctrl = new AbortController();
+    activeCtrl = ctrl;
     try {
-      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=ru&format=json`);
-      const data = await res.json();
-      const list = Array.isArray(data.results) ? data.results : [];
+      const list = await searchCitiesGeo(q, { count: 6, language: 'ru', signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
       if (!list.length) {
         results.innerHTML = '<div class="city-loading">Ничего не найдено — попробуй другое написание</div>';
         return;
       }
       renderList(list, 'Результаты поиска');
-    } catch (_) {
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
       const filtered = POPULAR_CITIES.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()));
       if (filtered.length) renderList(filtered, 'Совпадения из списка');
       else {

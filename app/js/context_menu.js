@@ -9,7 +9,7 @@
 // - Origin-aware popover animation & full keyboard navigation (↑/↓/Enter/Esc).
 // =========================================================================
 
-import { WIDGET_DEFS, EXPANDABLE_TYPES, SPAN, defOf, sizeOf } from './model.js';
+import { WIDGET_DEFS, EXPANDABLE_TYPES, defOf, sizeOf, getWidgetSizePresets, getActiveSizePresetKey } from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -34,16 +34,7 @@ const SVG = {
   moveLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>',
 };
 
-function clampSpanForDef(def, w, h, cols, rows) {
-  const minW = Math.min(def.min[0], cols);
-  const minH = Math.min(def.min[1], rows);
-  const maxW = Math.max(minW, Math.min(def.max[0], cols));
-  const maxH = Math.max(minH, Math.min(def.max[1], rows));
-  return [
-    Math.round(Math.min(Math.max(w, minW), maxW)),
-    Math.round(Math.min(Math.max(h, minH), maxH)),
-  ];
-}
+
 
 export function createSmartContextMenu(api) {
   let menuEl = null;
@@ -139,6 +130,20 @@ export function createSmartContextMenu(api) {
     } else if (item.type === 'minifolder') {
       html += itemRow('folder-catalog', SVG.catalog, 'Добавить из каталога…');
       html += itemRow('folder-add', SVG.plus, 'Добавить свою ссылку…');
+      const curIcoSz = ['auto', 's', 'm', 'l', 'xl'].includes(item.iconSize) ? item.iconSize : 'auto';
+      const icoOpts = [
+        { k: 'auto', l: 'Авто' },
+        { k: 's', l: 'S' },
+        { k: 'm', l: 'M' },
+        { k: 'l', l: 'L' },
+        { k: 'xl', l: 'XL' },
+      ];
+      html += `<div class="hd-ctx-sep"></div>`;
+      html += `<div class="hd-ctx-sublabel">Иконки папки</div>`;
+      html += `<div class="hd-ctx-sizes" style="--sz-fixed:5" role="group" aria-label="Размер иконок">` +
+        icoOpts.map((o) => `<button type="button" class="hd-ctx-sz${curIcoSz === o.k ? ' active' : ''}" data-mf-ico="${o.k}" aria-pressed="${curIcoSz === o.k ? 'true' : 'false'}">${o.l}</button>`).join('') +
+        `</div>`;
+      html += itemRow('folder-toggle-labels', SVG.edit, item.hideLabels ? 'Показать подписи' : 'Скрыть подписи');
       html += `<div class="hd-ctx-sep"></div>`;
     }
 
@@ -149,21 +154,18 @@ export function createSmartContextMenu(api) {
     html += itemRow('rename-item', SVG.edit, 'Переименовать…');
     html += itemRow('dup', SVG.dup, 'Дублировать');
 
-    // Smart Size Strip with active highlight & real clamped dimensions
-    const sizeOpts = [
-      { key: 's', label: 'S', raw: SPAN.s },
-      { key: 'm', label: 'M', raw: SPAN.m },
-      { key: 'l', label: 'L', raw: SPAN.l },
-      { key: 'wide', label: 'W', raw: SPAN.wide },
-      { key: 'auto', label: 'Авто', raw: def.span },
-    ];
+    // Smart Size Strip: unique per-widget presets + mutually exclusive Auto (strictly <=1 active)
+    const sizeOpts = getWidgetSizePresets(item.type, cols, rows);
+    const activeSzKey = getActiveSizePresetKey(item, sizeOpts);
+    const fixedCount = Math.max(1, sizeOpts.length - 1);
     html += `<div class="hd-ctx-sep"></div>`;
     html += `<div class="hd-ctx-sublabel">Размер сетки</div>`;
-    html += `<div class="hd-ctx-sizes is-five" role="group" aria-label="Быстрый размер">`;
+    html += `<div class="hd-ctx-sizes" style="--sz-fixed:${fixedCount}" role="group" aria-label="Быстрый размер">`;
     for (const opt of sizeOpts) {
-      const [cw, ch] = clampSpanForDef(def, opt.raw[0], opt.raw[1], cols, rows);
-      const isCur = curW === cw && curH === ch;
-      html += `<button type="button" class="hd-ctx-sz${isCur ? ' active' : ''}" data-sz="${opt.key}" title="${opt.label}: ${cw}×${ch}">${opt.label}</button>`;
+      const [cw, ch] = opt.span;
+      const isCur = activeSzKey === opt.key;
+      const titleText = opt.key === 'auto' ? `По умолчанию: ${cw}×${ch}` : `${opt.label}: ${cw}×${ch}`;
+      html += `<button type="button" class="hd-ctx-sz${opt.key === 'auto' ? ' is-auto' : ''}${isCur ? ' active' : ''}" data-sz="${opt.key}" aria-pressed="${isCur ? 'true' : 'false'}" title="${titleText}">${opt.label}</button>`;
     }
     html += `</div>`;
 
@@ -192,6 +194,7 @@ export function createSmartContextMenu(api) {
       if (!btn || btn.disabled) return;
       const act = btn.dataset.act;
       const sz = btn.dataset.sz;
+      const mfIco = btn.dataset.mfIco;
       const movePid = btn.dataset.move;
       close();
       if (act === 'open-url' && item.url) window.open(item.url, '_blank', 'noopener');
@@ -201,6 +204,8 @@ export function createSmartContextMenu(api) {
       else if (act === 'shortcut-catalog') api.openShortcutCatalog?.(item);
       else if (act === 'folder-catalog') api.openFolderCatalog?.(item);
       else if (act === 'folder-add') api.addFolderBookmark?.(item);
+      else if (act === 'folder-toggle-labels') api.setFolderLayout?.(item, { hideLabels: !item.hideLabels });
+      else if (mfIco) api.setFolderLayout?.(item, { iconSize: mfIco });
       else if (act === 'expand') api.expandItem(item.id);
       else if (act === 'edit-item') api.editItem(item);
       else if (act === 'rename-item') api.renameItem?.(item);
@@ -227,8 +232,9 @@ export function createSmartContextMenu(api) {
         ${cellPos ? `<span class="ctx-head-meta">${cellPos[0] + 1}:${cellPos[1] + 1}</span>` : ''}
       </div>`;
 
-    html += itemRow('add-here', SVG.plus, cellPos ? 'Добавить виджет сюда' : 'Добавить виджет', 'N');
-    html += itemRow('cmdk', SVG.search, 'Командная палитра', 'Ctrl+K');
+    const hk = (id, fallback = '') => (api.getHotkeyLabel ? api.getHotkeyLabel(id) : fallback);
+    html += itemRow('add-here', SVG.plus, cellPos ? 'Добавить виджет сюда' : 'Добавить виджет', hk('addWidget', 'N'));
+    html += itemRow('cmdk', SVG.search, 'Командная палитра', hk('commandPalette', 'Ctrl+K'));
     html += `<div class="hd-ctx-sep"></div>`;
     html += `<div class="hd-ctx-sublabel">Авто-выравнивание сетки</div>`;
     const activeTidy = api.getTidyMode ? api.getTidyMode() : 'bento';
@@ -241,8 +247,8 @@ export function createSmartContextMenu(api) {
       tidyOpts.map((m) => `<button type="button" class="hd-ctx-mode${activeTidy === m.id ? ' active' : ''}" aria-pressed="${activeTidy === m.id}" data-tidy="${m.id}" title="${m.title}">${m.label}</button>`).join('') +
       `</div>`;
     html += `<div class="hd-ctx-sep"></div>`;
-    html += itemRow('edit', SVG.grid, api.isEditing() ? 'Завершить правку сетки' : 'Режим правки сетки', 'E');
-    html += itemRow('zen', SVG.zen, 'Zen-режим фокуса', 'F');
+    html += itemRow('edit', SVG.grid, api.isEditing() ? 'Завершить правку сетки' : 'Режим правки сетки', hk('editGrid', 'E'));
+    html += itemRow('zen', SVG.zen, 'Режим фокуса', hk('focusMode', 'F'));
 
     if (pages.length > 1) {
       html += `<div class="hd-ctx-sep"></div>`;
@@ -258,7 +264,7 @@ export function createSmartContextMenu(api) {
     }
 
     html += `<div class="hd-ctx-sep"></div>`;
-    html += itemRow('shortcuts', SVG.kbd, 'Горячие клавиши', '?');
+    html += itemRow('shortcuts', SVG.kbd, 'Горячие клавиши', hk('shortcutsHelp', '?'));
     html += itemRow('settings', SVG.sliders, 'Настройки');
 
     el.innerHTML = html;
@@ -303,7 +309,7 @@ export function createSmartContextMenu(api) {
     html += itemRow('edit-page', SVG.edit, 'Настроить страницу…');
     html += itemRow('dup-page', SVG.dup, 'Дублировать страницу');
     if (count > 0) {
-      html += itemRow('tidy-page', SVG.tidy, 'Выровнять виджеты (Bento)', 'T');
+      html += itemRow('tidy-page', SVG.tidy, 'Выровнять виджеты (Bento)', api.getHotkeyLabel ? api.getHotkeyLabel('autoTidy') : 'T');
     }
     if (pages.length > 1) {
       html += `<div class="hd-ctx-sep"></div>`;
@@ -343,23 +349,31 @@ export function createSmartContextMenu(api) {
   return { openForCard, openForBoard, openForPage, close };
 }
 
-export function openShortcutsModal() {
+export function openShortcutsModal(opts = {}) {
   const existing = document.querySelector('.hd-shortcuts-back');
   if (existing) { existing.remove(); return; }
 
+  const enabled = opts.hotkeysEnabled !== false;
+  const lblOf = (id, fallback) => {
+    if (typeof opts.getLabel === 'function') return opts.getLabel(id) || '—';
+    return fallback;
+  };
+  const prevNext = [lblOf('prevPage', '['), lblOf('nextPage', ']')].filter((v) => v && v !== '—').join(' / ') || '—';
+  const undoRedo = [lblOf('undo', 'Ctrl+Z'), lblOf('redo', 'Ctrl+Y')].filter((v) => v && v !== '—').join(' / ') || '—';
+
   const rows = [
-    ['Плавающий Zen-поиск (везде)', 'Alt + T'],
-    ['Командная палитра (доска)', 'Ctrl + K'],
-    ['Авто-выравнивание (Bento)', 'T'],
-    ['Zen-режим фокуса', 'F'],
-    ['Добавить виджет', 'N'],
-    ['Режим правки сетки', 'E'],
-    ['Фокус на поиске', '/'],
+    ['Быстрый поиск поверх сайтов', opts.chromeShortcut || 'Alt+T'],
+    ['Командная палитра', lblOf('commandPalette', 'Ctrl+K')],
+    ['Авто-выравнивание сетки', lblOf('autoTidy', 'T')],
+    ['Режим фокуса', lblOf('focusMode', 'F')],
+    ['Добавить виджет', lblOf('addWidget', 'N')],
+    ['Режим правки сетки', lblOf('editGrid', 'E')],
+    ['Фокус на поиске', lblOf('focusSearch', '/')],
     ['Страница по номеру', '1 – 9'],
-    ['Пред. / След. страница', '[ / ] · Alt+←/→'],
-    ['Отменить / Повторить', 'Ctrl + Z / Y'],
+    ['Пред. / След. страница', `${prevNext} · Alt+←/→`],
+    ['Отменить / Повторить', undoRedo],
     ['Умное меню (доска/виджет/вкладка)', 'ПКМ'],
-    ['Шпаргалка клавиш', '?'],
+    ['Шпаргалка клавиш', lblOf('shortcutsHelp', '?')],
     ['Закрыть окно / режим', 'Esc'],
   ];
 
@@ -370,13 +384,18 @@ export function openShortcutsModal() {
       <div class="dialog-head">
         <div class="dialog-head-left">
           <h3>Горячие клавиши Home Desk</h3>
+          ${!enabled ? '<span class="hk-disabled-pill">Отключены</span>' : ''}
         </div>
         <button type="button" class="mp-close dialog-x" aria-label="Закрыть">✕</button>
       </div>
       <div class="dialog-body">
-        <div class="kbd-modal-grid">
-          ${rows.map(([lbl, key]) => `<div class="kbd-modal-row"><span>${lbl}</span><kbd>${key}</kbd></div>`).join('')}
+        <div class="kbd-modal-grid${!enabled ? ' is-disabled' : ''}">
+          ${rows.map(([lbl, key]) => `<div class="kbd-modal-row"><span>${esc(lbl)}</span><kbd>${esc(key)}</kbd></div>`).join('')}
         </div>
+        ${typeof opts.openSettings === 'function' ? `
+          <div class="kbd-modal-foot">
+            <button type="button" class="ghost kbd-modal-config">Настроить клавиши…</button>
+          </div>` : ''}
       </div>
     </div>`;
 
@@ -389,6 +408,10 @@ export function openShortcutsModal() {
   };
   document.addEventListener('keydown', onEsc, true);
   back.querySelector('.dialog-x').addEventListener('click', closeModal);
+  back.querySelector('.kbd-modal-config')?.addEventListener('click', () => {
+    closeModal();
+    opts.openSettings();
+  });
   back.addEventListener('pointerdown', (e) => { if (e.target === back) closeModal(); });
   document.body.appendChild(back);
 }

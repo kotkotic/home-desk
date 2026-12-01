@@ -6,6 +6,82 @@ const POMO_LIVE_KEY = 'nt:pomo_live';
 const STATE_KEY = 'nt:state';
 const LAUNCHER_DRAFT_KEY = 'hd:launcher_draft';
 
+const STATE_CHUNK_SIZE = 60000;
+const stateChunkKey = (i) => `nt:c${i}`;
+
+async function loadHomeDeskState() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get([STATE_KEY], (head) => {
+      if (chrome.runtime && chrome.runtime.lastError) { resolve({}); return; }
+      const meta = head ? head[STATE_KEY] : null;
+      if (!meta || typeof meta !== 'object') { resolve({}); return; }
+      // Legacy plain object fallback
+      if (meta.settings || meta.pages) { resolve(meta); return; }
+      const count = Math.max(0, Number(meta.chunks) || 0);
+      if (count === 0) {
+        try {
+          resolve(meta.inline ? JSON.parse(String(meta.inline)) : {});
+        } catch (_) {
+          resolve({});
+        }
+        return;
+      }
+      const keys = Array.from({ length: count }, (_, i) => stateChunkKey(i));
+      chrome.storage.local.get(keys, (parts) => {
+        if (chrome.runtime && chrome.runtime.lastError) { resolve({}); return; }
+        const json = keys.map((k) => (parts && parts[k]) || '').join('');
+        try {
+          resolve(json ? JSON.parse(json) : {});
+        } catch (_) {
+          resolve({});
+        }
+      });
+    });
+  });
+}
+
+async function saveHomeDeskState(state) {
+  const json = JSON.stringify(state);
+  if (json.length < STATE_CHUNK_SIZE) {
+    await chrome.storage.local.set({ [STATE_KEY]: { chunks: 0, inline: json } });
+    await chrome.storage.local.remove(Array.from({ length: 64 }, (_, i) => stateChunkKey(i)));
+    return;
+  }
+  const chunks = Math.ceil(json.length / STATE_CHUNK_SIZE);
+  const set = { [STATE_KEY]: { chunks } };
+  for (let i = 0; i < chunks; i++) set[stateChunkKey(i)] = json.slice(i * STATE_CHUNK_SIZE, (i + 1) * STATE_CHUNK_SIZE);
+  await chrome.storage.local.set(set);
+  await chrome.storage.local.remove(Array.from({ length: 64 }, (_, i) => stateChunkKey(chunks + i)));
+}
+
+function resolveDeskThemeMeta(settings = {}) {
+  const theme = ['clay', 'gta6', 'liquid', 'nothing'].includes(settings.theme) ? settings.theme : 'clay';
+  const styles = settings.themeStyles && typeof settings.themeStyles === 'object' ? settings.themeStyles : {};
+  let styleId = styles[theme];
+  if (theme === 'clay') {
+    if (!['sand', 'almond', 'espresso'].includes(styleId)) {
+      styleId = ['sand', 'almond', 'espresso'].includes(settings.palette) ? settings.palette : 'sand';
+    }
+    return { theme, styleId, palette: styleId };
+  }
+  if (theme === 'gta6') {
+    if (!['auto', 'day', 'dusk', 'night'].includes(styleId)) styleId = 'auto';
+    let eff = styleId;
+    if (eff === 'auto') {
+      const h = new Date().getHours();
+      eff = h >= 6 && h < 17 ? 'day' : (h >= 17 && h < 21 ? 'dusk' : 'night');
+    }
+    return { theme, styleId, palette: `gta6-${eff}` };
+  }
+  if (theme === 'liquid') {
+    if (!['noir', 'midsummer'].includes(styleId)) styleId = 'noir';
+    return { theme, styleId, palette: `liquid-${styleId}` };
+  }
+  if (!['obsidian', 'graphite'].includes(styleId)) styleId = 'obsidian';
+  return { theme: 'nothing', styleId, palette: `nothing-${styleId}` };
+}
+
+
 let launcherPopupWinId = null;
 let cachedRates = { ts: 0, rates: { USD: 1, RUB: 96, EUR: 0.92, GBP: 0.79, KZT: 495, UAH: 41.5, CNY: 7.25, TRY: 34.5 } };
 
@@ -175,10 +251,17 @@ async function triggerZenLauncherOnActiveTab() {
   }
 }
 
+async function isHotkeysEnabled() {
+  const st = await loadHomeDeskState();
+  return st?.settings?.hotkeysEnabled !== false;
+}
+
 if (chrome.commands && chrome.commands.onCommand) {
   chrome.commands.onCommand.addListener((command) => {
     if (command === 'open-zen-launcher') {
-      triggerZenLauncherOnActiveTab();
+      isHotkeysEnabled().then((enabled) => {
+        if (enabled) triggerZenLauncherOnActiveTab();
+      });
     }
   });
 }
@@ -249,47 +332,51 @@ async function fetchLiveSuggestions(query, engine = 'google') {
 }
 
 async function getHomeDeskContext() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get([STATE_KEY, LAUNCHER_DRAFT_KEY], (res) => {
-      const st = res?.[STATE_KEY] || {};
-      const settings = st.settings || {};
-      const shortcuts = [];
-      const snippets = [];
-      const todos = [];
-      for (const p of (st.pages || [])) {
-        for (const it of (p.items || [])) {
-          if (it.type === 'shortcut' && it.url) {
-            shortcuts.push({ label: it.label || it.url, url: it.url, page: p.name });
-          } else if (it.type === 'minifolder' && Array.isArray(it.bookmarks)) {
-            for (const bm of it.bookmarks) {
-              if (bm.url) shortcuts.push({ label: bm.label || bm.url, url: bm.url, page: p.name });
-            }
-          } else if (it.type === 'snippets' && Array.isArray(it.snippets)) {
-            for (const sn of it.snippets) {
-              snippets.push({ title: sn.title || '', text: sn.text || sn.body || '' });
-            }
-          } else if (it.type === 'todo' && Array.isArray(it.todos)) {
-            for (const td of it.todos) {
-              todos.push({ pageId: p.id, itemId: it.id, todoId: td.id, text: td.text || '', done: Boolean(td.done), page: p.name });
-            }
-          }
+  const [st, draftRes] = await Promise.all([
+    loadHomeDeskState(),
+    new Promise((resolve) => chrome.storage.local.get([LAUNCHER_DRAFT_KEY], (r) => resolve(r || {}))),
+  ]);
+  const settings = st.settings || {};
+  const deskTheme = resolveDeskThemeMeta(settings);
+  const shortcuts = [];
+  const snippets = [];
+  const todos = [];
+  for (const p of (st.pages || [])) {
+    for (const it of (p.items || [])) {
+      if (it.type === 'shortcut' && it.url) {
+        shortcuts.push({ label: it.label || it.url, url: it.url, page: p.name });
+      } else if (it.type === 'minifolder' && Array.isArray(it.bookmarks)) {
+        for (const bm of it.bookmarks) {
+          if (bm.url) shortcuts.push({ label: bm.label || bm.url, url: bm.url, page: p.name });
+        }
+      } else if (it.type === 'snippets' && Array.isArray(it.snippets)) {
+        for (const sn of it.snippets) {
+          snippets.push({ title: sn.title || '', text: sn.text || sn.body || '' });
+        }
+      } else if (it.type === 'todo' && Array.isArray(it.todos)) {
+        for (const td of it.todos) {
+          todos.push({ pageId: p.id, itemId: it.id, todoId: td.id, text: td.text || '', done: Boolean(td.done), page: p.name });
         }
       }
-      resolve({
-        theme: settings.theme || 'nothing',
-        palette: settings.palette || 'nothing-obsidian',
-        accent: settings.accent || '',
-        launcherOpenIn: settings.launcherOpenIn === 'current' ? 'current' : 'newtab',
-        launcherEngine: settings.launcherEngine || 'google',
-        launcherSuggestions: settings.launcherSuggestions !== false,
-        launcherHistory: settings.launcherHistory !== false,
-        draft: String(res?.[LAUNCHER_DRAFT_KEY] || ''),
-        shortcuts,
-        snippets,
-        todos,
-      });
-    });
-  });
+    }
+  }
+  return {
+    theme: deskTheme.theme,
+    styleId: deskTheme.styleId,
+    palette: deskTheme.palette,
+    accent: (typeof settings.customAccent === 'string' && /^#[0-9a-f]{6}$/i.test(settings.customAccent))
+      ? settings.customAccent
+      : (typeof settings.accent === 'string' && /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : ''),
+    launcherTheme: typeof settings.launcherTheme === 'string' && settings.launcherTheme ? settings.launcherTheme : 'sync',
+    launcherOpenIn: settings.launcherOpenIn === 'current' ? 'current' : 'newtab',
+    launcherEngine: settings.launcherEngine || 'google',
+    launcherSuggestions: settings.launcherSuggestions !== false,
+    launcherHistory: settings.launcherHistory !== false,
+    draft: String(draftRes?.[LAUNCHER_DRAFT_KEY] || ''),
+    shortcuts,
+    snippets,
+    todos,
+  };
 }
 
 async function handleLauncherInit() {
@@ -428,16 +515,49 @@ if (chrome.runtime && chrome.runtime.onMessage) {
     }
 
     if (msg.type === 'HD_LAUNCHER_TOGGLE_TODO') {
-      chrome.storage.local.get(STATE_KEY, (res) => {
-        const st = res?.[STATE_KEY];
-        if (!st || !Array.isArray(st.pages)) { sendResponse({ ok: false }); return; }
-        const p = st.pages.find((x) => x.id === msg.pageId);
-        const it = p?.items?.find((x) => x.id === msg.itemId);
-        const td = it?.todos?.find((x) => (msg.todoId ? x.id === msg.todoId : x.text === msg.text));
-        if (!td) { sendResponse({ ok: false }); return; }
-        td.done = !td.done;
-        chrome.storage.local.set({ [STATE_KEY]: st }, () => sendResponse({ ok: true, done: td.done }));
-      });
+      (async () => {
+        try {
+          const st = await loadHomeDeskState();
+          if (!st || !Array.isArray(st.pages)) { sendResponse({ ok: false }); return; }
+          const p = st.pages.find((x) => x.id === msg.pageId);
+          const it = p?.items?.find((x) => x.id === msg.itemId);
+          const td = it?.todos?.find((x) => (msg.todoId ? x.id === msg.todoId : x.text === msg.text));
+          if (!td) { sendResponse({ ok: false }); return; }
+          td.done = !td.done;
+          await saveHomeDeskState(st);
+          sendResponse({ ok: true, done: td.done });
+        } catch (_) {
+          sendResponse({ ok: false });
+        }
+      })();
+      return true;
+    }
+
+    if (msg.type === 'HD_LAUNCHER_SET_THEME') {
+      (async () => {
+        try {
+          const nextVal = String(msg.launcherTheme || 'sync');
+          const st = await loadHomeDeskState();
+          if (!st.settings || typeof st.settings !== 'object') st.settings = {};
+          st.settings.launcherTheme = nextVal;
+          await saveHomeDeskState(st);
+          sendResponse({ ok: true, launcherTheme: nextVal });
+        } catch (_) {
+          sendResponse({ ok: false });
+        }
+      })();
+      return true;
+    }
+
+    if (msg.type === 'HD_LAUNCHER_GET_THEME_CTX') {
+      getHomeDeskContext().then((ctx) => sendResponse({
+        ok: true,
+        theme: ctx.theme,
+        styleId: ctx.styleId,
+        palette: ctx.palette,
+        accent: ctx.accent,
+        launcherTheme: ctx.launcherTheme,
+      })).catch(() => sendResponse({ ok: false }));
       return true;
     }
 

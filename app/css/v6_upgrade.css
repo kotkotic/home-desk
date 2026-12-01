@@ -516,7 +516,7 @@ body.is-zen .zen-stage {
 
 .zen-goal-box {
   width: min(520px, 100%);
-  padding: 14px 18px;
+  padding: 14px 16px 12px;
   border-radius: var(--radius-card, 20px);
   background: var(--card);
   border: 1px solid var(--card-border);
@@ -526,24 +526,99 @@ body.is-zen .zen-stage {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  text-align: left;
+}
+.zen-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .zen-goal-lbl {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ink-muted);
-  text-align: left;
 }
-.zen-goal-row {
-  display: flex;
+.zen-goal-meta {
+  display: inline-flex;
   align-items: center;
   gap: 10px;
 }
-.zen-goal-check {
-  width: 22px;
-  height: 22px;
+.zen-task-prog {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+  padding: 2px 7px;
   border-radius: 7px;
+  background: var(--well);
+  border: 1px solid var(--border-subtle);
+}
+.zen-task-clear {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 130ms ease, background-color 130ms ease;
+}
+.zen-task-clear:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+.zen-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 208px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.zen-task-empty {
+  font-size: 13px;
+  color: var(--ink-muted);
+  padding: 8px 4px;
+}
+.zen-task-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 130ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-task-item:hover {
+  background: var(--surface-hover);
+}
+.zen-task-item.is-focused {
+  background: color-mix(in srgb, var(--accent) 10%, var(--well));
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.zen-task-item.is-entering {
+  animation: zenTaskEnter 185ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-task-item.is-leaving {
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+}
+@keyframes zenTaskEnter {
+  from { opacity: 0; transform: translateY(5px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.zen-task-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   border: 1.5px solid var(--border-strong);
   background: var(--well);
   color: var(--accent-ink, #fff);
@@ -551,29 +626,217 @@ body.is-zen .zen-stage {
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background var(--anim), border-color var(--anim);
+  padding: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.zen-goal-check.done {
+.zen-task-check svg {
+  width: 12px;
+  height: 12px;
+}
+.zen-task-check:active {
+  transform: scale(0.92);
+}
+.zen-task-check.done {
   background: var(--accent);
   border-color: var(--accent);
 }
-.zen-goal-input {
+.zen-task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+}
+.zen-task-text {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.32;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zen-task-item.is-focused .zen-task-text {
+  font-weight: 600;
+}
+.zen-task-item.done .zen-task-text {
+  text-decoration: line-through;
+  opacity: 0.52;
+}
+.zen-focus-tag {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.3;
+}
+.zen-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 130ms ease;
+}
+.zen-task-item:hover .zen-task-actions,
+.zen-task-item:focus-within .zen-task-actions,
+.zen-task-item.is-focused .zen-task-actions {
+  opacity: 1;
+}
+.zen-task-act {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-task-act svg {
+  width: 13px;
+  height: 13px;
+}
+.zen-task-act:hover {
+  background: var(--well);
+  color: var(--ink);
+}
+.zen-task-act:active {
+  transform: scale(0.92);
+}
+.zen-task-focus-btn.active {
+  color: var(--accent);
+}
+.zen-task-del:hover {
+  color: var(--danger, #e05252);
+}
+.zen-task-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.zen-task-add-ico {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+.zen-task-add-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.zen-task-input {
   flex: 1;
   min-width: 0;
   border: none !important;
   outline: none !important;
   background: transparent !important;
   box-shadow: none !important;
+  padding: 2px 0 !important;
   font-family: var(--font);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--ink);
 }
-.zen-goal-input::placeholder { color: var(--ink-muted); font-weight: 500; }
-.zen-goal-input.done { text-decoration: line-through; opacity: 0.58; }
+.zen-task-input::placeholder {
+  color: var(--ink-muted);
+}
 
+/* Focus Mode Customizable Timer Dock */
+.zen-dock-wrap {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.zen-dock-top {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.zen-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.zen-mode-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-mode-btn:hover { color: var(--ink); }
+.zen-mode-btn:active { transform: scale(0.96); }
+.zen-mode-btn.active {
+  background: var(--well);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.zen-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.zen-preset-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--ink-secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-preset-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+.zen-preset-btn:active {
+  transform: scale(0.95);
+}
+.zen-preset-btn.active {
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 16%, transparent));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
 .zen-dock {
-  margin-top: 14px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -585,17 +848,62 @@ body.is-zen .zen-stage {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
+.zen-pomo-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+}
 .zen-pomo-disp {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.zen-pomo-disp:hover {
+  background: var(--well);
+  border-color: var(--border-subtle);
+}
+.zen-pomo-disp:active {
+  transform: scale(0.96);
+}
+.zen-pomo-disp.is-ticking {
+  animation: zenTimerTick 170ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes zenTimerTick {
+  0% { opacity: 0.65; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.zen-pomo-edit {
+  width: 66px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent);
+  background: var(--well);
+  color: var(--ink);
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 700;
+  text-align: center;
+  outline: none;
   font-variant-numeric: tabular-nums;
-  padding: 0 10px;
-  color: var(--ink);
+  appearance: textfield;
+}
+.zen-pomo-edit::-webkit-outer-spin-button,
+.zen-pomo-edit::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .zen-dock-btn {
   height: 30px;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: var(--well);
@@ -603,13 +911,23 @@ body.is-zen .zen-stage {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background var(--anim), border-color var(--anim);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 130ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .zen-dock-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.zen-dock-btn:active { transform: scale(0.97); }
 .zen-dock-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink, #fff);
+}
+@media (prefers-reduced-motion: reduce) {
+  .zen-task-item.is-entering,
+  .zen-pomo-disp.is-ticking { animation: none; }
+  .zen-task-item,
+  .zen-task-check,
+  .zen-dock-btn,
+  .zen-preset-btn,
+  .zen-mode-btn { transition: background-color 100ms ease, opacity 100ms ease; }
 }
 
 /* ---------- 8. Smart Context Menu (RMB) — v6.1.0 ---------- */
@@ -757,12 +1075,9 @@ body.is-zen .zen-stage {
 
 .hd-ctx-sizes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--sz-fixed, 4), 1fr) 1.35fr;
   gap: 4px;
   padding: 3px 6px 4px;
-}
-.hd-ctx-sizes.is-five {
-  grid-template-columns: repeat(4, 1fr) 1.35fr;
 }
 .hd-ctx-sz {
   height: 27px;
@@ -904,4 +1219,589 @@ body.is-zen .zen-stage {
   border: 1px solid var(--border-strong);
   color: var(--ink-secondary);
   white-space: nowrap;
+}
+
+/* =========================================================================
+   CUSTOM ACCENT PICKER (Settings -> Appearance)
+   Uses theme semantic tokens only; zero hardcoded dark-mode rgba leaks.
+   ========================================================================= */
+.accent-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-control, 12px);
+  background: var(--modal-row, var(--surface));
+  border: 1px solid var(--modal-border, var(--border));
+}
+.accent-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.accent-picker-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--modal-ink, var(--ink));
+}
+.accent-default-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--well);
+  color: var(--ink-secondary, var(--ink));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.accent-default-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.accent-default-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border, var(--accent));
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--accent-border, var(--accent));
+}
+.accent-default-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.accent-default-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  flex-shrink: 0;
+}
+.accent-swatches-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.accent-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--sw);
+  border: 2px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 3px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+.accent-swatch:hover {
+  transform: translateY(-1px) scale(1.07);
+}
+.accent-swatch.active {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--surface, var(--board)), 0 0 0 4px var(--sw);
+}
+.accent-swatch:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface, var(--board)), 0 0 0 4px var(--focus-ring);
+}
+.accent-custom-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  margin-left: auto;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--well);
+  color: var(--ink-secondary, var(--ink));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.accent-custom-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.accent-custom-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border, var(--accent));
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--accent-border, var(--accent));
+}
+.accent-custom-btn:focus-within {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.accent-color-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.accent-custom-ico {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  color: var(--sw, var(--accent));
+}
+.accent-custom-ico svg {
+  width: 14px;
+  height: 14px;
+}
+.accent-custom-hex {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+
+/* =========================================================================
+   SURFACE TRANSPARENCY SETTINGS UI (Settings -> Appearance)
+   ========================================================================= */
+.surface-alpha-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-control, 12px);
+  background: var(--modal-row, var(--surface));
+  border: 1px solid var(--modal-border, var(--border));
+}
+.sa-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sa-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--modal-ink, var(--ink));
+}
+.sa-reset-all-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--well);
+  color: var(--ink-secondary, var(--ink));
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+.sa-reset-all-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sa-reset-all-btn:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.sa-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sa-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sa-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sa-layer-name {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--modal-ink, var(--ink));
+}
+.sa-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.sa-val-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted, var(--modal-muted));
+  font-variant-numeric: tabular-nums;
+}
+.sa-val-badge.is-custom {
+  color: var(--modal-ink, var(--ink));
+}
+.sa-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--well);
+  color: var(--ink-secondary, var(--ink));
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.sa-reset-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.sa-reset-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border, var(--accent));
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--accent-border, var(--accent));
+}
+.sa-reset-btn:focus-visible,
+.sa-reset-all-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.sa-slider.ui-slider {
+  width: 100%;
+}
+
+/* =========================================================================
+   SURFACE TRANSPARENCY OVERRIDES (Attribute-Gated, Zero-Leak When Null)
+   Uses CSS Relative Color Syntax rgb(from <token> r g b / var(--user-*-alpha))
+   so both hex/opaque themes (Nothing, Clay notes) and rgba themes (Clay, GTA VI,
+   Liquid Glass, Adaptive Wallpaper) smoothly scale from 15% to 100% without
+   affecting text opacity. Loaded last + high specificity over [data-theme].
+   ========================================================================= */
+
+/* --- Layer 1: Widget Cards (.card, notes, pingpong, hover states) --- */
+html[data-theme][data-palette][data-alpha-widgets="1"] .card,
+html[data-theme][data-palette][data-alpha-widgets="1"] .card.pingpong {
+  background: rgb(from var(--surface) r g b / var(--user-widget-alpha));
+}
+html[data-theme][data-palette][data-alpha-widgets="1"] .card.note,
+html[data-theme][data-palette][data-alpha-widgets="1"] .card[data-type="note"] {
+  background: rgb(from var(--butter-bg) r g b / var(--user-widget-alpha));
+}
+html[data-theme="nothing"][data-palette][data-alpha-widgets="1"] .card {
+  background: rgb(from var(--surface) r g b / var(--user-widget-alpha));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html[data-theme="nothing"][data-palette][data-alpha-widgets="1"] .card.type-note,
+html[data-theme="nothing"][data-palette][data-alpha-widgets="1"] .card.note,
+html[data-theme="nothing"][data-palette][data-alpha-widgets="1"] .card[data-type="note"] {
+  background: rgb(from var(--surface-elev) r g b / var(--user-widget-alpha));
+}
+html[data-theme="liquid"][data-palette][data-alpha-widgets="1"] .card,
+html[data-theme="liquid"][data-palette][data-alpha-widgets="1"] .card.note,
+html[data-theme="liquid"][data-palette][data-alpha-widgets="1"] .card[data-type="note"] {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, calc(0.085 * var(--user-widget-alpha))) 0%, rgba(255, 255, 255, calc(0.015 * var(--user-widget-alpha))) 42%, transparent 66%),
+    rgb(from var(--surface) r g b / var(--user-widget-alpha));
+}
+html[data-theme="liquid"][data-palette][data-alpha-widgets="1"] .card:not(.expanded-card):hover {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, calc(0.12 * var(--user-widget-alpha))) 0%, rgba(255, 255, 255, calc(0.03 * var(--user-widget-alpha))) 42%, transparent 66%),
+    rgb(from var(--surface-hover) r g b / min(1, calc(var(--user-widget-alpha) + 0.08)));
+}
+html[data-theme="gta6"][data-palette][data-alpha-widgets="1"] .card:not(.expanded-card):hover {
+  background: rgb(from var(--surface-hover) r g b / min(1, calc(var(--user-widget-alpha) + 0.08)));
+}
+html[data-theme="gta6"][data-palette="gta6-day"][data-alpha-widgets="1"] .card:not(.expanded-card):hover {
+  background: rgb(from var(--tile-hover-bg) r g b / min(1, calc(var(--user-widget-alpha) + 0.12)));
+}
+html[data-theme="gta6"][data-palette="gta6-dusk"][data-alpha-widgets="1"] .card.shortcut:hover,
+html[data-theme="gta6"][data-palette="gta6-dusk"][data-alpha-widgets="1"] .card.coinflip:hover,
+html[data-theme="gta6"][data-palette="gta6-night"][data-alpha-widgets="1"] .card.shortcut:hover,
+html[data-theme="gta6"][data-palette="gta6-night"][data-alpha-widgets="1"] .card.coinflip:hover {
+  background: rgb(from var(--tile-hover-bg) r g b / min(1, calc(var(--user-widget-alpha) + 0.10)));
+}
+
+/* --- Layer 2: Modals (.settings-modal, .dialog, .expand-modal, .wg-gallery, .cmdk-panel, .welcome-modal) --- */
+html[data-theme][data-palette][data-alpha-modals="1"] .settings-modal,
+html[data-theme][data-palette][data-alpha-modals="1"] .dialog,
+html[data-theme][data-palette][data-alpha-modals="1"] .modal-picker,
+html[data-theme][data-palette][data-alpha-modals="1"] .expand-modal,
+html[data-theme][data-palette][data-alpha-modals="1"] .welcome-modal,
+html[data-theme][data-palette][data-alpha-modals="1"] .wg-gallery {
+  background: rgb(from var(--modal-bg, var(--board)) r g b / var(--user-modal-alpha));
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+html[data-theme][data-palette][data-alpha-modals="1"] .cmdk-panel {
+  background: rgb(from var(--modal-bg, var(--surface-elev)) r g b / var(--user-modal-alpha));
+  backdrop-filter: blur(20px) saturate(1.25);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+}
+/* Avoid double-stacking alpha on inner modal regions */
+html[data-theme][data-palette][data-alpha-modals="1"] .dialog-body {
+  background: transparent;
+}
+html[data-theme][data-palette][data-alpha-modals="1"] .settings-head,
+html[data-theme][data-palette][data-alpha-modals="1"] .dialog-head,
+html[data-theme][data-palette][data-alpha-modals="1"] .dialog-actions,
+html[data-theme][data-palette][data-alpha-modals="1"] .expand-head,
+html[data-theme][data-palette][data-alpha-modals="1"] .wg-gal-sidebar {
+  background: rgb(from var(--modal-header, var(--surface)) r g b / calc(var(--user-modal-alpha) * 0.48));
+}
+html[data-theme][data-palette][data-alpha-modals="1"] .expand-modal .card.expanded-card,
+html[data-theme][data-palette][data-alpha-modals="1"] .expand-modal .card.expanded-card:hover {
+  background: rgb(from var(--surface) r g b / calc(var(--user-modal-alpha) * 0.65));
+}
+
+/* --- Layer 3: Context Menus & Dropdowns / Popovers --- */
+html[data-theme][data-palette][data-alpha-menus="1"] .hd-ctx-menu,
+html[data-theme][data-palette][data-alpha-menus="1"] .ctx-menu,
+html[data-theme][data-palette][data-alpha-menus="1"] .ui-select-menu,
+html[data-theme][data-palette][data-alpha-menus="1"] .ui-color-pop,
+html[data-theme][data-palette][data-alpha-menus="1"] .cal-time-pop,
+html[data-theme][data-palette][data-alpha-menus="1"] .cp-saved-popover,
+html[data-theme][data-palette][data-alpha-menus="1"] .net-popover {
+  background: rgb(from var(--modal-bg, var(--surface-elev)) r g b / var(--user-menu-alpha));
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+
+/* --- Layer 4: Panels & Page Tabs --- */
+html[data-theme][data-palette][data-alpha-panels="1"] .pill-group {
+  background: rgb(from var(--glass-tint, var(--well)) r g b / var(--user-panel-alpha));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .pill-group {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .page-tab::before {
+  background: rgb(from #12141a r g b / var(--user-panel-alpha));
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .page-tab:hover::before {
+  background: rgb(from #222630 r g b / min(1, calc(var(--user-panel-alpha) + 0.14)));
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .page-tab.active::before {
+  background: rgb(from #f4f3f0 r g b / var(--user-panel-alpha));
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .page-tab.active {
+  background: rgb(from var(--surface-elev) r g b / var(--user-panel-alpha));
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .page-tab.active {
+  background: transparent;
+}
+html[data-theme="liquid"][data-palette][data-alpha-panels="1"] .page-tab.active {
+  background: rgb(from #ffffff r g b / calc(var(--user-panel-alpha) * 0.30));
+}
+html[data-theme="liquid"][data-palette][data-custom-accent="1"][data-alpha-panels="1"] .page-tab.active {
+  background: rgb(from var(--accent) r g b / calc(var(--user-panel-alpha) * 0.34));
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .bar-btn:not(.accent-btn) {
+  background: rgb(from var(--glass-tint, var(--surface-elev)) r g b / var(--user-panel-alpha));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+html[data-theme="gta6"][data-palette][data-alpha-panels="1"] .bar-btn:not(.accent-btn) {
+  background: rgb(from #12141a r g b / var(--user-panel-alpha));
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .bar-btn:not(.accent-btn):hover {
+  background: rgb(from var(--surface-hover) r g b / min(1, calc(var(--user-panel-alpha) + 0.10)));
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .cmdk-trigger,
+html[data-theme][data-palette][data-alpha-panels="1"] .zen-dock {
+  background: rgb(from var(--card) r g b / var(--user-panel-alpha));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .net-pill {
+  background: rgb(from var(--surface-elev) r g b / var(--user-panel-alpha));
+}
+html[data-theme][data-palette][data-alpha-panels="1"] .gta-time-dock {
+  background: rgb(from #101218 r g b / var(--user-panel-alpha));
+}
+
+/* =========================================================================
+   GLOBAL WIDGET ICON SCALE SETTINGS UI (Settings -> Appearance)
+   ========================================================================= */
+.icon-scale-card .is-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.icon-scale-card .is-ticks {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted, var(--modal-muted));
+  font-variant-numeric: tabular-nums;
+}
+.icon-scale-card .is-hint {
+  font-size: 11px;
+  color: var(--ink-muted, var(--modal-muted));
+}
+
+/* =========================================================================
+   GLOBAL WIDGET CONTENT ICON SCALE (--user-icon-scale, 0.75..1.40)
+   Attribute-gated via html[data-icon-scale="1"] so null / 1.0 removes the
+   override completely and restores every widget 1-to-1 to native defaults.
+   Strictly scoped to widget content icons/visuals — excludes all utility
+   UI controls (search loupe, chevrons, close/delete icons, header buttons).
+   Bounded via min(...) / flex-shrink: 0 to prevent clipping at 1.4x.
+   ========================================================================= */
+
+/* --- Shortcut Widget (.card.shortcut) --- */
+html[data-icon-scale="1"] .card.shortcut .shortcut .fav {
+  width: min(calc(clamp(32px, 38cqmin, 44px) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
+  height: min(calc(clamp(32px, 38cqmin, 44px) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
+  flex-shrink: 0;
+}
+html[data-icon-scale="1"] .card.shortcut .shortcut .fav svg {
+  width: min(calc(clamp(18px, 21cqmin, 24px) * var(--user-icon-scale, 1)), 66%);
+  height: min(calc(clamp(18px, 21cqmin, 24px) * var(--user-icon-scale, 1)), 66%);
+}
+html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-fav-img {
+  width: min(calc(18px * var(--user-icon-scale, 1)), 66%);
+  height: min(calc(18px * var(--user-icon-scale, 1)), 66%);
+}
+html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-glyph {
+  font-size: calc(16px * var(--user-icon-scale, 1));
+}
+html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-fallback-letter {
+  font-size: calc(14px * var(--user-icon-scale, 1));
+}
+
+/* --- Weather Widget (.card.weather) --- */
+html[data-icon-scale="1"] .card.weather .wx-hero {
+  min-width: 0;
+  overflow: hidden;
+}
+html[data-icon-scale="1"] .card.weather .wx-icon {
+  width: min(calc(clamp(42px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
+  height: min(calc(clamp(42px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
+}
+html[data-icon-scale="1"] .card.weather .wx-temp {
+  font-size: min(calc(clamp(26px, min(20cqw, 36cqh), 52px) * var(--user-icon-scale, 1)), 26cqw, 48cqh);
+}
+
+/* --- Clock Widget (.card.clock) --- */
+html[data-icon-scale="1"] .card.clock .clock-time {
+  font-size: min(calc(clamp(24px, min(22cqw, 52cqh), 82px) * var(--user-icon-scale, 1)), 29cqw, 68cqh);
+}
+html[data-theme="liquid"][data-icon-scale="1"] .card.clock .clock-time,
+html[data-theme="liquid"][data-icon-scale="1"] .card.clock .clk-time {
+  font-size: min(calc(clamp(29px, min(26.5cqw, 60cqh), 98px) * var(--user-icon-scale, 1)), 30cqw, 72cqh);
+}
+html[data-icon-scale="1"] .card.clock .clock.has-world .clock-time {
+  font-size: min(calc(clamp(26px, 3.1vw, 40px) * var(--user-icon-scale, 1)), 27cqw, 44cqh);
+}
+html[data-icon-scale="1"] .card.clock .clock-date {
+  font-size: min(calc(clamp(11px, min(6.5cqw, 16cqh), 16px) * var(--user-icon-scale, 1)), 10cqw, 20cqh);
+}
+
+/* --- Pomodoro Timer (.card.pomodoro) --- */
+html[data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-svg {
+  width: min(100cqw, 100cqh, calc(168px * var(--user-icon-scale, 1)));
+  height: min(100cqw, 100cqh, calc(168px * var(--user-icon-scale, 1)));
+}
+html[data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-time {
+  font-size: min(calc(clamp(13px, 20cqmin, 32px) * var(--user-icon-scale, 1)), 26cqmin);
+}
+html[data-theme="liquid"][data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-time {
+  font-size: min(calc(clamp(15px, 23.5cqmin, 37px) * var(--user-icon-scale, 1)), 28cqmin);
+}
+
+/* --- Coin Flip (.card.coinflip) --- */
+html[data-icon-scale="1"] .card.coinflip .coin-flip-btn {
+  width: min(calc(min(62cqh, 76cqw, 154px) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
+  height: min(calc(min(62cqh, 76cqw, 154px) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
+}
+html[data-icon-scale="1"] .card.coinflip .coin-shadow {
+  width: min(calc(min(46cqh, 58cqw, 110px) * var(--user-icon-scale, 1)), 62cqh, 72cqw);
+}
+
+/* --- Mood Tracker (.card.moodtracker) --- */
+html[data-icon-scale="1"] .card.moodtracker .mood-emoji {
+  font-size: min(calc(14px * var(--user-icon-scale, 1)), 20px);
+}
+html[data-icon-scale="1"] .card.moodtracker .mood-v3 .mood-emoji {
+  font-size: min(calc(13.5px * var(--user-icon-scale, 1)), 19px);
+}
+html[data-icon-scale="1"] .card.moodtracker .mood-v3 .mood-btn {
+  height: min(calc(22px * var(--user-icon-scale, 1)), 30px);
+}
+
+/* --- Ambient Sounds (.card.ambient) — channel content icons only --- */
+html[data-icon-scale="1"] .card.ambient .amb-ch-ico svg {
+  width: calc(14px * var(--user-icon-scale, 1));
+  height: calc(14px * var(--user-icon-scale, 1));
+}
+
+/* --- Tab Sessions (.card.sessions) — saved tab favicons only --- */
+html[data-icon-scale="1"] .card.sessions .sess-fav {
+  width: calc(15px * var(--user-icon-scale, 1));
+  height: calc(15px * var(--user-icon-scale, 1));
+  flex-shrink: 0;
+}
+html[data-icon-scale="1"] .card.sessions .sess-fav svg {
+  width: calc(14px * var(--user-icon-scale, 1));
+  height: calc(14px * var(--user-icon-scale, 1));
+}
+
+/* --- Photo Widget (.card.photo) — empty state illustration icon only --- */
+html[data-icon-scale="1"] .card.photo .photo-empty-ico {
+  width: calc(34px * var(--user-icon-scale, 1));
+  height: calc(34px * var(--user-icon-scale, 1));
+}
+html[data-icon-scale="1"] .card.photo .photo-empty-ico svg {
+  width: calc(18px * var(--user-icon-scale, 1));
+  height: calc(18px * var(--user-icon-scale, 1));
+}
+
+/* --- RSS News (.card.rss) — article thumbnails only --- */
+html[data-icon-scale="1"] .card.rss .rss-thumb {
+  width: min(calc(54px * var(--user-icon-scale, 1)), 34%);
+  height: calc(40px * var(--user-icon-scale, 1));
+}
+
+/* --- Habits (.card.habits) — status dots & progress ring only --- */
+html[data-icon-scale="1"] .card.habits:not(.expanded-card) .hb-dot {
+  width: min(calc(15px * var(--user-icon-scale, 1)), 21px);
+  height: min(calc(15px * var(--user-icon-scale, 1)), 21px);
+}
+html[data-icon-scale="1"] .card.habits .hb-ring-wrap,
+html[data-icon-scale="1"] .card.habits .hb-ring-svg {
+  width: min(calc(34px * var(--user-icon-scale, 1)), 44px);
+  height: min(calc(34px * var(--user-icon-scale, 1)), 44px);
+}
+
+/* --- Color Picker (.card.colorpicker) — color swatch dot only --- */
+html[data-icon-scale="1"] .card.colorpicker .cp-dot-wrap {
+  width: calc(18px * var(--user-icon-scale, 1));
+  height: calc(18px * var(--user-icon-scale, 1));
+  flex-shrink: 0;
+}
+
+/* --- Quote (.card.quote) — decorative quote mark only --- */
+html[data-icon-scale="1"] .card.quote .quote-mark {
+  font-size: calc(34px * var(--user-icon-scale, 1));
 }
