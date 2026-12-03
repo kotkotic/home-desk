@@ -1712,8 +1712,8 @@ export function attachBreathing(card, item, ctx, expanded = false) {
       w = rect.width;
       h = rect.height;
     }
-    w = Math.max(80, Math.round(w));
-    h = Math.max(80, Math.round(h));
+    w = Math.max(24, Math.round(w));
+    h = Math.max(24, Math.round(h));
     const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
     if (w === cw && h === ch && nextDpr === dpr && canvas.width > 0) return;
     cw = w;
@@ -2259,14 +2259,18 @@ function buildSmoothPath(coords) {
 
 function buildCompactChartSvg(series, up, uidSuffix, width = 240, height = 88) {
   if (!Array.isArray(series) || series.length < 2) return '';
-  const w = Math.max(120, Math.round(width));
-  const h = Math.max(48, Math.round(height));
+  const w = Math.max(36, Math.round(width));
+  const h = Math.max(16, Math.round(height));
   const vals = series.map((p) => p.v);
   const min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max - min) * 0.14 || (max * 0.005) || 1;
   const lo = min - pad, hi = max + pad, span = hi - lo || 1;
-  const pl = 4, pr = 8, pt = 7, pb = 7;
-  const cw = w - pl - pr, ch = h - pt - pb;
+  const isMicro = w < 90 || h < 34;
+  const pl = isMicro ? 2 : 4, pr = isMicro ? 4 : 8, pt = isMicro ? 3 : 7, pb = isMicro ? 3 : 7;
+  const cw = Math.max(12, w - pl - pr), ch = Math.max(8, h - pt - pb);
+  const strokeW = isMicro ? 1.5 : (w >= 260 ? 2.4 : 2);
+  const endR = isMicro ? 2.2 : 3.2;
+  const haloR = isMicro ? 4 : 6;
 
   const coords = series.map((p, i) => {
     const x = pl + (i / (series.length - 1)) * cw;
@@ -2287,18 +2291,18 @@ function buildCompactChartSvg(series, up, uidSuffix, width = 240, height = 88) {
     </defs>
     <line x1="${pl}" y1="${first.y.toFixed(1)}" x2="${pl + cw}" y2="${first.y.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3" opacity="0.65"/>
     <path d="${areaD}" fill="url(#${gid})"/>
-    <path d="${pathD}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle class="mk-end-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="6" fill="${col}" opacity="0.2"/>
-    <circle class="mk-end-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="3.2" fill="${col}"/>
+    <path d="${pathD}" fill="none" stroke="${col}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="mk-end-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="${haloR}" fill="${col}" opacity="0.2"/>
+    <circle class="mk-end-dot" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="${endR}" fill="${col}"/>
     <line class="mk-xhair-v" x1="0" y1="${pt}" x2="0" y2="${pt + ch}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
-    <circle class="mk-xhair-dot" cx="0" cy="0" r="3.8" fill="var(--surface)" stroke="${col}" stroke-width="2" opacity="0"/>
+    <circle class="mk-xhair-dot" cx="0" cy="0" r="${isMicro ? 2.6 : 3.8}" fill="var(--surface)" stroke="${col}" stroke-width="2" opacity="0"/>
   </svg>`;
 }
 
 function buildExpandedChartSvg(series, meta, tfId, up, uidSuffix, width = 640, height = 340) {
   if (!Array.isArray(series) || series.length < 2) return '';
-  const w = Math.max(260, Math.round(width));
-  const h = Math.max(180, Math.round(height));
+  const w = Math.max(200, Math.round(width));
+  const h = Math.max(115, Math.round(height));
   const vals = series.map((p) => p.v);
   const min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max - min) * 0.12 || (max * 0.004) || 1;
@@ -2757,8 +2761,8 @@ export function attachMarket(card, item, ctx, expanded = false) {
     const uidSuffix = esc(String(item.id || 'mk').replace(/[^a-z0-9]/gi, '').slice(0, 8));
     const vals = series.map((p) => p.v);
     const min = Math.min(...vals), max = Math.max(...vals);
-    const pad = (max - min) * (isExp ? 0.12 : 0.14) || (max * 0.005) || 1;
-    const lo = min - pad, hi = max + pad, span = hi - lo || 1;
+    let pad = (max - min) * (isExp ? 0.12 : 0.14) || (max * 0.005) || 1;
+    let lo = min - pad, hi = max + pad, span = hi - lo || 1;
     const openVal = series[0].v;
     const closeVal = series[series.length - 1].v;
     const isUp = isExp
@@ -2770,12 +2774,17 @@ export function attachMarket(card, item, ctx, expanded = false) {
     const syncSvgMetrics = () => {
       const svg = chartWrap.querySelector('svg');
       if (!svg) return;
-      const vbW = +(svg.dataset.w || (isExp ? 640 : 240));
-      const vbH = +(svg.dataset.h || (isExp ? 340 : 88));
-      const pl = +(svg.dataset.pl || (isExp ? 10 : 4));
-      const pr = +(svg.dataset.pr || (isExp ? 68 : 8));
-      const pt = +(svg.dataset.pt || (isExp ? 16 : 7));
-      const pb = +(svg.dataset.pb || (isExp ? 28 : 7));
+      const isDetailedSvg = isExp || svg.classList.contains('mk-big-svg');
+      pad = (max - min) * (isDetailedSvg ? 0.12 : 0.14) || (max * (isDetailedSvg ? 0.004 : 0.005)) || 1;
+      lo = min - pad;
+      hi = max + pad;
+      span = hi - lo || 1;
+      const vbW = +(svg.dataset.w || (isDetailedSvg ? 640 : 240));
+      const vbH = +(svg.dataset.h || (isDetailedSvg ? 340 : 88));
+      const pl = +(svg.dataset.pl || (isDetailedSvg ? 10 : 4));
+      const pr = +(svg.dataset.pr || (isDetailedSvg ? 68 : 8));
+      const pt = +(svg.dataset.pt || (isDetailedSvg ? 16 : 7));
+      const pb = +(svg.dataset.pb || (isDetailedSvg ? 28 : 7));
       metrics = { vbW, vbH, pl, pr, pt, pb, cw: vbW - pl - pr, ch: vbH - pt - pb };
     };
 
@@ -2784,12 +2793,13 @@ export function attachMarket(card, item, ctx, expanded = false) {
       const rect = chartWrap.getBoundingClientRect();
       const rw = Math.round(rect.width);
       const rh = Math.round(rect.height);
-      if (rw < 40 || rh < 30) return;
+      if (rw < 20 || rh < 12) return;
       if (Math.abs(rw - lastW) < 2 && Math.abs(rh - lastH) < 2) return;
       lastW = rw;
       lastH = rh;
       const tip = chartWrap.querySelector('.mk-tooltip');
-      const svgMarkup = isExp
+      const useDetailed = isExp || (rw >= 280 && rh >= 130);
+      const svgMarkup = useDetailed
         ? buildExpandedChartSvg(series, meta, curTf, isUp, uidSuffix, rw, rh)
         : buildCompactChartSvg(series, isUp, uidSuffix, rw, rh);
       const oldSvg = chartWrap.querySelector('svg');
@@ -3112,8 +3122,8 @@ export function attachPingPong(card, item, ctx) {
   const resize = () => {
     const r = stage.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(120, Math.floor(r.width * dpr));
-    canvas.height = Math.max(100, Math.floor(r.height * dpr));
+    canvas.width = Math.max(40, Math.floor(r.width * dpr));
+    canvas.height = Math.max(40, Math.floor(r.height * dpr));
     draw();
   };
 

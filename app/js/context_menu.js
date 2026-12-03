@@ -32,6 +32,8 @@ const SVG = {
   catalog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   moveRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
   moveLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+  unpin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
 };
 
 
@@ -113,10 +115,11 @@ export function createSmartContextMenu(api) {
     el.className = 'hd-ctx-menu';
     el.setAttribute('role', 'menu');
 
+    const isPinned = item.gridPinned === true;
     let html = `
       <div class="hd-ctx-head">
         <span class="ctx-head-title">${esc(item.label || def.name)}</span>
-        <span class="ctx-head-meta">${curW}×${curH}</span>
+        <span class="ctx-head-meta">${isPinned ? 'Закреплён · ' : ''}${curW}×${curH}</span>
       </div>`;
 
     // Type-specific smart actions
@@ -150,6 +153,7 @@ export function createSmartContextMenu(api) {
     if (EXPANDABLE_TYPES.has(item.type)) {
       html += itemRow('expand', SVG.expand, 'Развернуть на весь экран');
     }
+    html += itemRow('toggle-pin', isPinned ? SVG.unpin : SVG.pin, isPinned ? 'Открепить виджет' : 'Закрепить виджет', '', isPinned ? 'is-pinned-act' : '');
     html += itemRow('edit-item', SVG.sliders, 'Настроить виджет');
     html += itemRow('rename-item', SVG.edit, 'Переименовать…');
     html += itemRow('dup', SVG.dup, 'Дублировать');
@@ -164,8 +168,10 @@ export function createSmartContextMenu(api) {
     for (const opt of sizeOpts) {
       const [cw, ch] = opt.span;
       const isCur = activeSzKey === opt.key;
-      const titleText = opt.key === 'auto' ? `По умолчанию: ${cw}×${ch}` : `${opt.label}: ${cw}×${ch}`;
-      html += `<button type="button" class="hd-ctx-sz${opt.key === 'auto' ? ' is-auto' : ''}${isCur ? ' active' : ''}" data-sz="${opt.key}" aria-pressed="${isCur ? 'true' : 'false'}" title="${titleText}">${opt.label}</button>`;
+      const titleText = isPinned
+        ? 'Сначала открепите виджет'
+        : (opt.key === 'auto' ? `По умолчанию: ${cw}×${ch}` : `${opt.label}: ${cw}×${ch}`);
+      html += `<button type="button" class="hd-ctx-sz${opt.key === 'auto' ? ' is-auto' : ''}${isCur ? ' active' : ''}" data-sz="${opt.key}" aria-pressed="${isCur ? 'true' : 'false'}" title="${titleText}"${isPinned ? ' disabled' : ''}>${opt.label}</button>`;
     }
     html += `</div>`;
 
@@ -207,6 +213,7 @@ export function createSmartContextMenu(api) {
       else if (act === 'folder-toggle-labels') api.setFolderLayout?.(item, { hideLabels: !item.hideLabels });
       else if (mfIco) api.setFolderLayout?.(item, { iconSize: mfIco });
       else if (act === 'expand') api.expandItem(item.id);
+      else if (act === 'toggle-pin') api.togglePinItem?.(item);
       else if (act === 'edit-item') api.editItem(item);
       else if (act === 'rename-item') api.renameItem?.(item);
       else if (act === 'dup') api.duplicateItem(item);

@@ -15,11 +15,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/kotkotic/home-desk/releases/latest"><img src="https://img.shields.io/badge/Скачать_Home_Desk_v6.8.4-Releases-E02424?style=for-the-badge&logo=github&logoColor=white" alt="Скачать Home Desk v6.8.4" /></a>
+    <a href="https://github.com/kotkotic/home-desk/releases/latest"><img src="https://img.shields.io/badge/Скачать_Home_Desk_v6.13.0-Releases-E02424?style=for-the-badge&logo=github&logoColor=white" alt="Скачать Home Desk v6.13.0" /></a>
   </p>
 
   <p>
-    <a href="#что-нового-в-v684">Что нового</a> ·
+    <a href="#что-нового-в-v6130">Что нового</a> ·
     <a href="#темы-оформления">Темы</a> ·
     <a href="#плавающий-поиск-поверх-сайтов-altt">Быстрый поиск</a> ·
     <a href="#стартовые-наборы-bento">Bento-наборы</a> ·
@@ -30,14 +30,14 @@
 
   <br />
 
-  <img src="assets/media/hero-showcase.png" alt="Home Desk v6.8.4 — доска Studio Matte и поиск Alt+T" width="100%" />
+  <img src="assets/media/hero-showcase.png" alt="Home Desk — доска Studio Matte и поиск Alt+T" width="100%" />
 </div>
 
 <br />
 
-## Что нового в v6.8.4
+## Что нового в v6.13.0
 
-Крупный скачок с `v6.4.1`: своя палитра, прозрачность по слоям, менеджер горячих клавиш и Режим фокуса 2.0.
+Раскладка теперь привязана к ширине сетки: виджеты больше не съезжают при переносе окна между мониторами и возвращаются на место 1-в-1, а при старте битые координаты лечатся автоматически.
 
 <div align="center">
   <img src="assets/media/feature-settings-v68.png" alt="Настройки Home Desk v6.8.4: акцент, прозрачность, масштаб иконок" width="100%" />
@@ -165,7 +165,7 @@
 
 ## Установка за 30 секунд
 
-1. Скачай свежий архив `home_desk_v6_8_4.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй.
+1. Скачай свежий архив `home_desk_v6_13_0.zip` из раздела [Releases](https://github.com/kotkotic/home-desk/releases/latest) и распакуй.
 2. Запусти `install.bat` из распакованной папки, один раз.
 3. Открой в браузере `chrome://extensions`.
 4. Включи **Режим разработчика** в правом верхнем углу.

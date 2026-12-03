@@ -1,7 +1,7 @@
 /* Clay Studio Base Rules — color & surface tokens live in css/theme_tokens.css */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; }
 
 body {
   font-family: var(--font);

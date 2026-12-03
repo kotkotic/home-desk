@@ -1,5 +1,5 @@
 // =========================================================================
-// Home Desk v6.8.4 — Quick Search & Command Overlay (Alt+T)
+// Home Desk v6.4.1 — Quick Search & Command Overlay (Alt+T)
 // Runs inside an isolated Shadow DOM on top of ANY website (and in standalone
 // launcher.html popup fallback on restricted chrome:// pages).
 // Keyboard-First Architecture:

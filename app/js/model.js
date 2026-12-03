@@ -5,6 +5,7 @@ import { QUOTES } from './presets.js';
 import { DEFAULT_HOTKEYS, normalizeHotkeys } from './hotkeys.js';
 import { defaultSurfaceAlpha, normalizeSurfaceAlpha } from './surface_alpha.js';
 import { normalizeIconScale } from './icon_scale.js';
+import { normalizeTextScale } from './text_scale.js';
 
 export const VERSION = 3;
 
@@ -271,198 +272,211 @@ export const EXPANDABLE_TYPES = new Set([
   'pomodoro', 'snippets', 'ambient', 'sessions', 'progress', 'moodtracker', 'rss',
 ]);
 
-// Single source of truth for widget defaults and strict minimums.
+// Unconstrained board resize bounds; quick menu presets & Auto-Tidy use `presetMax`.
+export const FREE_MAX_COLS = 64;
+export const FREE_MAX_ROWS = 28;
+
+// Single source of truth for widget defaults and micro minimums.
 export const WIDGET_DEFS = {
   clock: {
     name: 'Часы',
     cat: 'time',
     desc: 'Время, дата и день недели',
     glow: '#38bdf8',
-    span: [4, 3], min: [3, 2], max: [12, 6],
+    span: [4, 3], min: [2, 1], presetMax: [12, 6], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   weather: {
     name: 'Погода',
     cat: 'info',
     desc: 'Живая погода Open-Meteo с прогнозом',
     glow: '#f59e0b',
-    span: [4, 3], min: [4, 3], max: [9, 6],
+    span: [4, 3], min: [2, 1], presetMax: [9, 6], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   calc: {
     name: 'Калькулятор',
     cat: 'tools',
     desc: 'Калькулятор с историей вычислений',
     glow: '#fb7185',
-    span: [5, 7], min: [4, 6], max: [8, 10],
+    span: [5, 7], min: [2, 2], presetMax: [8, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   calendar: {
     name: 'Календарь и события',
     cat: 'time',
     desc: 'Сетка месяца, события и отсчёт дней',
     glow: '#818cf8',
-    span: [6, 7], min: [6, 6], max: [12, 11],
+    span: [6, 7], min: [2, 2], presetMax: [12, 11], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   habits: {
     name: 'Трекер привычек',
     cat: 'productivity',
     desc: 'Привычки на 7 дней и матрица на месяц',
     glow: '#34d399',
-    span: [6, 5], min: [6, 4], max: [12, 10],
+    span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   breathing: {
     name: 'Дыхание',
     cat: 'relax',
     desc: 'Дыхательные практики 4-7-8 и квадрат',
     glow: '#2dd4bf',
-    span: [4, 5], min: [4, 4], max: [9, 9],
+    span: [4, 5], min: [2, 2], presetMax: [9, 9], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   market: {
     name: 'Рынки и валюты',
     cat: 'info',
     desc: 'Курсы валют, крипта и мини-графики',
     glow: '#22c55e',
-    span: [6, 5], min: [5, 4], max: [14, 10],
+    span: [6, 5], min: [2, 2], presetMax: [14, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   colorpicker: {
     name: 'Color Picker',
     cat: 'tools',
     desc: 'Палитра HSV/Alpha, HEX, RGB и OKLCH',
     glow: '#c084fc',
-    span: [5, 6], min: [5, 5], max: [9, 9],
+    span: [5, 6], min: [2, 2], presetMax: [9, 9], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   pingpong: {
     name: 'Ping-Pong',
     cat: 'relax',
     desc: 'Мини-игра пинг-понг в стиле Nothing',
     glow: '#6E5CB4',
-    span: [6, 5], min: [4, 5], max: [12, 10],
+    span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   shortcut: {
     name: 'Ярлык-ссылка',
     cat: 'tools',
     desc: 'Быстрый ярлык с каталогом сервисов',
     glow: '#60a5fa',
-    span: [2, 2], min: [2, 2], max: [6, 4],
+    span: [2, 2], min: [1, 1], presetMax: [6, 4], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   minifolder: {
     name: 'Панель ссылок',
     cat: 'tools',
     desc: 'Панель быстрых ссылок и пресетов',
     glow: '#38bdf8',
-    span: [7, 4], min: [4, 2], max: [14, 10],
+    span: [7, 4], min: [2, 1], presetMax: [14, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   search: {
     name: 'Поиск',
     cat: 'tools',
     desc: 'Поиск в Google, Яндекс, Brave, Perplexity, Wikipedia и др.',
     glow: '#94a3b8',
-    span: [8, 2], min: [5, 2], max: [16, 2],
+    span: [8, 2], min: [2, 1], presetMax: [16, 2], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   todo: {
     name: 'Задачи',
     cat: 'productivity',
     desc: 'Список дел с прогрессом и фильтрами',
     glow: '#4ade80',
-    span: [6, 5], min: [4, 4], max: [12, 12],
+    span: [6, 5], min: [2, 2], presetMax: [12, 12], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   kanban: {
     name: 'Канбан-доска',
     cat: 'productivity',
     desc: 'Доска с колонками, тегами и дедлайнами',
     glow: '#a78bfa',
-    span: [12, 7], min: [4, 5], max: [20, 14],
+    span: [12, 7], min: [3, 2], presetMax: [20, 14], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   note: {
     name: 'Заметка',
     cat: 'productivity',
     desc: 'Заметка с автосохранением и редактором',
     glow: '#fbbf24',
-    span: [6, 5], min: [4, 3], max: [14, 12],
+    span: [6, 5], min: [2, 1], presetMax: [14, 12], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   quote: {
     name: 'Цитата дня',
     cat: 'info',
     desc: 'Коллекция из 60 цитат с чистой типографикой',
     glow: '#e879f9',
-    span: [6, 3], min: [4, 3], max: [14, 6],
+    span: [6, 3], min: [2, 1], presetMax: [14, 6], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   progress: {
     name: 'Прогресс и события',
     cat: 'time',
     desc: 'Прогресс дня, недели, месяца и событий',
     glow: '#22d3ee',
-    span: [5, 4], min: [4, 3], max: [10, 8],
+    span: [5, 4], min: [2, 1], presetMax: [10, 8], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   moodtracker: {
     name: 'Трекер настроения',
     cat: 'relax',
     desc: 'Ежедневные отметки настроения и тренд',
     glow: '#f472b6',
-    span: [6, 5], min: [3, 3], max: [10, 9],
+    span: [6, 5], min: [2, 2], presetMax: [10, 9], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   coinflip: {
     name: 'Монетка',
     cat: 'relax',
     desc: '3D-монетка с 4 скинами и плавной физикой',
     glow: '#d99e34',
-    span: [3, 3], min: [3, 3], max: [6, 6],
+    span: [3, 3], min: [1, 1], presetMax: [6, 6], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   pomodoro: {
     name: 'Таймер',
     cat: 'time',
     desc: 'Гибкий таймер (ММ:СС) и режим Помодоро',
     glow: '#c7744b',
-    span: [5, 6], min: [4, 5], max: [9, 9],
+    span: [5, 6], min: [2, 2], presetMax: [9, 9], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   snippets: {
     name: 'Сниппеты текста',
     cat: 'tools',
     desc: 'Шаблоны текста и копирование в один клик',
     glow: '#6d8f42',
-    span: [6, 5], min: [4, 4], max: [12, 10],
+    span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   ambient: {
     name: 'Фоновые звуки',
     cat: 'relax',
     desc: 'Автономный микшер шума и звуков природы на Web Audio API',
     glow: '#38bdf8',
-    span: [6, 5], min: [4, 4], max: [10, 8],
+    span: [6, 5], min: [2, 2], presetMax: [10, 8], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   sessions: {
     name: 'Сессии вкладок',
     cat: 'tools',
     desc: 'Сохранение и восстановление открытых вкладок окна',
     glow: '#60a5fa',
-    span: [6, 5], min: [4, 4], max: [12, 10],
+    span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   converter: {
     name: 'Конвертер валют',
     cat: 'info',
     desc: 'Двусторонний пересчёт фиатных валют и криптовалют',
     glow: '#22c55e',
-    span: [5, 4], min: [4, 4], max: [9, 7],
+    span: [5, 4], min: [2, 2], presetMax: [9, 7], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   photo: {
     name: 'Фото',
     cat: 'relax',
     desc: 'Личные фотографии, слайдшоу и подписи',
     glow: '#f472b6',
-    span: [4, 4], min: [3, 3], max: [12, 10],
+    span: [4, 4], min: [1, 1], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   rss: {
     name: 'RSS Новости',
     cat: 'info',
     desc: 'Чистая лента новостей из ваших RSS и Atom источников',
     glow: '#fb923c',
-    span: [5, 5], min: [4, 4], max: [12, 10],
+    span: [5, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
 };
 
 export const WIDGETS = Object.entries(WIDGET_DEFS).map(([type, d]) => ({
-  type, ...d, span: d.span.slice(), min: d.min.slice(), max: d.max.slice(),
+  type, ...d, span: d.span.slice(), min: d.min.slice(), presetMax: (d.presetMax || d.max).slice(), max: d.max.slice(),
 }));
 
 export function defOf(type) {
-  return WIDGET_DEFS[type] || { name: String(type || 'Виджет'), cat: 'tools', desc: '', glow: '#60a5fa', span: [4, 4], min: [3, 3], max: [12, 12] };
+  return WIDGET_DEFS[type] || {
+    name: String(type || 'Виджет'),
+    cat: 'tools',
+    desc: '',
+    glow: '#60a5fa',
+    span: [4, 4],
+    min: [2, 2],
+    presetMax: [12, 12],
+    max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  };
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -510,6 +524,7 @@ export function defaultSettings() {
     customAccent: null,
     surfaceAlpha: defaultSurfaceAlpha(),
     iconScale: null,
+    textScale: null,
     radius: 20,
     showNetBadge: true,
     netBadgeMetric: 'ping', // ping | speed
@@ -820,7 +835,7 @@ export function defaultState() {
 }
 
 export function createPage(name, icon = '🏠') {
-  return { id: uid(), name, icon, background: null, items: [] };
+  return { id: uid(), name, icon, background: null, sourceCols: null, items: [] };
 }
 
 export function createItem(type, extra = {}) {
@@ -1041,11 +1056,15 @@ export function getWidgetSizePresets(type, cols = 24, rows = 28) {
   const def = defOf(type);
   const c = Math.max(1, Math.floor(Number(cols) || 24));
   const r = Math.max(1, Math.floor(Number(rows) || 28));
+  const pMax = def.presetMax || def.max;
   const minW = Math.min(def.min[0], c);
   const minH = Math.min(def.min[1], r);
-  const maxW = Math.max(minW, Math.min(def.max[0], c));
-  const maxH = Math.max(minH, Math.min(def.max[1], r));
-  const [defW, defH] = clampSpanForDef(def, def.span[0], def.span[1], c, r);
+  const maxW = Math.max(minW, Math.min(pMax[0], c));
+  const maxH = Math.max(minH, Math.min(pMax[1], r));
+  const [defW, defH] = [
+    Math.round(clampNum(def.span[0], minW, maxW)),
+    Math.round(clampNum(def.span[1], minH, maxH)),
+  ];
 
   const clamp = (w, h) => [
     Math.round(clampNum(w, minW, maxW)),
@@ -1177,11 +1196,17 @@ export function normalizeItem(raw, fromV1 = false) {
   if (item.sizeMode && !['auto', 's', 'm', 'l', 'wide', 'custom'].includes(item.sizeMode)) {
     delete item.sizeMode;
   }
+  if (item.gridPinned === true) item.gridPinned = true;
+  else delete item.gridPinned;
   if (Array.isArray(item.pos) && item.pos.length === 2) {
     const c = Math.round(Number(item.pos[0]));
     const r = Math.round(Number(item.pos[1]));
     if (Number.isFinite(c) && Number.isFinite(r)) {
-      item.pos = [Math.max(0, c), Math.max(0, r)];
+      const safeW = Array.isArray(item.span) ? item.span[0] : def.span[0];
+      const safeH = Array.isArray(item.span) ? item.span[1] : def.span[1];
+      const clampedC = Math.max(0, Math.min(c, Math.max(0, FREE_MAX_COLS * 2 - safeW)));
+      const clampedR = Math.max(0, Math.min(r, Math.max(0, FREE_MAX_ROWS - safeH)));
+      item.pos = [clampedC, clampedR];
     } else {
       delete item.pos;
     }
@@ -1305,8 +1330,9 @@ export function normalizeState(raw) {
   // Normalize per-layer surface transparency: { widgets, modals, menus, panels } each number (0.15..1) | null
   state.settings.surfaceAlpha = normalizeSurfaceAlpha(rawSet.surfaceAlpha);
 
-  // Normalize global widget icon scale: number (0.75..1.40, step 0.05) | null (1.0 = null)
+  // Normalize global widget icon & text scale: number | null (1.0 = null)
   state.settings.iconScale = normalizeIconScale(rawSet.iconScale);
+  state.settings.textScale = normalizeTextScale(rawSet.textScale);
   delete state.settings.accent;
 
   // Normalize & migrate background config (supports theme, color, image URL, and IndexedDB media)
@@ -1352,6 +1378,7 @@ export function normalizeState(raw) {
       name: String(p.name || 'Страница'),
       icon: (!p.icon || p.icon === '◈') ? '🏠' : p.icon,
       background: p.background ?? null,
+      sourceCols: (Number.isFinite(Number(p.sourceCols)) && Number(p.sourceCols) >= 4) ? Math.round(Number(p.sourceCols)) : null,
       items: (Array.isArray(p.items) ? p.items : [])
         .map(migrateLegacyItem)
         .filter((it) => it && typeof it === 'object' && WIDGET_DEFS[it.type])

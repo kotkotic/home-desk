@@ -1,0 +1,644 @@
+/* =========================================================================
+   Home Desk — User Customization Override Layer (v6.8.0)
+   Loaded AFTER all theme stylesheets so :root custom properties cleanly
+   override surface background alphas (via OKLCH relative color syntax,
+   keeping text & icons 100% sharp), derived accent borders, and global
+   widget icon scaling without touching component inline styles.
+   ========================================================================= */
+
+:root {
+  --user-icon-scale: 1;
+}
+
+/* -------------------------------------------------------------------------
+   1. WIDGET SURFACE ALPHA OVERRIDE (oklch relative color — text stays 100%)
+   ------------------------------------------------------------------------- */
+[data-user-widget-alpha="1"] .card:not(.expanded-card) {
+  background-color: oklch(from var(--surface) l c h / var(--user-widget-alpha));
+  backdrop-filter: blur(14px) saturate(1.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.22);
+}
+
+[data-user-widget-alpha="1"] .card.note:not(.expanded-card),
+[data-user-widget-alpha="1"] .card[data-type="note"]:not(.expanded-card) {
+  background-color: oklch(from var(--butter-bg) l c h / var(--user-widget-alpha));
+}
+
+[data-user-widget-alpha="1"][data-theme="liquid"] .card:not(.expanded-card) {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.015) 42%, transparent 66%),
+    oklch(from var(--surface) l c h / var(--user-widget-alpha));
+  backdrop-filter: blur(var(--glass-blur, 22px)) saturate(var(--glass-sat, 1.55));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 22px)) saturate(var(--glass-sat, 1.55));
+}
+
+[data-user-widget-alpha="1"][data-theme="liquid"] .card:not(.expanded-card):hover {
+  background:
+    radial-gradient(120% 90% at 18% 0%, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 42%, transparent 66%),
+    oklch(from var(--surface-hover) l c h / var(--user-widget-hover-alpha));
+}
+
+[data-user-widget-alpha="1"][data-theme="gta6"] .card:not(.expanded-card) {
+  background-color: oklch(from var(--surface) l c h / var(--user-widget-alpha));
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+[data-user-widget-alpha="1"][data-theme="gta6"] .card.note:not(.expanded-card),
+[data-user-widget-alpha="1"][data-theme="gta6"] .card[data-type="note"]:not(.expanded-card) {
+  background-color: oklch(from var(--butter-bg) l c h / var(--user-widget-alpha));
+}
+
+[data-user-widget-alpha="1"][data-theme="nothing"] .card.type-note:not(.expanded-card) {
+  background-color: oklch(from var(--surface-elev) l c h / var(--user-widget-alpha));
+}
+
+/* -------------------------------------------------------------------------
+   2. MODAL WINDOWS ALPHA OVERRIDE (safe floor >= 58%, always frosted)
+   ------------------------------------------------------------------------- */
+[data-user-modal-alpha="1"] .settings-modal,
+[data-user-modal-alpha="1"] .dialog,
+[data-user-modal-alpha="1"] .modal-picker,
+[data-user-modal-alpha="1"] .cmdk-dialog,
+[data-user-modal-alpha="1"] .cmd-dialog {
+  background-color: oklch(from var(--modal-bg, var(--board)) l c h / var(--user-modal-alpha));
+  backdrop-filter: blur(22px) saturate(1.32);
+  -webkit-backdrop-filter: blur(22px) saturate(1.32);
+}
+
+[data-user-modal-alpha="1"] .settings-head,
+[data-user-modal-alpha="1"] .dialog-head,
+[data-user-modal-alpha="1"] .dialog-actions,
+[data-user-modal-alpha="1"] .mp-head {
+  background-color: oklch(from var(--modal-header, var(--surface)) l c h / var(--user-modal-head-alpha));
+}
+
+[data-user-modal-alpha="1"] .dialog-body {
+  background: transparent;
+}
+
+[data-user-modal-alpha="1"] .expand-modal .card.expanded-card,
+[data-user-modal-alpha="1"] .expand-modal .card.expanded-card:hover {
+  background: oklch(from var(--modal-bg, var(--surface)) l c h / var(--user-modal-alpha));
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+}
+
+[data-user-modal-alpha="1"] .expand-modal .card.expanded-card.note,
+[data-user-modal-alpha="1"] .expand-modal .card.expanded-card.note:hover {
+  background: oklch(from var(--butter-bg) l c h / var(--user-modal-alpha));
+}
+
+/* -------------------------------------------------------------------------
+   3. CONTEXT MENUS & POPOVERS ALPHA OVERRIDE (safe floor >= 62%)
+   ------------------------------------------------------------------------- */
+[data-user-menu-alpha="1"] .ctx-menu,
+[data-user-menu-alpha="1"] .ui-select-menu,
+[data-user-menu-alpha="1"] .ui-color-pop,
+[data-user-menu-alpha="1"] .wc-geo-list,
+[data-user-menu-alpha="1"] .weather-ac-list {
+  background-color: oklch(from var(--surface-elev) l c h / var(--user-menu-alpha));
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* -------------------------------------------------------------------------
+   4. TABS & PANELS ALPHA OVERRIDE (topbar, pill-group, tabs, net badge, dock)
+   ------------------------------------------------------------------------- */
+[data-user-panel-alpha="1"] #pagesBar .pill-group {
+  background-color: oklch(from var(--well) l c h / var(--user-panel-alpha));
+  backdrop-filter: blur(14px) saturate(1.22);
+  -webkit-backdrop-filter: blur(14px) saturate(1.22);
+}
+
+[data-user-panel-alpha="1"] #pagesBar .bar-btn,
+[data-user-panel-alpha="1"] #pagesBar .page-tab.active,
+[data-user-panel-alpha="1"] .net-badge,
+[data-user-panel-alpha="1"] .gta-time-dock {
+  background-color: oklch(from var(--surface-elev) l c h / var(--user-panel-elev-alpha));
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+}
+
+[data-user-panel-alpha="1"][data-theme="gta6"] .page-tab::before {
+  background-color: oklch(from rgba(18, 20, 26, 1) l c h / var(--user-panel-alpha));
+}
+
+[data-user-panel-alpha="1"][data-theme="gta6"] .page-tab.active::before {
+  background-color: oklch(from #F4F3F0 l c h / var(--user-panel-elev-alpha));
+}
+
+[data-user-panel-alpha="1"][data-theme="liquid"] .page-tab.active {
+  background-color: oklch(from rgba(255, 255, 255, 1) l c h / calc(var(--user-panel-alpha) * 0.24));
+}
+
+/* -------------------------------------------------------------------------
+   5. ACCENT DERIVED BORDER & FOCUS POLISH
+   ------------------------------------------------------------------------- */
+[data-user-accent="1"] .bar-btn.on,
+[data-user-accent="1"] .dialog-pill.active,
+[data-user-accent="1"] .sym-btn.active {
+  border-color: var(--accent-border, var(--accent));
+}
+
+/* -------------------------------------------------------------------------
+   6. GLOBAL WIDGET ICON & CONTENT SCALE (--user-icon-scale)
+   Respects widget geometry bounds so icons never overflow or break headers.
+   Link Folder (minifolder) respects --user-icon-scale in "auto" mode and
+   allows per-widget local overrides (S / M / L / XL).
+   ------------------------------------------------------------------------- */
+[data-user-icon-scale="1"] .shortcut .fav {
+  width: clamp(24px, calc(clamp(32px, 46cqmin, 52px) * var(--user-icon-scale, 1)), 74px);
+  height: clamp(24px, calc(clamp(32px, 46cqmin, 52px) * var(--user-icon-scale, 1)), 74px);
+  font-size: clamp(12px, calc(clamp(14px, 22cqmin, 22px) * var(--user-icon-scale, 1)), 30px);
+}
+
+[data-user-icon-scale="1"] .shortcut .fav svg,
+[data-user-icon-scale="1"] .shortcut .fav img {
+  width: clamp(16px, calc(26px * var(--user-icon-scale, 1)), 42px);
+  height: clamp(16px, calc(26px * var(--user-icon-scale, 1)), 42px);
+}
+
+[data-user-icon-scale="1"] .shortcut .lbl {
+  font-size: clamp(9.5px, calc(12px * clamp(0.85, var(--user-icon-scale, 1), 1.22)), 15px);
+}
+
+[data-user-icon-scale="1"] .card-hd .card-ico,
+[data-user-icon-scale="1"] .card-hd > svg:first-child {
+  width: calc(15px * clamp(0.84, var(--user-icon-scale, 1), 1.22));
+  height: calc(15px * clamp(0.84, var(--user-icon-scale, 1), 1.22));
+}
+
+[data-user-icon-scale="1"] .weather-ico,
+[data-user-icon-scale="1"] .weather-icon,
+[data-user-icon-scale="1"] .w-ico {
+  transform: scale(clamp(0.82, var(--user-icon-scale, 1), 1.25));
+  transform-origin: center;
+}
+
+[data-user-icon-scale="1"] .search-eng-btn svg,
+[data-user-icon-scale="1"] .search-eng-btn img,
+[data-user-icon-scale="1"] .rss-fav,
+[data-user-icon-scale="1"] .habit-ico {
+  transform: scale(clamp(0.82, var(--user-icon-scale, 1), 1.24));
+  transform-origin: center;
+}
+
+/* =========================================================================
+   7. APPEARANCE CUSTOMIZATION PANEL UI (Anti-Slop Operate Craft)
+   Concentric radii: outer card 16px (pad 12px) -> inner preview 10px -> chips 7px
+   ========================================================================= */
+.cust-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.cust-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cust-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cust-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cust-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border-subtle, var(--border));
+  color: var(--ink-muted);
+}
+
+.cust-badge.is-custom {
+  background: var(--accent-soft);
+  border-color: var(--accent-border, var(--border));
+  color: var(--accent-text, var(--accent));
+}
+
+.cust-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  transition: background var(--anim), color var(--anim), border-color var(--anim), opacity var(--anim);
+}
+
+.cust-reset-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.cust-reset-btn:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+
+/* Compact Live Preview Stage (uses actual :root CSS tokens directly) */
+.cust-preview {
+  position: relative;
+  border-radius: 10px;
+  padding: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(90% 85% at 15% 15%, color-mix(in srgb, var(--accent) 26%, var(--desk)), transparent 70%),
+    radial-gradient(80% 90% at 88% 85%, color-mix(in srgb, var(--ok, var(--accent)) 18%, var(--desk)), transparent 68%),
+    var(--desk);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cust-pv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cust-pv-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background-color: var(--well);
+  border: 1px solid var(--border);
+}
+
+[data-user-panel-alpha="1"] .cust-pv-pills {
+  background-color: oklch(from var(--well) l c h / var(--user-panel-alpha));
+  backdrop-filter: blur(10px);
+}
+
+.cust-pv-tab {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: var(--ink-muted);
+}
+
+.cust-pv-tab.on {
+  background-color: var(--surface-elev);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-user-panel-alpha="1"] .cust-pv-tab.on {
+  background-color: oklch(from var(--surface-elev) l c h / var(--user-panel-elev-alpha));
+}
+
+.cust-pv-wcag {
+  font-size: 10px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-border, transparent);
+}
+
+.cust-pv-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.cust-pv-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+[data-user-widget-alpha="1"] .cust-pv-widget {
+  background-color: oklch(from var(--surface) l c h / var(--user-widget-alpha));
+}
+
+.cust-pv-w-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cust-pv-w-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cust-pv-w-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cust-pv-ico {
+  width: clamp(18px, calc(24px * var(--user-icon-scale, 1)), 34px);
+  height: clamp(18px, calc(24px * var(--user-icon-scale, 1)), 34px);
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border, var(--border));
+  color: var(--accent-text, var(--accent));
+  transition: width 120ms ease, height 120ms ease;
+}
+
+.cust-pv-ico svg {
+  width: 56%;
+  height: 56%;
+}
+
+.cust-pv-btn {
+  align-self: flex-start;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: background var(--anim);
+}
+
+.cust-pv-btn:hover {
+  background: var(--accent-hover);
+}
+
+.cust-pv-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cust-pv-modal,
+.cust-pv-menu {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(1.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cust-pv-modal {
+  background-color: var(--modal-bg, var(--board));
+}
+
+[data-user-modal-alpha="1"] .cust-pv-modal {
+  background-color: oklch(from var(--modal-bg, var(--board)) l c h / var(--user-modal-alpha));
+}
+
+.cust-pv-menu {
+  background-color: var(--surface-elev);
+}
+
+[data-user-menu-alpha="1"] .cust-pv-menu {
+  background-color: oklch(from var(--surface-elev) l c h / var(--user-menu-alpha));
+}
+
+.cust-pv-mini-lbl {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.cust-pv-mini-val {
+  font-size: 9.5px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+/* Subsections */
+.cust-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cust-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cust-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.cust-hint {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+/* Curated Swatch Strip + Custom Color Picker */
+.cust-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cust-swatch {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid var(--border);
+  background: var(--sw-color, var(--accent));
+  display: grid;
+  place-items: center;
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.cust-swatch:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+.cust-swatch.active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.cust-swatch.is-auto {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: var(--surface-elev);
+}
+
+.cust-swatch.is-auto.active {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+.cust-swatch svg {
+  width: 12px;
+  height: 12px;
+  color: var(--sw-ink, #FFFFFF);
+}
+
+.cust-picker-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 5px;
+  border-radius: 7px;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: border-color var(--anim), background var(--anim);
+}
+
+.cust-picker-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.cust-picker-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--accent);
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  flex-shrink: 0;
+}
+
+.cust-picker-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+/* 2x2 Surface Alpha Sliders Grid */
+.cust-alpha-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.cust-slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle, var(--border));
+}
+
+.cust-slider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.cust-slider-val {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cust-slider-val.is-default {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.cust-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--well);
+  outline: none;
+  cursor: pointer;
+}
+
+.cust-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface-elev);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  transition: transform 110ms ease;
+}
+
+.cust-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+@media (max-width: 560px) {
+  .cust-alpha-grid,
+  .cust-pv-grid {
+    grid-template-columns: 1fr;
+  }
+}

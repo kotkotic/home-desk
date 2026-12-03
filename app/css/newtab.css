@@ -7,7 +7,9 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 14px 18px 18px;
+  max-height: 100vh;
+  overflow: hidden;
+  padding: 14px 18px 14px;
   gap: 12px;
 }
 /* ---------- Top Floating Glass Dock (#pagesBar) ---------- */
@@ -92,18 +94,20 @@
 #boardWrap {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 4px 2px 24px;
+  overflow: hidden;
+  padding: 4px 2px 8px;
 }
 #board {
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 12), var(--cell));
   grid-auto-rows: var(--cell);
   gap: var(--gap);
-  min-height: 100%;
+  height: calc(var(--rows, 12) * var(--cell) + max(0, var(--rows, 12) - 1) * var(--gap));
+  max-height: 100%;
   align-content: start;
+  overflow: hidden;
 }
 #gridOverlay {
   position: absolute;
@@ -141,6 +145,9 @@
   position: relative;
   grid-column: calc(var(--c, 0) + 1) / span var(--w, 4);
   grid-row: calc(var(--r, 0) + 1) / span var(--h, 4);
+  height: calc(var(--h, 4) * var(--cell) + (var(--h, 4) - 1) * var(--gap));
+  min-width: 0;
+  min-height: 0;
   border-radius: var(--radius-card);
   background: var(--card);
   border: 1px solid var(--card-border);

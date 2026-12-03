@@ -2,10 +2,13 @@ import { loadState, saveState } from './storage.js';
 import { ACCENT_SWATCHES, applyCustomAccent, normalizeCustomAccent } from './accent_oklch.js';
 import { SURFACE_ALPHA_LAYERS, SURFACE_ALPHA_MIN_PCT, SURFACE_ALPHA_MAX_PCT, defaultSurfaceAlpha, normalizeAlphaValue, normalizeSurfaceAlpha, hasAnySurfaceAlphaOverride, getNativeLayerAlphaPct, applySurfaceAlpha } from './surface_alpha.js';
 import { ICON_SCALE_MIN, ICON_SCALE_MAX, ICON_SCALE_STEP, ICON_SCALE_DEFAULT, normalizeIconScale, getEffectiveIconScale, formatIconScaleBadge, applyIconScale } from './icon_scale.js';
+import { TEXT_SCALE_MIN, TEXT_SCALE_MAX, TEXT_SCALE_STEP, TEXT_SCALE_DEFAULT, normalizeTextScale, getEffectiveTextScale, formatTextScaleBadge, applyTextScale } from './text_scale.js';
+import { UI_SCALE_STORAGE_KEY, MANUAL_SCALE_MIN, MANUAL_SCALE_MAX, MANUAL_SCALE_STEP, MANUAL_SCALE_DEFAULT, INTERFACE_SCALE_MIN, INTERFACE_SCALE_MAX, INTERFACE_SCALE_STEP, INTERFACE_SCALE_DEFAULT, normalizeManualScale, normalizeInterfaceScale, normalizeUiScalePrefs, computeAutoScale, computeEffectiveUiScale, getScaledGridMetrics, computeVisibleGridBounds, applyUiScale, applyInterfaceScale, formatGridScaleBadge, formatInterfaceScaleBadge, loadUiScalePrefs, saveUiScalePrefs } from './ui_scale.js';
 import { createCommandPalette } from './command_palette.js';
 import { createZenMode } from './zen_mode.js';
 import { createSmartContextMenu, openShortcutsModal } from './context_menu.js';
 import { computeAutoTidyLayout } from './auto_tidy.js';
+import { computeDisplayLayout } from './responsive_grid.js';
 import {
   SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig, getLauncherThemeOptions, isValidLauncherTheme,
   EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES, defaultSettings,
@@ -156,7 +159,68 @@ function launchWelcomeGuide() {
 const undoStack = [];
 const redoStack = [];
 
-const D = () => DENSITIES[DEFAULT_DENSITY] || { cell: 36, gap: 8 };
+let uiScalePrefs = { auto: true, manualScale: MANUAL_SCALE_DEFAULT, interfaceScale: INTERFACE_SCALE_DEFAULT };
+let currentAutoScale = 1;
+let currentUiScale = 1;
+let lastAutoMeasureW = 0;
+let lastAutoMeasureH = 0;
+
+function computeBoardWorkspaceSize() {
+  if (isSidePanel) {
+    return {
+      width: board?.clientWidth || 360,
+      height: boardWrap?.clientHeight || 600,
+    };
+  }
+  // Use viewport-anchored dimensions (independent of --user-interface-scale topbar height)
+  // so adjusting Interface Scale never alters grid auto-scale or widget cell size.
+  const vw = window.innerWidth || app.clientWidth || 1280;
+  const vh = window.innerHeight || app.clientHeight || 800;
+  return {
+    width: Math.max(320, vw - 40),
+    height: Math.max(240, vh - 120),
+  };
+}
+
+function updateUiScale({ forceAuto = false } = {}) {
+  if (isSidePanel) {
+    currentAutoScale = 1;
+    currentUiScale = 1;
+    applyInterfaceScale(app, 1);
+    const metrics = applyUiScale(app, 1);
+    app.style.setProperty('--cell', `${metrics.cell}px`);
+    app.style.setProperty('--gap', `${metrics.gap}px`);
+    return metrics;
+  }
+  applyInterfaceScale(app, uiScalePrefs.interfaceScale);
+  const { width, height } = computeBoardWorkspaceSize();
+  // Hysteresis on height prevents ResizeObserver ping-pong when --topbar-scale tweaks bar height by a few px
+  if (
+    forceAuto
+    || !lastAutoMeasureW
+    || Math.abs(width - lastAutoMeasureW) >= 2
+    || Math.abs(height - lastAutoMeasureH) >= 14
+  ) {
+    currentAutoScale = computeAutoScale(width, height);
+    lastAutoMeasureW = width;
+    lastAutoMeasureH = height;
+  }
+  currentUiScale = computeEffectiveUiScale({
+    autoScale: currentAutoScale,
+    isAuto: uiScalePrefs.auto,
+    manualScale: uiScalePrefs.manualScale,
+  });
+  const metrics = applyUiScale(app, currentUiScale);
+  app.style.setProperty('--cell', `${metrics.cell}px`);
+  app.style.setProperty('--gap', `${metrics.gap}px`);
+  return metrics;
+}
+
+const D = () => (
+  isSidePanel
+    ? { cell: DENSITIES[DEFAULT_DENSITY]?.cell || 36, rowHeight: DENSITIES[DEFAULT_DENSITY]?.cell || 36, gap: DENSITIES[DEFAULT_DENSITY]?.gap || 8, scale: 1 }
+    : getScaledGridMetrics(currentUiScale)
+);
 const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
@@ -460,9 +524,7 @@ function applyTheme() {
   body.removeAttribute('data-board-width');
   document.title = THEME_TITLES[cfg.themeId] || THEME_TITLES.clay;
 
-  const d = D();
-  app.style.setProperty('--cell', `${d.cell}px`);
-  app.style.setProperty('--gap', `${d.gap}px`);
+  updateUiScale();
 
   if (cfg.themeId === 'gta6') {
     app.style.removeProperty('--radius-card');
@@ -477,6 +539,7 @@ function applyTheme() {
   applyAccent(s.customAccent);
   applySurfaceAlpha(app, s.surfaceAlpha);
   applyIconScale(app, s.iconScale);
+  applyTextScale(app, s.textScale);
   document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
   renderGtaTimeDock();
 
@@ -577,43 +640,140 @@ function applyBackground() {
   syncAdaptivePaletteForBackground();
 }
 
-// ---------- grid geometry ----------
+// ---------- grid geometry & non-destructive responsive projection ----------
+let displayLayout = { rects: new Map(), isReflowed: false, mode: 'canonical', usedRows: 0, canonicalCols: 24 };
+let lastMeasuredCols = 0;
+let lastMeasuredRows = 0;
+let lastMeasuredScale = 0;
+
+function getBoardWrapInnerSize() {
+  if (!boardWrap) {
+    return {
+      w: Math.max(320, (window.innerWidth || 1280) - 40),
+      h: Math.max(240, (window.innerHeight || 720) - 110),
+    };
+  }
+  const wrapCs = getComputedStyle(boardWrap);
+  const padX = (parseFloat(wrapCs.paddingLeft) || 0) + (parseFloat(wrapCs.paddingRight) || 0);
+  const padY = (parseFloat(wrapCs.paddingTop) || 0) + (parseFloat(wrapCs.paddingBottom) || 0);
+
+  // Measure real visible container width from #boardWrap (never from #board.scrollWidth)
+  const rawW = boardWrap.clientWidth || Math.max(320, (window.innerWidth || 1280) - 40);
+  const usableW = Math.max(0, rawW - padX);
+
+  // Compute strict visible viewport height (window.innerHeight - topbar - padding)
+  // NEVER read board.scrollHeight or board.offsetHeight to prevent infinite-growth loops.
+  let viewportAvailH = boardWrap.clientHeight || 0;
+  if (!isSidePanel && app) {
+    const appCs = getComputedStyle(app);
+    const appPadY = (parseFloat(appCs.paddingTop) || 0) + (parseFloat(appCs.paddingBottom) || 0);
+    const appGap = parseFloat(appCs.rowGap || appCs.gap) || 0;
+    const topbarEl = document.getElementById('pagesBar');
+    const topbarH = topbarEl ? topbarEl.getBoundingClientRect().height : 0;
+    const calcH = Math.max(0, (window.innerHeight || app.clientHeight || 720) - topbarH - appPadY - appGap);
+    if (calcH > 0) {
+      viewportAvailH = viewportAvailH > 0 ? Math.min(viewportAvailH, calcH) : calcH;
+    }
+  }
+  const usableH = Math.max(0, viewportAvailH - padY);
+  return { w: usableW, h: usableH };
+}
+
 function measure() {
   const d = D();
-  const w = board.clientWidth || 0;
-  const h = boardWrap ? boardWrap.clientHeight : 0;
-  gridCols = Math.max(4, Math.floor((w + d.gap) / (d.cell + d.gap)));
-  maxRows = Math.max(Math.max(6, Math.floor((h + d.gap) / (d.cell + d.gap))), 28);
+  const { w, h } = getBoardWrapInnerSize();
+  const bounds = computeVisibleGridBounds(w, h, d);
+  gridCols = bounds.cols;
+  maxRows = bounds.rows;
   app.style.setProperty('--cols', gridCols);
+  app.style.setProperty('--rows', maxRows);
   const colW = gridCols ? (w - d.gap * (gridCols - 1)) / gridCols : w;
   app.style.setProperty('--pitch-x', `${colW + d.gap}px`);
   app.style.setProperty('--pitch-y', `${d.cell + d.gap}px`);
 }
-function pitchX() { const g = D().gap; const w = board.clientWidth || 0; return gridCols ? (w + g) / gridCols : D().cell + g; }
+function pitchX() { const g = D().gap; const w = board.clientWidth || getBoardWrapInnerSize().w || 0; return gridCols ? (w + g) / gridCols : D().cell + g; }
 function pitchY() { return D().cell + D().gap; }
 
-// ---------- layout normalisation ----------
+function getDisplayRect(item) {
+  if (!item) return { c: 0, r: 0, w: 4, h: 4 };
+  const r = displayLayout?.rects?.get(item.id);
+  if (r) return r;
+  const [w, h] = sizeOf(item);
+  const p = Array.isArray(item.pos) && item.pos.length >= 2 ? item.pos : [0, 0];
+  return { c: Number(p[0]) || 0, r: Number(p[1]) || 0, w, h };
+}
+
+function stampPageSourceCols(page, cols = gridCols) {
+  if (!page || isSidePanel) return;
+  const c = Math.max(4, Math.floor(Number(cols) || 12));
+  page.sourceCols = c;
+}
+
+function getEffectiveSourceCols(page) {
+  if (page && Number.isFinite(Number(page.sourceCols)) && Number(page.sourceCols) >= 4) {
+    return Math.round(Number(page.sourceCols));
+  }
+  return null;
+}
+
+function syncDisplayLayout(page) {
+  const visRows = visibleGridRows();
+  maxRows = visRows;
+  app.style.setProperty('--rows', visRows);
+  if (!page || !Array.isArray(page.items)) {
+    displayLayout = { rects: new Map(), isReflowed: false, mode: 'canonical', usedRows: 0, canonicalCols: gridCols };
+    lastMeasuredCols = gridCols;
+    lastMeasuredRows = visRows;
+    lastMeasuredScale = currentUiScale;
+    return displayLayout;
+  }
+  const sourceCols = getEffectiveSourceCols(page);
+  displayLayout = computeDisplayLayout(page.items, gridCols, visRows, sourceCols);
+  lastMeasuredCols = gridCols;
+  lastMeasuredRows = visRows;
+  lastMeasuredScale = currentUiScale;
+  return displayLayout;
+}
+
+function materializeDisplayLayoutIfReflowed(page) {
+  if (!page || !displayLayout?.isReflowed) return false;
+  for (const it of page.items) {
+    const r = displayLayout.rects.get(it.id);
+    if (!r) continue;
+    it.pos = [r.c, r.r];
+    it.span = [r.w, r.h];
+    delete it.spanWant;
+  }
+  return true;
+}
+
+// ---------- layout normalisation (canonical-safe, never corrupts wide layouts on narrow windows!) ----------
 function occupiedCells(skipItem) {
   const taken = new Set();
   if (!activePage) return taken;
   for (const it of activePage.items) {
-    if (it === skipItem || !it.pos) continue;
-    const [w, h] = sizeOf(it);
-    for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) taken.add(cellKey(it.pos[0] + dx, it.pos[1] + dy));
+    if (it === skipItem) continue;
+    const rect = getDisplayRect(it);
+    for (let dx = 0; dx < rect.w; dx++) {
+      for (let dy = 0; dy < rect.h; dy++) {
+        taken.add(cellKey(rect.c + dx, rect.r + dy));
+      }
+    }
   }
   return taken;
 }
 function fitsAt(c, r, item) {
-  const [w, h] = sizeOf(item);
+  const rect = getDisplayRect(item);
+  const w = rect.w, h = rect.h;
   if (w < 1 || h < 1 || w > gridCols || h > maxRows) return false;
   if (c < 0 || r < 0 || c + w > gridCols || r + h > maxRows) return false;
   const taken = occupiedCells(item);
   for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) if (taken.has(cellKey(c + dx, r + dy))) return false;
   return true;
 }
-function findFreeIn(taken, w, h) {
-  for (let r = 0; r + h <= maxRows; r++) {
-    for (let c = 0; c + w <= gridCols; c++) {
+function findFreeIn(taken, w, h, colsLimit = gridCols, rowsLimit = Math.max(maxRows, 200)) {
+  for (let r = 0; r + h <= rowsLimit; r++) {
+    for (let c = 0; c + w <= colsLimit; c++) {
       let ok = true;
       for (let dx = 0; dx < w && ok; dx++) for (let dy = 0; dy < h; dy++) if (taken.has(cellKey(c + dx, r + dy))) { ok = false; break; }
       if (ok) return [c, r];
@@ -621,19 +781,32 @@ function findFreeIn(taken, w, h) {
   }
   return null;
 }
-function ensurePositions(page) {
+function ensurePositions(page, colsLimit = null) {
   if (!page) return false;
+  // Determine a safe virtual width so we never destroy a wide canonical layout when opening in a narrow window
+  let virtualCols = colsLimit || gridCols;
+  if (!colsLimit) {
+    for (const it of page.items) {
+      if (Array.isArray(it.pos) && it.pos.length === 2) {
+        const [w] = sizeOf(it);
+        virtualCols = Math.max(virtualCols, Math.round(Number(it.pos[0]) || 0) + w);
+      }
+    }
+  }
+  const virtualRows = Math.max(maxRows, 200);
   const taken = new Set();
   let changed = false;
   for (const item of page.items) {
     const [w, h] = sizeOf(item);
     const fits = (c, r) => {
-      if (c < 0 || r < 0 || c + w > gridCols || r + h > maxRows) return false;
+      if (c < 0 || r < 0 || c + w > virtualCols || r + h > virtualRows) return false;
       for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) if (taken.has(cellKey(c + dx, r + dy))) return false;
       return true;
     };
     const p = item.pos;
-    let pos = (Array.isArray(p) && p.length === 2 && fits(Number(p[0]), Number(p[1]))) ? [Number(p[0]), Number(p[1])] : (findFreeIn(taken, w, h) || [0, 0]);
+    let pos = (Array.isArray(p) && p.length === 2 && fits(Number(p[0]), Number(p[1])))
+      ? [Number(p[0]), Number(p[1])]
+      : (findFreeIn(taken, w, h, virtualCols, virtualRows) || [0, 0]);
     if (!Array.isArray(item.pos) || item.pos[0] !== pos[0] || item.pos[1] !== pos[1]) changed = true;
     item.pos = pos;
     for (let dx = 0; dx < w; dx++) for (let dy = 0; dy < h; dy++) taken.add(cellKey(pos[0] + dx, pos[1] + dy));
@@ -642,21 +815,76 @@ function ensurePositions(page) {
 }
 function normalizeLayout(page) {
   if (!page) return;
+  // Restore any legacy spanWant from v6.8.x so canonical spans are clean
   for (const item of page.items) {
-    const want = Array.isArray(item.spanWant) ? item.spanWant.slice() : sizeOf(item);
-    const probe = { type: item.type, span: want.slice() };
-    fixItemSpan(probe, gridCols, maxRows);
-    if (want[0] !== probe.span[0] || want[1] !== probe.span[1]) item.spanWant = want;
-    else if ('spanWant' in item) delete item.spanWant;
-    item.span = probe.span;
+    if (Array.isArray(item.spanWant) && item.spanWant.length === 2) {
+      const def = defOf(item.type);
+      const probe = { type: item.type, span: item.spanWant.slice() };
+      fixItemSpan(probe, Math.max(gridCols, def.max[0]), Math.max(maxRows, def.max[1]));
+      item.span = probe.span;
+      delete item.spanWant;
+    }
   }
+  // Only assign missing / genuinely overlapping canonical positions (using virtual canonical width)
   ensurePositions(page);
+  // Compute non-destructive ephemeral display projection for the current viewport `gridCols`
+  syncDisplayLayout(page);
 }
 
 function visibleGridRows() {
   const d = D();
-  const h = boardWrap ? boardWrap.clientHeight : 0;
-  return h ? Math.floor((h + d.gap) / (d.cell + d.gap)) : 0;
+  const { w, h } = getBoardWrapInnerSize();
+  return computeVisibleGridBounds(w, h, d).rows;
+}
+
+/**
+ * Auto-heals genuinely corrupted legacy records loaded from chrome.storage
+ * (e.g. widgets saved 3 screens below the fold or with h > visibleRows on
+ * their native display). Only repairs items that exceed max plausible bounds
+ * so valid 2K canonical layouts are preserved when viewed on a 1366x768 screen.
+ */
+function healCorruptedStorageState(st) {
+  if (!st || !Array.isArray(st.pages)) return false;
+  const visRows = visibleGridRows();
+  // Anything exceeding both current visibleRows AND a standard 2K board (26 rows) is corrupted legacy data
+  const hardStorageRowCap = Math.max(visRows, 26);
+  let healed = false;
+  for (const page of st.pages) {
+    if (!page || !Array.isArray(page.items)) continue;
+    let pageCorrupted = false;
+    for (const it of page.items) {
+      const def = defOf(it.type);
+      const [w, h] = sizeOf(it);
+      const p = Array.isArray(it.pos) && it.pos.length === 2 ? it.pos : null;
+      const r = p ? Math.round(Number(p[1])) : 0;
+      if (
+        !Number.isFinite(h)
+        || h < 1
+        || h > hardStorageRowCap
+        || !Number.isFinite(r)
+        || r < 0
+        || (r + h) > hardStorageRowCap
+      ) {
+        pageCorrupted = true;
+        break;
+      }
+    }
+    if (pageCorrupted) {
+      const targetCols = Math.max(gridCols, 24);
+      const targetRows = Math.min(visRows, hardStorageRowCap);
+      const projected = computeDisplayLayout(page.items, targetCols, targetRows, getEffectiveSourceCols(page));
+      for (const it of page.items) {
+        const rect = projected.rects.get(it.id);
+        if (!rect) continue;
+        it.pos = [rect.c, rect.r];
+        it.span = [rect.w, rect.h];
+        delete it.spanWant;
+      }
+      stampPageSourceCols(page, targetCols);
+      healed = true;
+    }
+  }
+  return healed;
 }
 
 function centerItemsOnGrid(items, cols, visRows = visibleGridRows()) {
@@ -882,6 +1110,7 @@ function renderBoard() {
     empty.querySelector('[data-act="starter"]').onclick = () => {
       pushUndo();
       activePage.items = centerItemsOnGrid(createTemplateItems('home', gridCols), gridCols);
+      stampPageSourceCols(activePage, gridCols);
       commit();
     };
     empty.querySelectorAll('.empty-preset-pill').forEach((btn) => {
@@ -890,6 +1119,7 @@ function renderBoard() {
         if (!tpl) return;
         pushUndo();
         activePage.items = centerItemsOnGrid(createTemplateItems(tpl.id, gridCols), gridCols);
+        stampPageSourceCols(activePage, gridCols);
         commit();
         toast(`Применён набор «${tpl.name}»`);
       };
@@ -907,17 +1137,16 @@ function renderBoard() {
     : activePage.items;
 
   for (const item of itemsToRender) {
-    const [w, h] = sizeOf(item);
-    const pos = item.pos || [0, 0];
+    const rect = !isSidePanel ? getDisplayRect(item) : { c: 0, r: 0, w: sizeOf(item)[0], h: sizeOf(item)[1] };
     const def = defOf(item.type);
     const card = document.createElement('div');
-    card.className = `card ${item.type}`;
+    card.className = `card ${item.type}${item.gridPinned ? ' is-pinned' : ''}`;
     card.dataset.id = item.id;
     if (!isSidePanel) {
-      card.style.setProperty('--c', pos[0]);
-      card.style.setProperty('--r', pos[1]);
-      card.style.setProperty('--w', w);
-      card.style.setProperty('--h', h);
+      card.style.setProperty('--c', rect.c);
+      card.style.setProperty('--r', rect.r);
+      card.style.setProperty('--w', rect.w);
+      card.style.setProperty('--h', rect.h);
     }
     card.style.setProperty('--wg-glow', item.type === 'shortcut' ? safeColor(item.color, def.glow) : def.glow);
 
@@ -942,11 +1171,30 @@ function renderBoard() {
       openItemEditor(item);
     });
     if (!isSidePanel) {
-      if (editing) attachResize(card, item);
-      attachDrag(card, item);
+      if (item.gridPinned) injectPinBadge(card, item);
+      if (editing && !item.gridPinned) attachResize(card, item);
+      if (!item.gridPinned) attachDrag(card, item);
     }
     board.appendChild(card);
   }
+}
+
+const PIN_BADGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+
+function injectPinBadge(card, item) {
+  card.querySelectorAll('.card-pin-badge').forEach((b) => b.remove());
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.className = 'card-pin-badge';
+  badge.title = editing ? 'Виджет закреплён · нажмите чтобы открепить' : 'Виджет закреплён';
+  badge.setAttribute('aria-label', 'Открепить виджет');
+  badge.innerHTML = PIN_BADGE_SVG;
+  badge.addEventListener('pointerdown', (e) => e.stopPropagation());
+  badge.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (editing) togglePinItem(item);
+  });
+  card.appendChild(badge);
 }
 
 function injectExpandBtn(card, item) {
@@ -3451,75 +3699,87 @@ function attachWidgets(card, item, expanded = false) {
         const sizeMode = ['auto', 's', 'm', 'l', 'xl'].includes(item.iconSize) ? item.iconSize : 'auto';
         const hasLocalSize = sizeMode !== 'auto';
         const globalScale = hasLocalSize ? 1 : getEffectiveIconScale(state?.settings?.iconScale);
+        const uiS = (isSidePanel || card.classList.contains('expanded-card')) ? 1 : (D().contentScale || 1);
         const fixedCols = (item.gridCols !== 'auto' && Number.isInteger(Number(item.gridCols)) && Number(item.gridCols) >= 2)
           ? Math.min(8, Number(item.gridCols))
           : null;
         const align = ['center', 'start', 'stretch'].includes(item.align) ? item.align : 'center';
         const hideLabels = Boolean(item.hideLabels);
 
-        const pad = (w < 220 || h < 110) ? 4 : 8;
+        const pad = Math.max(2, Math.round(((w < 240 * uiS || h < 135 * uiS) ? 4 : 6) * uiS));
         const iw = Math.max(40, w - pad * 2);
         const ih = Math.max(40, h - pad * 2);
 
         let cols = 1;
-        let ico = 38;
-        let gap = 7;
-        let idealTileW = 72;
-        let lbl = 11.5;
+        let ico = Math.round(38 * uiS);
+        let gap = Math.round(7 * uiS);
+        let idealTileW = Math.round(72 * uiS);
+        let lbl = Math.round(11.5 * uiS * 10) / 10;
         let forceScroll = false;
 
         if (sizeMode !== 'auto') {
           const pr = MF_ICON_PRESETS[sizeMode];
-          ico = pr.ico;
-          gap = pr.gap;
-          lbl = pr.lbl;
-          idealTileW = hideLabels ? (ico + 14) : pr.tileW;
+          ico = Math.max(16, Math.round(pr.ico * uiS));
+          gap = Math.max(3, Math.round(pr.gap * uiS));
+          lbl = Math.round(pr.lbl * uiS * 10) / 10;
+          idealTileW = hideLabels ? (ico + Math.round(14 * uiS)) : Math.round(pr.tileW * uiS);
           if (fixedCols) {
             cols = fixedCols;
           } else {
             cols = Math.max(1, Math.min(n, Math.floor((iw + gap) / (idealTileW + gap))));
           }
           const cellWAvail = (iw - gap * (cols - 1)) / cols;
-          if (cellWAvail < ico + 8) {
-            ico = Math.max(22, Math.floor(cellWAvail - 8));
+          const cellPad = Math.round(8 * uiS);
+          if (cellWAvail < ico + cellPad) {
+            ico = Math.max(Math.round(22 * uiS), Math.floor(cellWAvail - cellPad));
           }
           const rows = Math.ceil(n / cols);
-          const estRowH = ico + (hideLabels ? 12 : Math.round(lbl * 1.4) + 14);
+          const estRowH = ico + (hideLabels ? Math.round(12 * uiS) : Math.round(lbl * 1.4 + 14 * uiS));
           forceScroll = (rows * estRowH + Math.max(0, rows - 1) * gap) > ih + 2;
         } else {
           // Smart Auto size that respects fixedCols and avoids giant empty holes when stretched
           let best = null;
           const minC = fixedCols || 1;
           const maxC = fixedCols || Math.min(n, 10);
+          const minG = Math.max(3, Math.round(4 * uiS));
+          const maxG = Math.max(6, Math.round(10 * uiS));
           for (let c = minC; c <= maxC; c++) {
             const r = Math.ceil(n / c);
-            const g = Math.max(4, Math.min(10, Math.round(Math.min(iw / c, ih / r) * 0.08)));
+            const g = Math.max(minG, Math.min(maxG, Math.round(Math.min(iw / c, ih / r) * 0.08)));
             const cellW = (iw - g * (c - 1)) / c;
             const cellH = (ih - g * (r - 1)) / r;
-            const minCellW = hideLabels ? 36 : 46;
-            const minCellH = hideLabels ? 36 : 48;
+            const minCellW = (hideLabels ? 36 : 46) * uiS;
+            const minCellH = (hideLabels ? 36 : 48) * uiS;
             if (!fixedCols && (cellW < minCellW || cellH < minCellH)) continue;
 
-            const maxIcoByH = hideLabels ? (cellH - 10) : (cellH - 24);
-            const maxIcoByW = hideLabels ? (cellW - 10) : (cellW * 0.66);
-            const candIco = Math.max(24, Math.min(54, Math.floor(Math.min(maxIcoByH, maxIcoByW))));
+            // Account accurately for tile vertical chrome (padding + border + gap + label line-height)
+            const estLbl = hideLabels ? 0 : ((cellW >= 80 * uiS ? 11 : (cellW >= 66 * uiS ? 10.2 : 9.5)) * uiS);
+            const tileVertExtra = hideLabels ? Math.round(12 * uiS) : Math.ceil(estLbl * 1.25 + 16 * uiS);
+            const maxIcoByH = Math.floor(cellH - tileVertExtra);
+            const maxIcoByW = Math.floor(hideLabels ? (cellW - 10 * uiS) : (cellW * 0.62));
+            const rawMaxIco = Math.min(maxIcoByH, maxIcoByW);
+            if (!fixedCols && rawMaxIco < Math.round(18 * uiS)) continue;
+            const candIco = Math.max(Math.round(20 * uiS), Math.min(Math.round(52 * uiS), rawMaxIco));
+            const fitsVert = (r * (candIco + tileVertExtra) + Math.max(0, r - 1) * g) <= ih + 1;
             const aspect = cellW / Math.max(1, cellH);
-            const aspectPenalty = Math.abs(Math.log(Math.max(0.25, aspect) / 1.1)) * 10;
+            const aspectPenalty = Math.abs(Math.log(Math.max(0.25, aspect) / 1.15)) * 10;
             const emptyPenalty = ((c * r - n) / c) * 9;
-            const labelBonus = hideLabels ? 0 : (cellW >= 72 ? 6 : (cellW >= 60 ? 2 : -4));
-            const score = candIco * 1.4 + labelBonus - aspectPenalty - emptyPenalty;
+            // Reward columns wide enough to display labels like "Google Drive" cleanly without ellipsis
+            const labelBonus = hideLabels ? 0 : (cellW >= 80 * uiS ? 10 : (cellW >= 70 * uiS ? 5 : (cellW >= 60 * uiS ? 0 : -6)));
+            const fitBonus = fitsVert ? 24 : -40;
+            const score = candIco * 1.3 + labelBonus + fitBonus - aspectPenalty - emptyPenalty;
 
             if (!best || score > best.score) {
-              best = { cols: c, ico: candIco, gap: g, scroll: false, score };
+              best = { cols: c, ico: candIco, gap: g, scroll: !fitsVert, score };
             }
           }
 
           if (!best) {
-            gap = w < 220 ? 4 : 6;
-            const minCell = hideLabels ? 40 : (w < 220 ? 48 : 64);
+            gap = Math.max(3, Math.round((w < 220 * uiS ? 4 : 6) * uiS));
+            const minCell = (hideLabels ? 40 : (w < 220 * uiS ? 48 : 64)) * uiS;
             cols = fixedCols || Math.max(2, Math.min(n, Math.floor((iw + gap) / (minCell + gap))));
             const cellW = (iw - gap * (cols - 1)) / cols;
-            ico = Math.max(24, Math.min(40, Math.floor(cellW * (hideLabels ? 0.7 : 0.54))));
+            ico = Math.max(Math.round(22 * uiS), Math.min(Math.round(38 * uiS), Math.floor(cellW * (hideLabels ? 0.7 : 0.54))));
             forceScroll = true;
           } else {
             cols = best.cols;
@@ -3527,32 +3787,39 @@ function attachWidgets(card, item, expanded = false) {
             gap = best.gap;
             forceScroll = best.scroll;
           }
-          lbl = ico >= 46 ? 12.5 : (ico >= 36 ? 11.5 : 10);
-          idealTileW = hideLabels ? (ico + 14) : Math.max(ico + 26, Math.round(ico * 1.85));
+          const cellWFinal = (iw - gap * (cols - 1)) / cols;
+          const baseIcoUnscaled = ico / Math.max(0.5, uiS);
+          const lblByIco = baseIcoUnscaled >= 46 ? 12 : (baseIcoUnscaled >= 36 ? 11 : 10);
+          const lblByWidth = cellWFinal < 66 * uiS ? 9.5 : (cellWFinal < 76 * uiS ? 10 : (cellWFinal < 86 * uiS ? 10.5 : 11.5));
+          lbl = Math.round(Math.min(lblByIco, lblByWidth) * uiS * 10) / 10;
+          // Give tiles full room for labels up to column width
+          idealTileW = hideLabels ? (ico + Math.round(14 * uiS)) : Math.max(ico + Math.round(38 * uiS), Math.round(86 * uiS));
 
           if (globalScale !== 1) {
-            ico = Math.max(18, Math.min(80, Math.round(ico * globalScale)));
-            lbl = Math.max(8.5, Math.min(16, Math.round(lbl * (1 + (globalScale - 1) * 0.45) * 10) / 10));
-            idealTileW = hideLabels ? (ico + 14) : Math.max(ico + 22, Math.round(ico * 1.75));
+            ico = Math.max(Math.round(18 * uiS), Math.min(Math.round(80 * uiS), Math.round(ico * globalScale)));
+            lbl = Math.max(Math.round(8.5 * uiS * 10) / 10, Math.min(Math.round(16 * uiS * 10) / 10, Math.round(lbl * (1 + (globalScale - 1) * 0.45) * 10) / 10));
+            idealTileW = hideLabels ? (ico + Math.round(14 * uiS)) : Math.max(ico + Math.round(22 * uiS), Math.round(ico * 1.75));
             if (!fixedCols) {
               cols = Math.max(1, Math.min(n, Math.floor((iw + gap) / (idealTileW + gap))));
             }
             const cellWAvail = (iw - gap * (cols - 1)) / cols;
-            if (cellWAvail < ico + 8) {
-              ico = Math.max(18, Math.floor(cellWAvail - 8));
+            const cellPad = Math.round(8 * uiS);
+            if (cellWAvail < ico + cellPad) {
+              ico = Math.max(Math.round(18 * uiS), Math.floor(cellWAvail - cellPad));
             }
             const rows = Math.ceil(n / cols);
-            const estRowH = ico + (hideLabels ? 12 : Math.round(lbl * 1.4) + 14);
+            const estRowH = ico + (hideLabels ? Math.round(12 * uiS) : Math.round(lbl * 1.4 + 14 * uiS));
             forceScroll = (rows * estRowH + Math.max(0, rows - 1) * gap) > ih + 2;
           }
         }
 
-        const svg = Math.max(13, Math.round(ico * 0.52));
-        const fav = Math.max(14, Math.round(ico * 0.58));
-        const glyph = Math.max(13, Math.round(ico * 0.50));
-        const rad = Math.max(7, Math.min(17, Math.round(ico * 0.28)));
-        const tier = ico >= 44 ? 'large' : (ico <= 30 ? 'compact' : 'medium');
-        const maxPerColW = Math.max(32, Math.floor((iw - gap * (cols - 1)) / cols));
+        const svg = Math.max(Math.round(13 * uiS), Math.round(ico * 0.52));
+        const fav = Math.max(Math.round(14 * uiS), Math.round(ico * 0.58));
+        const glyph = Math.max(Math.round(13 * uiS), Math.round(ico * 0.50));
+        const rad = Math.max(Math.round(7 * uiS), Math.min(Math.round(17 * uiS), Math.round(ico * 0.28)));
+        const tierBase = ico / Math.max(0.5, uiS);
+        const tier = tierBase >= 44 ? 'large' : (tierBase <= 30 ? 'compact' : 'medium');
+        const maxPerColW = Math.max(Math.round(32 * uiS), Math.floor((iw - gap * (cols - 1)) / cols));
         const tileW = Math.min(idealTileW, maxPerColW);
 
         marksEl.dataset.mfSize = tier;
@@ -3570,7 +3837,23 @@ function attachWidgets(card, item, expanded = false) {
         marksEl.style.setProperty('--mf-rad', `${rad}px`);
         marksEl.style.setProperty('--mf-lbl', `${lbl}px`);
 
-        const needsScroll = forceScroll || (marksEl.scrollHeight > marksEl.clientHeight + 2);
+        // If auto-mode barely overflows vertically by a few px, tighten icon size once so no spurious scrollbar appears
+        let overflowY = marksEl.scrollHeight - marksEl.clientHeight;
+        if (!forceScroll && sizeMode === 'auto' && overflowY > 1 && overflowY <= 24) {
+          const rows = Math.max(1, Math.ceil(n / cols));
+          const trim = Math.ceil(overflowY / rows) + 1;
+          const shrunkIco = Math.max(Math.round(18 * uiS), ico - trim);
+          if (shrunkIco < ico) {
+            ico = shrunkIco;
+            marksEl.style.setProperty('--mf-ico', `${ico}px`);
+            marksEl.style.setProperty('--mf-svg', `${Math.max(Math.round(12 * uiS), Math.round(ico * 0.52))}px`);
+            marksEl.style.setProperty('--mf-fav', `${Math.max(Math.round(13 * uiS), Math.round(ico * 0.58))}px`);
+            marksEl.style.setProperty('--mf-glyph', `${Math.max(Math.round(12 * uiS), Math.round(ico * 0.50))}px`);
+            marksEl.style.setProperty('--mf-rad', `${Math.max(Math.round(6 * uiS), Math.min(Math.round(17 * uiS), Math.round(ico * 0.28)))}px`);
+            overflowY = marksEl.scrollHeight - marksEl.clientHeight;
+          }
+        }
+        const needsScroll = forceScroll || (overflowY > 3);
         marksEl.classList.toggle('mf-scrollable', needsScroll);
         marksEl.classList.toggle('mf-fit', !needsScroll);
         marksEl.classList.toggle('mf-single-row', !needsScroll && n <= cols);
@@ -3966,7 +4249,9 @@ function attachDrag(card, item) {
     if (target[0] === d.startPos[0] && target[1] === d.startPos[1]) return;
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     pushUndo();
+    materializeDisplayLayoutIfReflowed(activePage);
     d.item.pos = target;
+    stampPageSourceCols(activePage, gridCols);
     commit();
     if (!reduceMotion && beforeRect && board) {
       const landed = board.querySelector(`.card[data-id="${CSS.escape(d.item.id)}"]`);
@@ -3994,18 +4279,19 @@ function attachDrag(card, item) {
   };
 
   card.addEventListener('pointerdown', (e) => {
-    if (!editing || e.button !== 0 || e.target.closest('.resize-handle')) return;
+    if (!editing || item.gridPinned || e.button !== 0 || e.target.closest('.resize-handle, .card-pin-badge')) return;
     if (drag) return;
     e.preventDefault();
     const onKey = (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
     };
+    const dispRect = getDisplayRect(item);
     drag = {
       card,
       item,
       sx: e.clientX,
       sy: e.clientY,
-      startPos: item.pos ? item.pos.slice() : [0, 0],
+      startPos: [dispRect.c, dispRect.r],
       moved: false,
       pointerId: e.pointerId,
       px: 0,
@@ -4029,9 +4315,9 @@ function attachDrag(card, item) {
     if (!drag.moved && Math.abs(rawDx) + Math.abs(rawDy) > 3) {
       drag.moved = true;
       window.getSelection()?.removeAllRanges();
-      const [w, h] = sizeOf(item);
-      drag.w = w;
-      drag.h = h;
+      const dispRect = getDisplayRect(item);
+      drag.w = dispRect.w;
+      drag.h = dispRect.h;
       drag.px = pitchX();
       drag.py = pitchY();
       drag.gap = D().gap;
@@ -4119,9 +4405,11 @@ function clampResizeRect(startC, startR, startW, startH, wantW, wantH, dir, take
 }
 
 function attachResize(card, item) {
+  if (item.gridPinned) return;
   const badge = document.createElement('div');
   badge.className = 'size-badge';
-  const [w0, h0] = sizeOf(item);
+  const _dr = getDisplayRect(item);
+  const [w0, h0] = [_dr.w, _dr.h];
   badge.textContent = `${w0}×${h0}`;
   card.appendChild(badge);
   for (const dir of HANDLE_DIRS) {
@@ -4133,14 +4421,19 @@ function attachResize(card, item) {
   }
 }
 function startResize(e, card, handle, badge, item, dir) {
-  if (!editing || e.button !== 0) return;
+  if (!editing || item.gridPinned || e.button !== 0) return;
   e.preventDefault(); e.stopPropagation(); window.getSelection()?.removeAllRanges();
-  const def = defOf(item.type), start = sizeOf(item), startPos = item.pos ? item.pos.slice() : [0, 0];
+  const def = defOf(item.type);
+  const dispRect = getDisplayRect(item);
+  const start = [dispRect.w, dispRect.h], startPos = [dispRect.c, dispRect.r];
   const sx = e.clientX, sy = e.clientY;
   const px = pitchX(), py = pitchY();
   const taken = occupiedCells(item);
-  const minW = Math.min(def.min[0], gridCols), minH = Math.min(def.min[1], maxRows);
-  const maxW = Math.max(minW, Math.min(def.max[0], gridCols)), maxH = Math.max(minH, Math.min(def.max[1], maxRows));
+  const visRows = visibleGridRows();
+  maxRows = visRows;
+  const maxWidgetH = Math.max(def.min[1] || 1, visRows);
+  const minW = Math.min(def.min[0], gridCols), minH = Math.min(def.min[1], maxWidgetH);
+  const maxW = Math.max(minW, gridCols), maxH = Math.max(minH, visRows);
   const right = startPos[0] + start[0], bottom = startPos[1] + start[1];
 
   let cur = { c: startPos[0], r: startPos[1], w: start[0], h: start[1] }, moved = false, finished = false;
@@ -4188,11 +4481,13 @@ function startResize(e, card, handle, badge, item, dir) {
     finished = true; cleanup();
     if (!moved || (cur.w === start[0] && cur.h === start[1] && cur.c === startPos[0] && cur.r === startPos[1])) { restore(); return; }
     pushUndo();
+    materializeDisplayLayoutIfReflowed(activePage);
     item.span = [cur.w, cur.h];
     item.sizeMode = 'custom';
     delete item.size;
     delete item.spanWant;
     item.pos = [cur.c, cur.r];
+    stampPageSourceCols(activePage, gridCols);
     commit();
   };
   handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', applyEnd);
@@ -4630,7 +4925,9 @@ function addWidget(type, extra = {}) {
     item.pos = findFreeIn(occupiedCells(null), item.span[0], item.span[1]) || [0, 0];
   }
   pushUndo();
+  materializeDisplayLayoutIfReflowed(activePage);
   activePage.items.push(item);
+  stampPageSourceCols(activePage, gridCols);
   commit();
   toast(`Добавлен виджет «${defOf(type).name}»`);
 }
@@ -5257,11 +5554,12 @@ function openItemEditor(item) {
 
   // GridPeek-inspired size presets clamped to widget's min/max
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const pMax = def.presetMax || def.max;
   const rawPresets = [
     { id: 'compact', label: 'Компакт', span: [def.min[0], def.min[1]] },
     { id: 'std', label: 'Стандарт', span: [def.span[0], def.span[1]] },
-    { id: 'wide', label: 'Широкий', span: [clamp(def.span[0] + 3, def.min[0], def.max[0]), def.span[1]] },
-    { id: 'large', label: 'Большой', span: [clamp(def.span[0] + 3, def.min[0], def.max[0]), clamp(def.span[1] + 2, def.min[1], def.max[1])] },
+    { id: 'wide', label: 'Широкий', span: [clamp(def.span[0] + 3, def.min[0], pMax[0]), def.span[1]] },
+    { id: 'large', label: 'Большой', span: [clamp(def.span[0] + 3, def.min[0], pMax[0]), clamp(def.span[1] + 2, def.min[1], pMax[1])] },
   ];
   const seen = new Set();
   const presets = rawPresets.filter((p) => {
@@ -5891,7 +6189,16 @@ function openSettings(initialPane = 'pane-appearance') {
           <div class="host-style-studio">${renderStyleStudioHtml()}</div>
           <div class="host-accent"></div>
           <div class="host-surface-alpha"></div>
-          <div class="host-icon-scale"></div>
+          <div class="set-section">Масштаб и размеры</div>
+          <div class="surface-alpha-card scale-studio-card">
+            <div class="host-interface-scale"></div>
+            <div class="scale-divider"></div>
+            <div class="host-grid-scale"></div>
+            <div class="scale-divider"></div>
+            <div class="host-text-scale"></div>
+            <div class="scale-divider"></div>
+            <div class="host-icon-scale"></div>
+          </div>
           <div class="host-theme-palette-opts"></div>
           <div class="set-section">Обои и материалы</div>
           <div class="host-wallpaper-studio"></div>
@@ -6654,50 +6961,249 @@ function openSettings(initialPane = 'pane-appearance') {
   };
   const surfaceAlphaCtrl = buildSurfaceAlphaControls();
 
-  const iconScaleHost = el.querySelector('.host-icon-scale');
-  const buildIconScaleControls = () => {
-    if (!iconScaleHost) return { sync: () => {} };
-    s.iconScale = normalizeIconScale(s.iconScale);
+  const interfaceScaleHost = el.querySelector('.host-interface-scale');
+  const buildInterfaceScaleControls = () => {
+    if (!interfaceScaleHost) return { sync: () => {} };
+    uiScalePrefs = normalizeUiScalePrefs(uiScalePrefs);
 
-    iconScaleHost.innerHTML = `
-      <div class="surface-alpha-card icon-scale-card">
+    interfaceScaleHost.innerHTML = `
+      <div class="scale-sub-block interface-scale-card">
         <div class="sa-card-head">
-          <span class="sa-card-title">Масштаб иконок в виджетах</span>
+          <span class="sa-card-title">Размер интерфейса</span>
           <div class="sa-row-right">
-            <span class="sa-val-badge" data-is-val="1">100% · По теме</span>
-            <button type="button" class="sa-reset-btn" data-is-reset="1" title="Вернуть масштаб по умолчанию (100%)">Сброс · 100%</button>
+            <span class="sa-val-badge" data-ifs-val="1">100% · Стандарт</span>
+            <button type="button" class="sa-reset-btn" data-ifs-reset="1" title="Сбросить размер интерфейса (100%)">Сброс · 100%</button>
           </div>
         </div>
-        <div class="ui-slider sa-slider is-slider">
-          <input type="range" min="${ICON_SCALE_MIN}" max="${ICON_SCALE_MAX}" step="${ICON_SCALE_STEP}" value="${ICON_SCALE_DEFAULT}" aria-label="Глобальный масштаб иконок в виджетах">
+        <div class="ui-slider sa-slider ifs-slider">
+          <input type="range" min="${INTERFACE_SCALE_MIN}" max="${INTERFACE_SCALE_MAX}" step="${INTERFACE_SCALE_STEP}" value="${INTERFACE_SCALE_DEFAULT}" aria-label="Размер интерфейса">
         </div>
         <div class="is-meta-row">
-          <span class="is-ticks"><span>75%</span><span>100%</span><span>140%</span></span>
-          <span class="is-hint">Локальный размер в Папке ссылок имеет приоритет</span>
+          <span class="is-ticks"><span>80%</span><span>100%</span><span>130%</span></span>
+          <span class="is-hint">${isSidePanel ? 'Фиксировано 100% в боковой панели' : 'Топбар, вкладки, кнопки, модалки и меню'}</span>
         </div>
       </div>`;
 
-    const badge = iconScaleHost.querySelector('[data-is-val="1"]');
-    const resetBtn = iconScaleHost.querySelector('[data-is-reset="1"]');
-    const sliderWrap = iconScaleHost.querySelector('.is-slider');
+    const badge = interfaceScaleHost.querySelector('[data-ifs-val="1"]');
+    const resetBtn = interfaceScaleHost.querySelector('[data-ifs-reset="1"]');
+    const sliderWrap = interfaceScaleHost.querySelector('.ifs-slider');
     const inp = sliderWrap?.querySelector('input[type="range"]');
 
     const syncSliderFill = (val) => {
       if (!sliderWrap) return;
-      const pct = ((val - ICON_SCALE_MIN) / (ICON_SCALE_MAX - ICON_SCALE_MIN)) * 100;
+      const pct = ((val - INTERFACE_SCALE_MIN) / (INTERFACE_SCALE_MAX - INTERFACE_SCALE_MIN)) * 100;
       sliderWrap.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
     };
 
-    const applyLive = (rawVal) => {
-      const norm = normalizeIconScale(rawVal);
-      s.iconScale = norm;
-      applyIconScale(app, norm);
-      document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
-      const eff = norm === null ? ICON_SCALE_DEFAULT : norm;
-      if (inp) inp.value = String(eff);
-      syncSliderFill(eff);
+    const sync = () => {
+      uiScalePrefs = normalizeUiScalePrefs(uiScalePrefs);
+      const val = uiScalePrefs.interfaceScale;
+      if (inp) {
+        inp.value = String(val);
+        inp.disabled = isSidePanel;
+      }
+      syncSliderFill(val);
       if (badge) {
-        badge.textContent = formatIconScaleBadge(norm);
+        badge.textContent = isSidePanel ? '100% · Боковая панель' : formatInterfaceScaleBadge(val);
+        badge.classList.toggle('is-custom', !isSidePanel && val !== INTERFACE_SCALE_DEFAULT);
+      }
+      if (resetBtn) {
+        const isDefault = val === INTERFACE_SCALE_DEFAULT;
+        resetBtn.disabled = isSidePanel;
+        resetBtn.classList.toggle('active', isDefault);
+        resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
+      }
+    };
+
+    const applyLive = (nextVal) => {
+      if (isSidePanel) return;
+      uiScalePrefs = normalizeUiScalePrefs({
+        ...uiScalePrefs,
+        interfaceScale: nextVal,
+      });
+      applyInterfaceScale(app, uiScalePrefs.interfaceScale);
+      measure();
+      sync();
+    };
+
+    inp?.addEventListener('input', () => applyLive(Number(inp.value)));
+    inp?.addEventListener('change', () => {
+      applyLive(Number(inp.value));
+      saveUiScalePrefs(uiScalePrefs);
+    });
+    resetBtn?.addEventListener('click', () => {
+      if (isSidePanel || uiScalePrefs.interfaceScale === INTERFACE_SCALE_DEFAULT) return;
+      applyLive(INTERFACE_SCALE_DEFAULT);
+      saveUiScalePrefs(uiScalePrefs);
+    });
+
+    sync();
+    return { sync };
+  };
+  const interfaceScaleCtrl = buildInterfaceScaleControls();
+
+  const gridScaleHost = el.querySelector('.host-grid-scale');
+  const buildGridScaleControls = () => {
+    if (!gridScaleHost) return { sync: () => {} };
+    uiScalePrefs = normalizeUiScalePrefs(uiScalePrefs);
+
+    gridScaleHost.innerHTML = `
+      <div class="scale-sub-block grid-scale-card">
+        <div class="scale-auto-row">
+          <div class="scale-auto-copy">
+            <span class="sa-card-title">Авто под экран</span>
+            <span class="scale-row-sub">Комфортный размер ячеек с верхним лимитом — больше места на 2K/4K</span>
+          </div>
+          <div class="host-grid-auto"></div>
+        </div>
+        <div class="sa-card-head">
+          <span class="sa-card-title">Размер виджетов и сетки</span>
+          <div class="sa-row-right">
+            <span class="sa-val-badge" data-gs-val="1">100% · Авто</span>
+            <button type="button" class="sa-reset-btn" data-gs-reset="1" title="Сбросить размер сетки (100%)">Сброс · 100%</button>
+          </div>
+        </div>
+        <div class="ui-slider sa-slider gs-slider">
+          <input type="range" min="${MANUAL_SCALE_MIN}" max="${MANUAL_SCALE_MAX}" step="${MANUAL_SCALE_STEP}" value="${MANUAL_SCALE_DEFAULT}" aria-label="Размер виджетов и сетки">
+        </div>
+        <div class="is-meta-row">
+          <span class="is-ticks"><span>60%</span><span>100%</span><span>140%</span></span>
+          <span class="is-hint">${isSidePanel ? 'Фиксировано 100% в боковой панели' : 'При «Авто» работает как множитель поверх авто-масштаба'}</span>
+        </div>
+      </div>`;
+
+    const autoHost = gridScaleHost.querySelector('.host-grid-auto');
+    const badge = gridScaleHost.querySelector('[data-gs-val="1"]');
+    const resetBtn = gridScaleHost.querySelector('[data-gs-reset="1"]');
+    const sliderWrap = gridScaleHost.querySelector('.gs-slider');
+    const inp = sliderWrap?.querySelector('input[type="range"]');
+
+    const syncSliderFill = (val) => {
+      if (!sliderWrap) return;
+      const pct = ((val - MANUAL_SCALE_MIN) / (MANUAL_SCALE_MAX - MANUAL_SCALE_MIN)) * 100;
+      sliderWrap.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+    };
+
+    const sync = () => {
+      uiScalePrefs = normalizeUiScalePrefs(uiScalePrefs);
+      const man = uiScalePrefs.manualScale;
+      const autoInp = autoHost?.querySelector('input[type="checkbox"]');
+      if (autoInp) {
+        autoInp.checked = Boolean(uiScalePrefs.auto);
+        autoInp.disabled = isSidePanel;
+      }
+      if (inp) {
+        inp.value = String(man);
+        inp.disabled = isSidePanel;
+      }
+      syncSliderFill(man);
+      if (badge) {
+        badge.textContent = isSidePanel
+          ? '100% · Боковая панель'
+          : formatGridScaleBadge(man, uiScalePrefs.auto, currentUiScale);
+        badge.classList.toggle('is-custom', !isSidePanel && man !== MANUAL_SCALE_DEFAULT);
+      }
+      if (resetBtn) {
+        const isDefault = man === MANUAL_SCALE_DEFAULT;
+        resetBtn.disabled = isSidePanel;
+        resetBtn.classList.toggle('active', isDefault);
+        resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
+      }
+    };
+
+    const applyLive = (patch = {}) => {
+      if (isSidePanel) return;
+      uiScalePrefs = normalizeUiScalePrefs({
+        ...uiScalePrefs,
+        auto: patch.auto !== undefined ? patch.auto : uiScalePrefs.auto,
+        manualScale: patch.manualScale !== undefined ? patch.manualScale : uiScalePrefs.manualScale,
+      });
+      updateUiScale({ forceAuto: true });
+      applyLiveViewportReflow({ immediate: true });
+      document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
+      sync();
+    };
+
+    const autoSw = createGlassSwitch({
+      checked: uiScalePrefs.auto,
+      onChange: (checked) => {
+        applyLive({ auto: checked });
+        saveUiScalePrefs(uiScalePrefs);
+      },
+    });
+    autoHost?.appendChild(autoSw);
+
+    inp?.addEventListener('input', () => {
+      applyLive({ manualScale: Number(inp.value) });
+    });
+    inp?.addEventListener('change', () => {
+      applyLive({ manualScale: Number(inp.value) });
+      saveUiScalePrefs(uiScalePrefs);
+    });
+    resetBtn?.addEventListener('click', () => {
+      if (isSidePanel || uiScalePrefs.manualScale === MANUAL_SCALE_DEFAULT) return;
+      applyLive({ manualScale: MANUAL_SCALE_DEFAULT });
+      saveUiScalePrefs(uiScalePrefs);
+    });
+
+    sync();
+    return { sync };
+  };
+  const gridScaleCtrl = buildGridScaleControls();
+
+  const buildMetricScaleControl = ({
+    host,
+    cardClass,
+    title,
+    ariaLabel,
+    ticks,
+    hint,
+    min,
+    max,
+    step,
+    defaultVal,
+    dataPrefix,
+    normalize,
+    formatBadge,
+    getValue,
+    setValue,
+    applyCss,
+  }) => {
+    if (!host) return { sync: () => {} };
+    setValue(normalize(getValue()));
+
+    host.innerHTML = `
+      <div class="scale-sub-block ${cardClass}">
+        <div class="sa-card-head">
+          <span class="sa-card-title">${title}</span>
+          <div class="sa-row-right">
+            <span class="sa-val-badge" data-${dataPrefix}-val="1">100%</span>
+            <button type="button" class="sa-reset-btn" data-${dataPrefix}-reset="1" title="Вернуть масштаб по умолчанию (100%)">Сброс · 100%</button>
+          </div>
+        </div>
+        <div class="ui-slider sa-slider ${dataPrefix}-slider">
+          <input type="range" min="${min}" max="${max}" step="${step}" value="${defaultVal}" aria-label="${ariaLabel}">
+        </div>
+        <div class="is-meta-row">
+          <span class="is-ticks">${ticks.map((t) => `<span>${t}</span>`).join('')}</span>
+          <span class="is-hint">${hint}</span>
+        </div>
+      </div>`;
+
+    const badge = host.querySelector(`[data-${dataPrefix}-val="1"]`);
+    const resetBtn = host.querySelector(`[data-${dataPrefix}-reset="1"]`);
+    const sliderWrap = host.querySelector(`.${dataPrefix}-slider`);
+    const inp = sliderWrap?.querySelector('input[type="range"]');
+
+    const syncUiState = (norm) => {
+      const eff = norm === null ? defaultVal : norm;
+      if (inp) inp.value = String(eff);
+      if (sliderWrap) {
+        const pct = ((eff - min) / (max - min)) * 100;
+        sliderWrap.style.setProperty('--pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+      }
+      if (badge) {
+        badge.textContent = formatBadge(norm);
         badge.classList.toggle('is-custom', norm !== null);
       }
       if (resetBtn) {
@@ -6707,31 +7213,27 @@ function openSettings(initialPane = 'pane-appearance') {
       }
     };
 
-    const sync = () => {
-      s.iconScale = normalizeIconScale(s.iconScale);
-      const eff = s.iconScale === null ? ICON_SCALE_DEFAULT : s.iconScale;
-      if (inp) inp.value = String(eff);
-      syncSliderFill(eff);
-      if (badge) {
-        badge.textContent = formatIconScaleBadge(s.iconScale);
-        badge.classList.toggle('is-custom', s.iconScale !== null);
-      }
-      if (resetBtn) {
-        const isDefault = s.iconScale === null;
-        resetBtn.classList.toggle('active', isDefault);
-        resetBtn.setAttribute('aria-pressed', isDefault ? 'true' : 'false');
-      }
+    const applyLive = (rawVal) => {
+      const norm = normalize(rawVal);
+      setValue(norm);
+      applyCss(app, norm);
+      document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
+      syncUiState(norm);
     };
 
-    inp?.addEventListener('input', () => {
-      applyLive(Number(inp.value));
-    });
+    const sync = () => {
+      const norm = normalize(getValue());
+      setValue(norm);
+      syncUiState(norm);
+    };
+
+    inp?.addEventListener('input', () => applyLive(Number(inp.value)));
     inp?.addEventListener('change', () => {
       applyLive(Number(inp.value));
       saveOnly();
     });
     resetBtn?.addEventListener('click', () => {
-      if (s.iconScale === null) return;
+      if (getValue() === null) return;
       applyLive(null);
       saveOnly();
     });
@@ -6739,7 +7241,44 @@ function openSettings(initialPane = 'pane-appearance') {
     sync();
     return { sync };
   };
-  const iconScaleCtrl = buildIconScaleControls();
+
+  const iconScaleCtrl = buildMetricScaleControl({
+    host: el.querySelector('.host-icon-scale'),
+    cardClass: 'icon-scale-card',
+    title: 'Размер иконок внутри виджетов',
+    ariaLabel: 'Размер иконок внутри виджетов',
+    ticks: ['75%', '100%', '140%'],
+    hint: 'Ярлыки, погода и иконки кнопок внутри карточек',
+    min: ICON_SCALE_MIN,
+    max: ICON_SCALE_MAX,
+    step: ICON_SCALE_STEP,
+    defaultVal: ICON_SCALE_DEFAULT,
+    dataPrefix: 'is',
+    normalize: normalizeIconScale,
+    formatBadge: formatIconScaleBadge,
+    getValue: () => s.iconScale,
+    setValue: (v) => { s.iconScale = v; },
+    applyCss: applyIconScale,
+  });
+
+  const textScaleCtrl = buildMetricScaleControl({
+    host: el.querySelector('.host-text-scale'),
+    cardClass: 'text-scale-card',
+    title: 'Размер текста внутри виджетов',
+    ariaLabel: 'Размер текста внутри виджетов',
+    ticks: ['75%', '100%', '140%'],
+    hint: 'Строго текст внутри карточек, без топбара и иконок',
+    min: TEXT_SCALE_MIN,
+    max: TEXT_SCALE_MAX,
+    step: TEXT_SCALE_STEP,
+    defaultVal: TEXT_SCALE_DEFAULT,
+    dataPrefix: 'ts',
+    normalize: normalizeTextScale,
+    formatBadge: formatTextScaleBadge,
+    getValue: () => s.textScale,
+    setValue: (v) => { s.textScale = v; },
+    applyCss: applyTextScale,
+  });
 
   // Home Desk Quick Search settings controls
   el.querySelector('.host-launcher-theme')?.appendChild(createGlassSelect({
@@ -6915,13 +7454,22 @@ function openSettings(initialPane = 'pane-appearance') {
 
     accentPickerCtrl.sync();
     surfaceAlphaCtrl.sync();
+    interfaceScaleCtrl.sync();
+    gridScaleCtrl.sync();
     iconScaleCtrl.sync();
+    textScaleCtrl.sync();
 
     renderWallpaperStudio();
 
     mountThemeSpecificControls(curCfg);
   };
   back._syncThemeUI = syncThemeUI;
+  back._syncScaleUI = () => {
+    interfaceScaleCtrl.sync();
+    gridScaleCtrl.sync();
+    iconScaleCtrl.sync();
+    textScaleCtrl.sync();
+  };
 
   // Theme cards click — in-place theme swap, zero modal rebuild
   el.querySelectorAll('.theme-card').forEach((btn) => {
@@ -7193,6 +7741,8 @@ function openSettings(initialPane = 'pane-appearance') {
       () => {
         pushUndo();
         state.settings = defaultSettings();
+        uiScalePrefs = { auto: true, manualScale: MANUAL_SCALE_DEFAULT, interfaceScale: INTERFACE_SCALE_DEFAULT };
+        saveUiScalePrefs(uiScalePrefs);
         applyTheme();
         applyBackground();
         netBadgeCtrl?.sync();
@@ -7764,6 +8314,7 @@ function openPageModal(editPage = null) {
       editPage.icon = pickedIcon || '🏠';
       if (tpl && tpl.id !== 'keep' && typeof tpl.items === 'function') {
         editPage.items = centerItemsOnGrid(tpl.items(gridCols), gridCols);
+        stampPageSourceCols(editPage, gridCols);
       }
       closeDialog();
       commit();
@@ -7774,6 +8325,7 @@ function openPageModal(editPage = null) {
     pushUndo();
     const page = createPage(name, pickedIcon || '🏠');
     page.items = centerItemsOnGrid(tpl.items(gridCols), gridCols);
+    stampPageSourceCols(page, gridCols);
     state.pages.push(page);
     state.activePageId = page.id;
     editing = false;
@@ -7830,24 +8382,143 @@ async function syncFromExternalStorage() {
   }
 }
 
+function applyExternalUiScalePrefs(raw) {
+  uiScalePrefs = normalizeUiScalePrefs(raw);
+  updateUiScale({ forceAuto: true });
+  applyLiveViewportReflow();
+  document.querySelectorAll('.card.minifolder').forEach((card) => card._syncMfGrid?.());
+  settingsEl?._syncScaleUI?.();
+}
+
 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local') return;
-    if (!changes['nt:state']) return;
-    syncFromExternalStorage();
+    if (changes[UI_SCALE_STORAGE_KEY]) {
+      applyExternalUiScalePrefs(changes[UI_SCALE_STORAGE_KEY].newValue);
+    }
+    if (changes['nt:state']) syncFromExternalStorage();
   });
 }
 window.addEventListener('storage', (e) => {
   if (e.key === 'nt:state') syncFromExternalStorage();
+  if (e.key === UI_SCALE_STORAGE_KEY) {
+    try {
+      applyExternalUiScalePrefs(e.newValue ? JSON.parse(e.newValue) : null);
+    } catch (_) {
+      applyExternalUiScalePrefs(null);
+    }
+  }
 });
 
-let resizeTimer = 0;
+let resizeDebounceTimer = 0;
+let resizeRaf1 = 0;
+let resizeRaf2 = 0;
+let reflowAnimTimer = 0;
+let dprMediaQuery = null;
+
+function applyCardDisplayRects() {
+  if (!board || !activePage) return;
+  const cards = board.querySelectorAll('.card[data-id]');
+  if (cards.length !== activePage.items.length) {
+    renderBoard();
+    return;
+  }
+  board.classList.add('is-reflowing');
+  clearTimeout(reflowAnimTimer);
+  cards.forEach((card) => {
+    const rect = displayLayout.rects.get(card.dataset.id);
+    if (!rect) return;
+    card.style.setProperty('--c', rect.c);
+    card.style.setProperty('--r', rect.r);
+    card.style.setProperty('--w', rect.w);
+    card.style.setProperty('--h', rect.h);
+    const badge = card.querySelector('.size-badge');
+    if (badge) badge.textContent = `${rect.w}×${rect.h}`;
+  });
+  reflowAnimTimer = setTimeout(() => board?.classList.remove('is-reflowing'), 260);
+}
+
+/**
+ * Strict 3-step unified viewport pipeline:
+ *   Step 1: Recalculate --ui-scale, --cell, --gap for new window.innerWidth / innerHeight.
+ *   Step 2: On the next frame (after CSS cell/gap/topbar styles settle), read real
+ *           #boardWrap clientWidth / clientHeight.
+ *   Step 3: Compute gridCols & visibleRows and apply non-destructive responsive_grid
+ *           projection without mutating canonical item.pos / item.span / chrome.storage.
+ */
+function applyLiveViewportReflow({ immediate = false } = {}) {
+  if (!state || !activePage || isSidePanel) return;
+  if (resizeRaf1) { cancelAnimationFrame(resizeRaf1); resizeRaf1 = 0; }
+  if (resizeRaf2) { cancelAnimationFrame(resizeRaf2); resizeRaf2 = 0; }
+
+  const runSinglePass = () => {
+    if (!state || !activePage || isSidePanel) return;
+    const prevScale = currentUiScale;
+    const prevCols = lastMeasuredCols;
+    const prevRows = lastMeasuredRows;
+
+    // Step 1 (write): update --ui-scale, --cell, --gap from new viewport
+    updateUiScale({ forceAuto: true });
+    if (settingsEl && typeof settingsEl._syncScaleUI === 'function' && currentUiScale !== prevScale) {
+      settingsEl._syncScaleUI();
+    }
+
+    // Step 2 (read once): measure settled #boardWrap clientWidth / clientHeight -> gridCols & maxRows
+    measure();
+
+    // Step 3 (compute + batch write): run non-destructive responsive_grid projection
+    const needsProjection = (
+      gridCols !== prevCols
+      || maxRows !== prevRows
+      || currentUiScale !== prevScale
+      || displayLayout.rects.size !== activePage.items.length
+    );
+    if (!needsProjection) return;
+    syncDisplayLayout(activePage);
+    applyCardDisplayRects();
+  };
+
+  if (immediate) {
+    runSinglePass();
+    return;
+  }
+
+  resizeRaf1 = requestAnimationFrame(() => {
+    resizeRaf1 = 0;
+    runSinglePass();
+  });
+}
+
 function onViewportChange() {
   if (isSidePanel) return;
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (!state) return; render(); saveOnly(); }, 140);
+  clearTimeout(resizeDebounceTimer);
+  if (resizeRaf1) { cancelAnimationFrame(resizeRaf1); resizeRaf1 = 0; }
+  if (resizeRaf2) { cancelAnimationFrame(resizeRaf2); resizeRaf2 = 0; }
+  resizeDebounceTimer = setTimeout(() => {
+    resizeDebounceTimer = 0;
+    if (!state) return;
+    applyLiveViewportReflow({ immediate: false });
+  }, 35);
+}
+
+function watchDevicePixelRatio() {
+  if (isSidePanel || typeof window.matchMedia !== 'function') return;
+  if (dprMediaQuery) {
+    try { dprMediaQuery.removeEventListener('change', onDprChange); } catch (_) {}
+  }
+  dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  try {
+    dprMediaQuery.addEventListener('change', onDprChange, { once: true });
+  } catch (_) {
+    // fallback for older browsers
+  }
+}
+function onDprChange() {
+  watchDevicePixelRatio();
+  onViewportChange();
 }
 window.addEventListener('resize', onViewportChange);
+watchDevicePixelRatio();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); else refreshLive(); });
 window.addEventListener('beforeunload', flushSave);
 
@@ -7855,10 +8526,40 @@ window.addEventListener('beforeunload', flushSave);
 (async () => {
   let loaded = null;
   try { loaded = await loadState(); } catch (_) { loaded = null; }
+  try { uiScalePrefs = await loadUiScalePrefs(); } catch (_) { uiScalePrefs = normalizeUiScalePrefs(null); }
   state = normalizeState(loaded);
-  if (!loaded && !isSidePanel && state.pages[0]) {
+  updateUiScale({ forceAuto: true });
+  applyTextScale(app, state?.settings?.textScale);
+  if (!isSidePanel) {
     measure();
-    state.pages[0].items = centerItemsOnGrid(createStarterItems(gridCols), gridCols);
+    if (!loaded && state.pages[0]) {
+      state.pages[0].items = centerItemsOnGrid(createStarterItems(gridCols), gridCols);
+      stampPageSourceCols(state.pages[0], gridCols);
+    } else if (loaded) {
+      const wasHealed = healCorruptedStorageState(state);
+      let backfilledSourceCols = false;
+      for (const p of state.pages || []) {
+        if (!p || !Array.isArray(p.items) || !p.items.length) continue;
+        if (Number.isFinite(Number(p.sourceCols)) && Number(p.sourceCols) >= 4) continue;
+        let minX = Infinity;
+        let maxX = 0;
+        for (const it of p.items) {
+          if (!Array.isArray(it.pos) || it.pos.length < 2) continue;
+          const [w] = sizeOf(it);
+          const cx = Math.max(0, Math.round(Number(it.pos[0]) || 0));
+          minX = Math.min(minX, cx);
+          maxX = Math.max(maxX, cx + w);
+        }
+        // If legacy layout already exceeds current monitor width, infer symmetric sourceCols (maxX + minX),
+        // otherwise anchor to the current monitor's gridCols.
+        const inferred = (Number.isFinite(minX) && maxX > gridCols)
+          ? Math.max(gridCols, maxX + minX)
+          : Math.max(gridCols, maxX);
+        stampPageSourceCols(p, inferred);
+        backfilledSourceCols = true;
+      }
+      if (wasHealed || backfilledSourceCols) saveOnly();
+    }
   }
   lastSavedJson = JSON.stringify(stateForSave());
   syncHotkeyTooltips();
@@ -7904,10 +8605,13 @@ function duplicateItem(item) {
   if (!activePage || !item) return;
   const clone = JSON.parse(JSON.stringify(item));
   clone.id = uid();
+  delete clone.gridPinned;
   fixItemSpan(clone, gridCols, maxRows);
   clone.pos = findFreeIn(occupiedCells(null), clone.span[0], clone.span[1]) || [0, 0];
   pushUndo();
+  materializeDisplayLayoutIfReflowed(activePage);
   activePage.items.push(clone);
+  stampPageSourceCols(activePage, gridCols);
   commit();
   toast(`Дублирован виджет «${clone.label || defOf(clone.type).name}»`);
 }
@@ -7924,12 +8628,35 @@ function moveItemToPage(item, targetPageId) {
   toast(`Перенесено на «${target.name}»`);
 }
 
+function togglePinItem(item) {
+  if (!activePage || !item) return;
+  pushUndo();
+  if (item.gridPinned) {
+    delete item.gridPinned;
+  } else {
+    // If currently in narrow reflowed view, pin at canonical position (or display pos if missing)
+    if (!Array.isArray(item.pos)) {
+      const r = getDisplayRect(item);
+      item.pos = [r.c, r.r];
+    }
+    item.gridPinned = true;
+  }
+  commit();
+  const title = item.label || defOf(item.type).name;
+  toast(item.gridPinned ? `Закреплён виджет «${title}»` : `Откреплён виджет «${title}»`);
+}
+
 function quickResizeItem(item, szKey) {
   if (!activePage || !item) return;
+  if (item.gridPinned) {
+    toast('Виджет закреплён — сначала открепите его');
+    return;
+  }
   const presets = getWidgetSizePresets(item.type, gridCols, maxRows);
   const opt = presets.find((p) => p.key === szKey);
   if (!opt) return;
   pushUndo();
+  materializeDisplayLayoutIfReflowed(activePage);
   item.span = [opt.span[0], opt.span[1]];
   item.sizeMode = opt.key;
   delete item.size;
@@ -7939,6 +8666,7 @@ function quickResizeItem(item, szKey) {
     item.pos = resolveDrop(item.pos, item);
   }
   ensurePositions(activePage);
+  stampPageSourceCols(activePage, gridCols);
   commit();
 }
 
@@ -7970,10 +8698,17 @@ function autoTidyBoard(mode) {
     });
   }
 
+  const pinnedCount = activePage.items.filter((it) => it.gridPinned).length;
+  if (pinnedCount === activePage.items.length) {
+    toast('Все виджеты закреплены — нечего выравнивать');
+    return;
+  }
+
   pushUndo();
   const visRows = visibleGridRows();
   const nextLayout = computeAutoTidyLayout(activePage.items, gridCols, maxRows, visRows, resolvedMode);
   for (const it of activePage.items) {
+    if (it.gridPinned) continue;
     const entry = nextLayout.get(it.id);
     if (entry) {
       it.pos = entry.pos;
@@ -7983,6 +8718,7 @@ function autoTidyBoard(mode) {
       }
     }
   }
+  stampPageSourceCols(activePage, gridCols);
   const tidyBtnEl = document.getElementById('tidyBtn');
   if (tidyBtnEl) {
     const lbl = resolvedMode === 'wide' ? 'Во всю' : (resolvedMode === 'compact' ? 'Сжать' : 'Bento');
@@ -8022,10 +8758,10 @@ function autoTidyBoard(mode) {
     }
   }
 
-  const msg = resolvedMode === 'wide'
-    ? 'Сетка выровнена во всю ширину (без дырок)'
-    : (resolvedMode === 'compact' ? 'Сетка сжата с сохранением размеров' : 'Сетка выровнена в Bento (без дырок)');
-  toast(msg);
+  const baseMsg = resolvedMode === 'wide'
+    ? 'Сетка выровнена во всю ширину'
+    : (resolvedMode === 'compact' ? 'Сетка плотно сжата' : 'Сетка выровнена в Bento');
+  toast(pinnedCount > 0 ? `${baseMsg} (закреплённые на месте)` : baseMsg);
 }
 
 function duplicatePage(page) {
@@ -8088,6 +8824,15 @@ function focusSearchWidgetOrCmdk() {
 const v6Api = {
   getState: () => state,
   getGridBounds: () => ({ cols: gridCols, rows: maxRows }),
+  getScaleMetrics: () => ({
+    ...getScaledGridMetrics(currentUiScale),
+    autoScale: currentAutoScale,
+    uiScale: currentUiScale,
+    interfaceScale: uiScalePrefs.interfaceScale,
+    prefs: { ...uiScalePrefs },
+    textScale: getEffectiveTextScale(state?.settings?.textScale),
+    iconScale: getEffectiveIconScale(state?.settings?.iconScale),
+  }),
   isZen: () => zenCtrl.isActive(),
   isEditing: () => editing,
   toggleZen: () => zenCtrl.toggle(),
@@ -8139,6 +8884,7 @@ const v6Api = {
     commit();
     toast(todoObj.done ? `Выполнено: ${todoObj.text}` : `Возвращено: ${todoObj.text}`);
   },
+  togglePinItem: (item) => togglePinItem(item),
   expandItem: (itemId) => {
     const it = activePage?.items?.find((x) => x.id === itemId);
     if (it && EXPANDABLE_TYPES.has(it.type)) openExpandModal(it);

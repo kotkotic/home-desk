@@ -15,6 +15,15 @@
   --gap: 10px;
   --cell: 36px;
   --cols: 12;
+  --rows: 12;
+
+  --ui-scale: 1;
+  --user-grid-scale: 1;
+  --user-interface-scale: 1;
+  --content-scale: 1;
+  --topbar-scale: var(--user-interface-scale, 1);
+  --user-text-scale: 1;
+  --user-control-scale: 1;
 
   --anim: 160ms cubic-bezier(0.22, 1, 0.36, 1);
   --spring: 280ms cubic-bezier(0.22, 1, 0.36, 1);

@@ -1636,16 +1636,47 @@ html[data-theme][data-palette][data-alpha-panels="1"] .gta-time-dock {
 }
 
 /* =========================================================================
-   GLOBAL WIDGET ICON SCALE SETTINGS UI (Settings -> Appearance)
+   GLOBAL SCALE & DIMENSIONS SETTINGS UI (Settings -> Appearance)
    ========================================================================= */
-.icon-scale-card .is-meta-row {
+.scale-studio-card {
+  gap: 12px;
+}
+.scale-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.scale-divider {
+  height: 1px;
+  background: var(--modal-border, var(--border-subtle, var(--border)));
+}
+.scale-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scale-auto-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.scale-row-sub {
+  font-size: 11px;
+  color: var(--ink-muted, var(--modal-muted));
+  line-height: 1.35;
+}
+.icon-scale-card .is-meta-row,
+.scale-studio-card .is-meta-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
 }
-.icon-scale-card .is-ticks {
+.icon-scale-card .is-ticks,
+.scale-studio-card .is-ticks {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -1655,7 +1686,8 @@ html[data-theme][data-palette][data-alpha-panels="1"] .gta-time-dock {
   color: var(--ink-muted, var(--modal-muted));
   font-variant-numeric: tabular-nums;
 }
-.icon-scale-card .is-hint {
+.icon-scale-card .is-hint,
+.scale-studio-card .is-hint {
   font-size: 11px;
   color: var(--ink-muted, var(--modal-muted));
 }
@@ -1671,137 +1703,2252 @@ html[data-theme][data-palette][data-alpha-panels="1"] .gta-time-dock {
 
 /* --- Shortcut Widget (.card.shortcut) --- */
 html[data-icon-scale="1"] .card.shortcut .shortcut .fav {
-  width: min(calc(clamp(32px, 38cqmin, 44px) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
-  height: min(calc(clamp(32px, 38cqmin, 44px) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
+  width: min(calc(clamp(calc(32px * var(--content-scale, 1)), 38cqmin, calc(44px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
+  height: min(calc(clamp(calc(32px * var(--content-scale, 1)), 38cqmin, calc(44px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), calc(100cqw - 12px), calc(100cqh - 24px));
   flex-shrink: 0;
 }
 html[data-icon-scale="1"] .card.shortcut .shortcut .fav svg {
-  width: min(calc(clamp(18px, 21cqmin, 24px) * var(--user-icon-scale, 1)), 66%);
-  height: min(calc(clamp(18px, 21cqmin, 24px) * var(--user-icon-scale, 1)), 66%);
+  width: min(calc(clamp(calc(18px * var(--content-scale, 1)), 21cqmin, calc(24px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), 66%);
+  height: min(calc(clamp(calc(18px * var(--content-scale, 1)), 21cqmin, calc(24px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), 66%);
 }
 html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-fav-img {
-  width: min(calc(18px * var(--user-icon-scale, 1)), 66%);
-  height: min(calc(18px * var(--user-icon-scale, 1)), 66%);
+  width: min(calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1)), 66%);
+  height: min(calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1)), 66%);
 }
 html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-glyph {
-  font-size: calc(16px * var(--user-icon-scale, 1));
+  font-size: calc(16px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 html[data-icon-scale="1"] .card.shortcut .shortcut .fav .mf-fallback-letter {
-  font-size: calc(14px * var(--user-icon-scale, 1));
+  font-size: calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 
-/* --- Weather Widget (.card.weather) --- */
+/* --- Weather Widget (.card.weather) — icon only (text stays strictly on --user-text-scale) --- */
 html[data-icon-scale="1"] .card.weather .wx-hero {
   min-width: 0;
   overflow: hidden;
 }
+html[data-icon-scale="1"] body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-icon {
+  width: min(calc(clamp(20px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
+  height: min(calc(clamp(20px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
+}
 html[data-icon-scale="1"] .card.weather .wx-icon {
-  width: min(calc(clamp(42px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
-  height: min(calc(clamp(42px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
-}
-html[data-icon-scale="1"] .card.weather .wx-temp {
-  font-size: min(calc(clamp(26px, min(20cqw, 36cqh), 52px) * var(--user-icon-scale, 1)), 26cqw, 48cqh);
+  width: min(calc(clamp(20px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
+  height: min(calc(clamp(20px, min(28cqw, 46cqh), 72px) * var(--user-icon-scale, 1)), 42cqw, 72cqh);
 }
 
-/* --- Clock Widget (.card.clock) --- */
-html[data-icon-scale="1"] .card.clock .clock-time {
-  font-size: min(calc(clamp(24px, min(22cqw, 52cqh), 82px) * var(--user-icon-scale, 1)), 29cqw, 68cqh);
-}
-html[data-theme="liquid"][data-icon-scale="1"] .card.clock .clock-time,
-html[data-theme="liquid"][data-icon-scale="1"] .card.clock .clk-time {
-  font-size: min(calc(clamp(29px, min(26.5cqw, 60cqh), 98px) * var(--user-icon-scale, 1)), 30cqw, 72cqh);
-}
-html[data-icon-scale="1"] .card.clock .clock.has-world .clock-time {
-  font-size: min(calc(clamp(26px, 3.1vw, 40px) * var(--user-icon-scale, 1)), 27cqw, 44cqh);
-}
-html[data-icon-scale="1"] .card.clock .clock-date {
-  font-size: min(calc(clamp(11px, min(6.5cqw, 16cqh), 16px) * var(--user-icon-scale, 1)), 10cqw, 20cqh);
-}
-
-/* --- Pomodoro Timer (.card.pomodoro) --- */
+/* --- Pomodoro Timer (.card.pomodoro) — SVG ring only (time stays strictly on --user-text-scale) --- */
 html[data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-svg {
   width: min(100cqw, 100cqh, calc(168px * var(--user-icon-scale, 1)));
   height: min(100cqw, 100cqh, calc(168px * var(--user-icon-scale, 1)));
 }
-html[data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-time {
-  font-size: min(calc(clamp(13px, 20cqmin, 32px) * var(--user-icon-scale, 1)), 26cqmin);
+
+/* --- Widget Header & Inner Card Button Icons (strictly inside #board .card) --- */
+html[data-icon-scale="1"] #board .card .wg-head svg,
+html[data-icon-scale="1"] #board .card .wx-refresh svg,
+html[data-icon-scale="1"] #board .card .search-field > svg,
+html[data-icon-scale="1"] #board .card .card-expand-btn svg,
+html[data-icon-scale="1"] #board .card .card-pin-badge svg,
+html[data-icon-scale="1"] #board .card .todo-check svg,
+html[data-icon-scale="1"] #board .card .quote-next svg,
+html[data-icon-scale="1"] #board .card .cal-nav svg,
+html[data-icon-scale="1"] #board .card .snip-icon-btn svg {
+  width: calc(14px * var(--user-icon-scale, 1));
+  height: calc(14px * var(--user-icon-scale, 1));
 }
-html[data-theme="liquid"][data-icon-scale="1"] .card.pomodoro:not(.expanded-card) .pomo-time {
-  font-size: min(calc(clamp(15px, 23.5cqmin, 37px) * var(--user-icon-scale, 1)), 28cqmin);
+html[data-icon-scale="1"] #board .card .wx-city-btn svg {
+  width: calc(12px * var(--user-icon-scale, 1));
+  height: calc(12px * var(--user-icon-scale, 1));
 }
 
 /* --- Coin Flip (.card.coinflip) --- */
 html[data-icon-scale="1"] .card.coinflip .coin-flip-btn {
-  width: min(calc(min(62cqh, 76cqw, 154px) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
-  height: min(calc(min(62cqh, 76cqw, 154px) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
+  width: min(calc(min(62cqh, 76cqw, calc(154px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
+  height: min(calc(min(62cqh, 76cqw, calc(154px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), 76cqh, 88cqw);
 }
 html[data-icon-scale="1"] .card.coinflip .coin-shadow {
-  width: min(calc(min(46cqh, 58cqw, 110px) * var(--user-icon-scale, 1)), 62cqh, 72cqw);
+  width: min(calc(min(46cqh, 58cqw, calc(110px * var(--content-scale, 1))) * var(--user-icon-scale, 1)), 62cqh, 72cqw);
 }
 
 /* --- Mood Tracker (.card.moodtracker) --- */
 html[data-icon-scale="1"] .card.moodtracker .mood-emoji {
-  font-size: min(calc(14px * var(--user-icon-scale, 1)), 20px);
+  font-size: min(calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(20px * var(--content-scale, 1)));
 }
 html[data-icon-scale="1"] .card.moodtracker .mood-v3 .mood-emoji {
-  font-size: min(calc(13.5px * var(--user-icon-scale, 1)), 19px);
+  font-size: min(calc(13.5px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(19px * var(--content-scale, 1)));
 }
-html[data-icon-scale="1"] .card.moodtracker .mood-v3 .mood-btn {
-  height: min(calc(22px * var(--user-icon-scale, 1)), 30px);
+html[data-icon-scale="1"] #board .card.moodtracker .mood-v3 .mood-btn {
+  height: min(calc(22px * var(--content-scale, 1) * var(--user-icon-scale, 1) * var(--user-control-scale, 1)), calc(30px * var(--content-scale, 1) * var(--user-control-scale, 1)));
 }
 
 /* --- Ambient Sounds (.card.ambient) — channel content icons only --- */
 html[data-icon-scale="1"] .card.ambient .amb-ch-ico svg {
-  width: calc(14px * var(--user-icon-scale, 1));
-  height: calc(14px * var(--user-icon-scale, 1));
+  width: calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 
 /* --- Tab Sessions (.card.sessions) — saved tab favicons only --- */
 html[data-icon-scale="1"] .card.sessions .sess-fav {
-  width: calc(15px * var(--user-icon-scale, 1));
-  height: calc(15px * var(--user-icon-scale, 1));
+  width: calc(15px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(15px * var(--content-scale, 1) * var(--user-icon-scale, 1));
   flex-shrink: 0;
 }
 html[data-icon-scale="1"] .card.sessions .sess-fav svg {
-  width: calc(14px * var(--user-icon-scale, 1));
-  height: calc(14px * var(--user-icon-scale, 1));
+  width: calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(14px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 
 /* --- Photo Widget (.card.photo) — empty state illustration icon only --- */
 html[data-icon-scale="1"] .card.photo .photo-empty-ico {
-  width: calc(34px * var(--user-icon-scale, 1));
-  height: calc(34px * var(--user-icon-scale, 1));
+  width: calc(34px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(34px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 html[data-icon-scale="1"] .card.photo .photo-empty-ico svg {
-  width: calc(18px * var(--user-icon-scale, 1));
-  height: calc(18px * var(--user-icon-scale, 1));
+  width: calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 
 /* --- RSS News (.card.rss) — article thumbnails only --- */
 html[data-icon-scale="1"] .card.rss .rss-thumb {
-  width: min(calc(54px * var(--user-icon-scale, 1)), 34%);
-  height: calc(40px * var(--user-icon-scale, 1));
+  width: min(calc(54px * var(--content-scale, 1) * var(--user-icon-scale, 1)), 34%);
+  height: calc(40px * var(--content-scale, 1) * var(--user-icon-scale, 1));
 }
 
 /* --- Habits (.card.habits) — status dots & progress ring only --- */
 html[data-icon-scale="1"] .card.habits:not(.expanded-card) .hb-dot {
-  width: min(calc(15px * var(--user-icon-scale, 1)), 21px);
-  height: min(calc(15px * var(--user-icon-scale, 1)), 21px);
+  width: min(calc(15px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(21px * var(--content-scale, 1)));
+  height: min(calc(15px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(21px * var(--content-scale, 1)));
 }
 html[data-icon-scale="1"] .card.habits .hb-ring-wrap,
 html[data-icon-scale="1"] .card.habits .hb-ring-svg {
-  width: min(calc(34px * var(--user-icon-scale, 1)), 44px);
-  height: min(calc(34px * var(--user-icon-scale, 1)), 44px);
+  width: min(calc(34px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(44px * var(--content-scale, 1)));
+  height: min(calc(34px * var(--content-scale, 1) * var(--user-icon-scale, 1)), calc(44px * var(--content-scale, 1)));
 }
 
 /* --- Color Picker (.card.colorpicker) — color swatch dot only --- */
 html[data-icon-scale="1"] .card.colorpicker .cp-dot-wrap {
-  width: calc(18px * var(--user-icon-scale, 1));
-  height: calc(18px * var(--user-icon-scale, 1));
+  width: calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+  height: calc(18px * var(--content-scale, 1) * var(--user-icon-scale, 1));
   flex-shrink: 0;
 }
 
 /* --- Quote (.card.quote) — decorative quote mark only --- */
 html[data-icon-scale="1"] .card.quote .quote-mark {
-  font-size: calc(34px * var(--user-icon-scale, 1));
+  font-size: calc(34px * var(--content-scale, 1) * var(--user-icon-scale, 1));
+}
+
+
+/* =========================================================================
+   v6.9.0 — Pinned Widgets & Smooth Non-Destructive Responsive Reflow
+   ========================================================================= */
+.card.is-pinned {
+  --pin-ring: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+body.editing .card.is-pinned {
+  cursor: default !important;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong, var(--border)));
+}
+
+.card-pin-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 7;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--surface-elev, var(--card)) 84%, transparent);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  opacity: 0.42;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 160ms ease, transform 160ms ease, background-color 160ms ease;
+}
+
+.card-pin-badge svg {
+  width: 12px;
+  height: 12px;
+}
+
+.card.is-pinned:hover .card-pin-badge {
+  opacity: 0.88;
+}
+
+body.editing .card-pin-badge {
+  opacity: 0.96;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+body.editing .card-pin-badge:hover {
+  transform: scale(1.08);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-elev, var(--card)));
+}
+
+.hd-ctx-item.is-pinned-act .ctx-ico {
+  color: var(--accent);
+}
+
+.hd-ctx-sz:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+#board.is-reflowing .card {
+  transition: border-color var(--anim), box-shadow var(--anim), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* =========================================================================
+   ADAPTIVE GRID SCALE (--ui-scale), TOPBAR SCALE (--topbar-scale),
+   WIDGET TEXT SCALE (--user-text-scale) & CONTROL SCALE (--user-control-scale)
+   - Zero transform: scale() or CSS zoom (keeps backdrop-filter & DnD exact)
+   - --topbar-scale is strictly clamped to [0.86, 1.15] (never breaks tabs)
+   - --user-text-scale applies strictly inside widgets (never inflates topbar,
+     context menus, system modals, or icons)
+   - --user-control-scale binds to widget buttons, inputs, selects & calc keys
+   ========================================================================= */
+
+/* --- 1. Topbar & Shell Outer Spacing (--topbar-scale, --ui-scale) --- */
+body:not(.is-sidepanel) #app {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  padding: calc(14px * var(--topbar-scale, 1)) calc(18px * var(--content-scale, 1)) calc(12px * var(--content-scale, 1));
+  gap: calc(12px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #boardWrap {
+  overflow: hidden;
+  padding: calc(4px * var(--content-scale, 1)) calc(2px * var(--content-scale, 1)) calc(8px * var(--content-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar {
+  min-height: calc(42px * var(--topbar-scale, 1));
+  gap: calc(12px * var(--topbar-scale, 1));
+  padding: calc(14px * var(--topbar-scale, 1)) calc(22px * var(--topbar-scale, 1)) calc(10px * var(--topbar-scale, 1));
+  flex-wrap: nowrap;
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #pagesBar {
+  padding: calc(14px * var(--topbar-scale, 1)) calc(24px * var(--topbar-scale, 1)) calc(10px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .bar-left {
+  gap: calc(8px * var(--topbar-scale, 1));
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body:not(.is-sidepanel) #pagesBar .bar-right {
+  gap: calc(8px * var(--topbar-scale, 1));
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+body:not(.is-sidepanel) #pagesBar .edit-tools {
+  gap: calc(6px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .pill-group {
+  padding: calc(3px * var(--topbar-scale, 1));
+  gap: calc(4px * var(--topbar-scale, 1));
+  border-radius: calc(14px * var(--topbar-scale, 1));
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+body:not(.is-sidepanel) #pagesBar .pill-group::-webkit-scrollbar {
+  display: none;
+}
+html[data-theme="liquid"] body:not(.is-sidepanel) #pagesBar .pill-group {
+  padding: calc(4px * var(--topbar-scale, 1));
+  border-radius: var(--radius-pill);
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #pagesBar .pill-group {
+  padding: 0;
+  gap: calc(6px * var(--topbar-scale, 1));
+  border-radius: 0;
+}
+body:not(.is-sidepanel) #pagesBar .page-tab {
+  gap: calc(6px * var(--topbar-scale, 1));
+  padding: calc(6px * var(--topbar-scale, 1)) calc(13px * var(--topbar-scale, 1));
+  border-radius: calc(10px * var(--topbar-scale, 1));
+  font-size: calc(13px * var(--topbar-scale, 1));
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+html[data-theme="liquid"] body:not(.is-sidepanel) #pagesBar .page-tab {
+  border-radius: var(--radius-pill);
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #pagesBar .page-tab {
+  padding: calc(7px * var(--topbar-scale, 1)) calc(16px * var(--topbar-scale, 1));
+  font-size: calc(14px * var(--topbar-scale, 1));
+  border-radius: 2px;
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #pagesBar .page-tab.active {
+  padding-right: calc(20px * var(--topbar-scale, 1));
+}
+html[data-theme="nothing"] body:not(.is-sidepanel) #pagesBar .page-tab.active::after {
+  width: calc(5px * var(--topbar-scale, 1));
+  height: calc(5px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .page-icon {
+  font-size: calc(12px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .bar-btn {
+  gap: calc(6px * var(--topbar-scale, 1));
+  height: calc(36px * var(--topbar-scale, 1));
+  padding: 0 calc(13px * var(--topbar-scale, 1));
+  font-size: calc(12.5px * var(--topbar-scale, 1));
+  border-radius: calc(var(--radius-control) * var(--topbar-scale, 1));
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+html[data-theme="liquid"] body:not(.is-sidepanel) #pagesBar .bar-btn {
+  border-radius: var(--radius-pill);
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #pagesBar .bar-btn {
+  font-size: calc(13.5px * var(--topbar-scale, 1));
+  border-radius: 2px;
+}
+body:not(.is-sidepanel) #pagesBar .bar-btn.icon-only {
+  width: calc(36px * var(--topbar-scale, 1));
+  padding: 0;
+}
+body:not(.is-sidepanel) #pagesBar .bar-btn svg {
+  width: calc(15px * var(--topbar-scale, 1));
+  height: calc(15px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .cmdk-trigger {
+  gap: calc(8px * var(--topbar-scale, 1));
+  height: calc(36px * var(--topbar-scale, 1));
+  padding: 0 calc(11px * var(--topbar-scale, 1)) 0 calc(12px * var(--topbar-scale, 1));
+  font-size: calc(12.5px * var(--topbar-scale, 1));
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+body:not(.is-sidepanel) #pagesBar .cmdk-trigger svg {
+  width: calc(14px * var(--topbar-scale, 1));
+  height: calc(14px * var(--topbar-scale, 1));
+}
+body:not(.is-sidepanel) #pagesBar .cmdk-trigger .cmdk-kbd {
+  font-size: calc(10.5px * var(--topbar-scale, 1));
+  padding: calc(2px * var(--topbar-scale, 1)) calc(6px * var(--topbar-scale, 1));
+}
+
+/* --- 2. Board Card Radii & Padding (--ui-scale) --- */
+html:not([data-theme="gta6"]) body:not(.is-sidepanel) #board .card:not(.expanded-card),
+html:not([data-theme="gta6"]) body:not(.is-sidepanel) #board .drop-hint {
+  border-radius: calc(var(--radius-card) * var(--content-scale, 1));
+}
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .card:not(.expanded-card),
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .drop-hint {
+  border-radius: max(2px, calc(var(--radius-card, 2px) * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-body {
+  padding: clamp(calc(3px * var(--content-scale, 1)), 4.2cqmin, calc(22px * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .card-body {
+  padding: 0;
+}
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell {
+  padding: clamp(4px, 3.6cqmin, calc(18px * var(--content-scale, 1))) clamp(6px, 4.4cqmin, calc(22px * var(--content-scale, 1)));
+  gap: clamp(2px, 2.2cqh, calc(12px * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .card-body {
+  padding: clamp(4px, 3.8cqmin, calc(16px * var(--content-scale, 1)));
+  gap: clamp(4px, 2.5cqh, calc(10px * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .card-body {
+  padding: clamp(3px, 4cqmin, calc(14px * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .card-body {
+  gap: calc(6px * var(--content-scale, 1));
+}
+body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .card-body {
+  padding: calc(4px * var(--content-scale, 1));
+}
+@container card (max-width: 245px) {
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .card-body {
+    padding: calc(3px * var(--content-scale, 1));
+  }
+}
+@container card (min-width: 400px) and (min-height: 210px) {
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .card-body {
+    padding: calc(6px * var(--content-scale, 1));
+  }
+}
+body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .card-body {
+  padding: clamp(calc(7px * var(--content-scale, 1)), 2.8cqmin, calc(14px * var(--content-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .card-body {
+  padding: 0;
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-expand-btn {
+  width: calc(24px * var(--content-scale, 1));
+  height: calc(24px * var(--content-scale, 1));
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-expand-btn svg {
+  width: calc(14px * var(--content-scale, 1));
+  height: calc(14px * var(--content-scale, 1));
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-pin-badge {
+  bottom: calc(8px * var(--content-scale, 1));
+  right: calc(8px * var(--content-scale, 1));
+  width: calc(22px * var(--content-scale, 1));
+  height: calc(22px * var(--content-scale, 1));
+}
+
+/* --- 3. Widget Content Text Scale (--user-text-scale, strictly inside widgets) --- */
+#board .card .title,
+#board .card .wg-head .title {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+html[data-theme="gta6"] #board .card .title,
+html[data-theme="gta6"] #board .card .mk-title,
+html[data-theme="gta6"] #board .card .hb-title-row strong,
+html[data-theme="gta6"] #board .card .hb-title,
+html[data-theme="gta6"] #board .card .cal-month,
+html[data-theme="gta6"] #board .card .pp-brand {
+  font-size: calc(13.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+html[data-theme="liquid"] #board .card .title,
+html[data-theme="liquid"] #board .card .mk-title,
+html[data-theme="liquid"] #board .card .hb-title-row strong,
+html[data-theme="liquid"] #board .card .hb-title,
+html[data-theme="liquid"] #board .card .cal-month,
+html[data-theme="liquid"] #board .card .pp-brand {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card .wg-badge {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  padding: calc(2px * var(--content-scale, 1)) calc(7px * var(--content-scale, 1));
+}
+
+/* Clock */
+#board .card.clock .clock-time {
+  font-size: min(calc(clamp(14px, min(22cqw, 52cqh), 240px) * var(--user-text-scale, 1)), 29cqw, 70cqh);
+}
+html[data-theme="liquid"] #board .card.clock .clock-time,
+html[data-theme="liquid"] #board .card.clock .clk-time {
+  font-size: min(calc(clamp(16px, min(26.5cqw, 60cqh), 270px) * var(--user-text-scale, 1)), 30cqw, 74cqh);
+}
+#board .card.clock .clock.has-world .clock-time {
+  font-size: min(calc(clamp(14px, min(18cqw, 30cqh), 150px) * var(--user-text-scale, 1)), 28cqw, 48cqh);
+}
+#board .card.clock .clock-date {
+  font-size: min(calc(clamp(9px, min(6.2cqw, 15cqh), 38px) * var(--user-text-scale, 1)), 13cqw, 24cqh);
+}
+#board .card.clock .clock-wc-city {
+  font-size: calc(clamp(9.5px, 2.5cqw, 16px) * var(--user-text-scale, 1));
+}
+#board .card.clock .clock-wc-time {
+  font-size: calc(clamp(12px, 3.2cqw, 22px) * var(--user-text-scale, 1));
+}
+#board .card.clock .clock-wc-diff {
+  font-size: calc(clamp(9px, 2.2cqw, 14px) * var(--user-text-scale, 1));
+}
+
+/* Weather */
+#board .card.weather .wx-city-btn {
+  font-size: min(calc(clamp(9.5px, min(4.8cqw, 10cqh), 20px) * var(--user-text-scale, 1)), 10cqw, 14cqh);
+}
+#board .card.weather .wx-temp {
+  font-size: min(calc(clamp(14px, min(20cqw, 34cqh), 160px) * var(--user-text-scale, 1)), 28cqw, 56cqh);
+}
+#board .card.weather .wx-desc {
+  font-size: min(calc(clamp(9px, min(5.4cqw, 12.5cqh), 28px) * var(--user-text-scale, 1)), 14cqw, 19cqh);
+}
+#board .card.weather .wx-stat span {
+  font-size: calc(clamp(8.5px, min(3.4cqw, 7cqh), 16px) * var(--user-text-scale, 1));
+}
+#board .card.weather .wx-stat b {
+  font-size: calc(clamp(10px, min(4.4cqw, 9cqh), 22px) * var(--user-text-scale, 1));
+}
+#board .card.weather .wx-offline {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Calculator */
+#board .card.calc .calc-wrap {
+  gap: clamp(2px, 1.8cqmin, calc(12px * var(--content-scale, 1)));
+}
+#board .card.calc .calc-display {
+  flex: 0 0 clamp(22px, 23cqh, 240px);
+  padding: clamp(2px, 1.8cqmin, 18px) clamp(5px, 2.5cqmin, 24px);
+  border-radius: clamp(6px, 2.5cqmin, calc(16px * var(--content-scale, 1)));
+}
+#board .card.calc .calc-proc {
+  height: auto;
+  min-height: 0;
+  line-height: 1.2;
+  font-size: min(calc(clamp(8.5px, min(4.2cqw, 3.8cqh), 26px) * var(--user-text-scale, 1)), 8cqw, 6cqh);
+}
+#board .card.calc .calc-val {
+  font-size: min(calc(clamp(12px, min(14cqw, 12.5cqh), 92px) * var(--user-text-scale, 1)), 22cqw, 17cqh);
+}
+#board .card.calc .calc-pad {
+  gap: clamp(1.5px, 1.6cqmin, calc(11px * var(--content-scale, 1)));
+}
+#board .card.calc .calc-key {
+  font-size: min(calc(clamp(8.5px, min(6.6cqw, 6.2cqh), 38px) * var(--user-text-scale, 1)), 12cqw, 11cqh);
+}
+
+/* Calendar */
+#board .card.calendar .cal-month {
+  font-size: calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-month span {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-today-btn {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-dow {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-cell {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-sel-tag {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-input,
+#board .card.calendar .cal-up-row {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-up-cd {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.calendar .cal-ev-time,
+#board .card.calendar .cal-empty {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Habits */
+#board .card.habits .hb-title,
+#board .card.habits .hb-name {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.habits .hb-pct {
+  font-size: clamp(calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3.6cqw * var(--user-text-scale, 1)), calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.habits .hb-days-head {
+  font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.habits .hb-streak,
+#board .card.habits .hb-col-ring-lbl {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.habits .hb-ring-val {
+  font-size: calc(9px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.habits .hb-ring-wrap.is-full .hb-ring-val {
+  font-size: calc(8px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.habits .hb-input,
+#board .card.habits .hb-empty {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Breathing */
+#board .card.breathing .br-select {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.breathing .br-cycles {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.breathing .br-phase {
+  font-size: clamp(calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(7.6cqmin * var(--user-text-scale, 1)), calc(18px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.breathing .br-sec {
+  font-size: clamp(calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(6cqmin * var(--user-text-scale, 1)), calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.breathing .br-goal-btn {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Market */
+#board .card.market .mk-hero-sym {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-hero-name {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-hero-price {
+  font-size: calc(21px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-hero-range,
+#board .card.market .mk-name,
+#board .card.market .mk-chg,
+#board .card.market .mk-tooltip span {
+  font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-tab,
+#board .card.market .mk-tooltip b {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-sym,
+#board .card.market .mk-row-sym,
+#board .card.market .mk-row-price,
+#board .card.market .mk-chip,
+#board .card.market .mk-offline,
+#board .card.market .mk-select-slot .ui-select.compact {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.market .mk-price {
+  font-size: calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Color Picker */
+#board .card.colorpicker .cp-hex-live {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-hex-input,
+#board .card.colorpicker .cp-fmt-single-val,
+#board .card.colorpicker .cp-saved-pop-title {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-saved-count,
+#board .card.colorpicker .cp-all-btn,
+#board .card.colorpicker .cp-converter .cp-fmt-tab,
+#board .card.colorpicker .cp-saved-pop-foot {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-slider-lbl,
+#board .card.colorpicker .cp-alpha-val,
+#board .card.colorpicker .cp-fmt-tab {
+  font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-fmt-tag {
+  font-size: calc(9px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-fmt-val,
+#board .card.colorpicker .cp-copy-done {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.colorpicker .cp-saved-empty {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Ping-Pong */
+#board .card.pingpong .pp-brand {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.pingpong .pp-btn,
+#board .card.pingpong .pp-sub {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.pingpong .pp-score-big {
+  font-size: clamp(calc(20px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(14cqmin * var(--user-text-scale, 1)), calc(30px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+
+/* Shortcut & Minifolder */
+#board .card.shortcut .shortcut .lbl {
+  font-size: clamp(calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(12cqmin * var(--user-text-scale, 1)), calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.minifolder .mf-presets-btn,
+#board .card.minifolder .minifolder-empty-hint {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.minifolder .minifolder-marks .minifolder-mark .mf-lbl {
+  font-size: calc(var(--mf-lbl, 11.5px) * var(--user-text-scale, 1));
+}
+#board .card.minifolder .minifolder-empty-btn {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Search */
+#board .card.search .search-input {
+  font-size: calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.search .search-ai-btn {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.search .ui-select {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Todo */
+#board .card.todo .todo-row {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.todo .todo-list .empty,
+#board .card.todo .todo-add {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Kanban */
+#board .card.kanban .kanban-col-title,
+#board .card.kanban .kanban-task {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.kanban .kanban-col-title b,
+#board .card.kanban .kb-col-count,
+#board .card.kanban .kb-col-empty {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.kanban .kb-tab,
+#board .card.kanban .kanban-add {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.kanban .kb-tab-cnt,
+#board .card.kanban .kb-pill,
+#board .card.kanban .kb-subbar {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.kanban .kb-title,
+#board .card.kanban .kb-add-col-btn {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Note */
+#board .card.note .note,
+#board .card.note .note-mini-ta {
+  font-size: calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.note .note-mini-editor {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.note .note-mini-editor h2 {
+  font-size: calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.note .note-mini-editor .note-inline-chk {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.note .note-mini-add-chk {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Quote */
+#board .card.quote .quote-text {
+  font-size: clamp(calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)), min(calc(4.2cqw * var(--user-text-scale, 1)), calc(11.5cqh * var(--user-text-scale, 1))), calc(17.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.quote .quote-by {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Progress */
+#board .card.progress .yp-head-left .title {
+  font-size: clamp(calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3.2cqw * var(--user-text-scale, 1)), calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.progress .yp-badge,
+#board .card.progress .yp-v2 .yp-gauge .yp-left,
+#board .card.progress .yp-pulse-meta {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-hero-title {
+  font-size: clamp(calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3.4cqw * var(--user-text-scale, 1)), calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.progress .yp-hero-sub,
+#board .card.progress .yp-ring-pct,
+#board .card.progress .yp-pulse-title,
+#board .card.progress .yp-add-date {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-v2 .yp-gauge .yp-name {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-v2 .yp-gauge .yp-pct {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-gauge-foot {
+  font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-mlbl {
+  font-size: calc(9px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-add-form input,
+#board .card.progress .yp-empty-btn {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.progress .yp-empty {
+  font-size: clamp(calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3.8cqw * var(--user-text-scale, 1)), calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+@container card (max-width: 195px) {
+  #board .card.progress .yp-name {
+    font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+  #board .card.progress .yp-left {
+    font-size: calc(9px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+  #board .card.progress .yp-pct {
+    font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+}
+@container card (min-width: 320px) and (min-height: 200px) {
+  #board .card.progress .yp-name {
+    font-size: clamp(calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3.2cqw * var(--user-text-scale, 1)), calc(14.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+  }
+  #board .card.progress .yp-left {
+    font-size: clamp(calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(2.7cqw * var(--user-text-scale, 1)), calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+  }
+  #board .card.progress .yp-pct {
+    font-size: clamp(calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(3cqw * var(--user-text-scale, 1)), calc(13.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+  }
+}
+@container card (max-height: 215px) {
+  #board .card.progress .yp-v2 .yp-gauge .yp-name {
+    font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+  #board .card.progress .yp-v2 .yp-gauge .yp-left {
+    font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+}
+
+/* Mood Tracker */
+#board .card.moodtracker .mood-v3 .mood-month-btn {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.moodtracker .mood-sel-pill,
+#board .card.moodtracker .mood-logged {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.moodtracker .mood-v3 .mood-wk {
+  font-size: calc(8.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.moodtracker .mood-v3 .mood-day {
+  font-size: clamp(calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), min(calc(11cqw * var(--user-text-scale, 1)), calc(15cqh * var(--user-text-scale, 1))), calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.moodtracker .mood-v3 .mood-stats {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Coinflip */
+#board .card.coinflip .coin {
+  font-size: clamp(calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(13cqmin * var(--user-text-scale, 1)), calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.coinflip .coin-result {
+  font-size: clamp(calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(8cqh * var(--user-text-scale, 1)), calc(13.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+
+/* Pomodoro */
+#board .card.pomodoro .pomo-head .title {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.pomodoro .pomo-tab {
+  font-size: clamp(calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(4.4cqw * var(--user-text-scale, 1)), calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+@container card (max-width: 230px) {
+  #board .card.pomodoro .pomo-tab {
+    font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  }
+}
+#board .card.pomodoro:not(.expanded-card) .pomo-time {
+  font-size: min(calc(clamp(calc(13px * var(--content-scale, 1)), 20cqmin, calc(32px * var(--content-scale, 1))) * var(--user-text-scale, 1)), 26cqmin);
+}
+html[data-theme="liquid"] #board .card.pomodoro:not(.expanded-card) .pomo-time {
+  font-size: min(calc(clamp(14px, 24.5cqmin, 138px) * var(--user-text-scale, 1)), 30cqw, 38cqh);
+}
+#board .card.pomodoro .pomo-actions button {
+  font-size: clamp(calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(4.6cqw * var(--user-text-scale, 1)), calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.pomodoro .pomo-sess {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.pomodoro .pomo-mode-pill {
+  font-size: clamp(calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1)), calc(4cqw * var(--user-text-scale, 1)), calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)));
+}
+#board .card.pomodoro .pomo-overlay-toggle {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Snippets */
+#board .card.snippets .snip-search,
+#board .card.snippets .snip-new-title,
+#board .card.snippets .snip-new-text,
+#board .card.snippets .snip-copy b {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.snippets .snip-copy small {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.snippets .snip-tag {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.snippets .snip-copied-pill {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.snippets .snip-del {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Ambient */
+#board .card.ambient .amb-status-pill,
+#board .card.ambient .amb-ch-val {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.ambient .amb-master-val,
+#board .card.ambient .amb-preset {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.ambient .amb-ch-name {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Sessions */
+#board .card.sessions .sess-save-btn,
+#board .card.sessions .sess-save-close-btn,
+#board .card.sessions .sess-empty {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+body.is-sidepanel #board .card.sessions .sess-save-btn {
+  font-size: calc(11.5px * var(--user-text-scale, 1));
+}
+#board .card.sessions .sess-search-inp,
+#board .card.sessions .sess-name,
+#board .card.sessions .sess-rename-inp {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.sessions .sess-sub,
+#board .card.sessions .sess-date {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.sessions .sess-fallback-banner,
+#board .card.sessions .sess-open-btn,
+#board .card.sessions .sess-tabs-empty {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.sessions .sess-tab-title {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.sessions .sess-tab-host {
+  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Converter */
+#board .card.converter .conv-sel-host .ui-select.compact {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.converter .conv-inp {
+  font-size: calc(15px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.converter .conv-rate,
+#board .card.converter .conv-copy-btn {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* Photo */
+#board .card.photo .photo-empty-title {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.photo .photo-btn-primary,
+#board .card.photo .photo-btn-ghost,
+#board .card.photo .photo-caption {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.photo .photo-timer-lbl {
+  font-size: calc(9.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.photo .photo-sheet-title,
+#board .card.photo .photo-sheet-inp {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* RSS */
+#board .card.rss .rss-count,
+#board .card.rss .rss-row-meta {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.rss .rss-tab,
+#board .card.rss .rss-warn-strip,
+#board .card.rss .rss-mgr-label {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.rss .rss-row-title {
+  font-size: calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.rss .rss-row-time,
+#board .card.rss .rss-feed-url {
+  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.rss .rss-empty,
+#board .card.rss .rss-url-inp,
+#board .card.rss .rss-feed-name {
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.rss .rss-empty-cta,
+#board .card.rss .rss-done-btn,
+#board .card.rss .rss-add-btn,
+#board .card.rss .rss-mgr-empty,
+#board .card.rss .rss-pref-btn {
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+
+/* --- 4. Widget Control Scale (--user-control-scale, base sizes for buttons/inputs/selects/calc keys) --- */
+#board .card .ui-select {
+  height: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1)) 0 calc(12px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card .ui-select.compact {
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1)) 0 calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card .mk-select-slot .ui-select.compact {
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1)) 0 calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card .conv-sel-host .ui-select.compact {
+  min-width: calc(70px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card button.primary {
+  padding: calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(18px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card button.ghost {
+  padding: calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(15px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.calc .calc-key {
+  min-height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: calc(2px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(4px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  border-radius: calc(clamp(8px, 3cqmin, 12px) * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+html[data-theme="gta6"] #board .card.calc .calc-key {
+  border-radius: 2px;
+}
+#board .card.search .search-field {
+  height: calc(38px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(12px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.search .search-ai-btn {
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  min-width: calc(32px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.weather .wx-city-btn {
+  padding: calc(3px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(3px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(6px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.weather .wx-refresh {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.todo .todo-add {
+  padding: calc(7px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.todo .todo-check-btn {
+  width: calc(17px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(17px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.note .note-mini-add-chk {
+  padding: calc(3px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.kanban .kanban-add {
+  padding: calc(6px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.kanban .kb-tab {
+  padding: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.kanban .kb-col-menu-btn {
+  width: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.kanban .kb-done-chk {
+  width: calc(16px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(16px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.kanban .kb-add-col-btn {
+  padding: calc(12px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(14px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.calendar .cal-btn {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.calendar .cal-today-btn {
+  min-width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.calendar .cal-input {
+  padding: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.calendar .cal-add-btn {
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.habits .hb-input {
+  padding: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.habits .hb-add-btn {
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.pomodoro .pomo-tab {
+  padding: calc(4px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(2px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.pomodoro .pomo-actions button {
+  padding: clamp(calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)), 2cqh, calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1))) clamp(calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1)), 4.5cqw, calc(16px * var(--content-scale, 1) * var(--user-control-scale, 1)));
+}
+#board .card.pomodoro .pomo-overlay-track {
+  width: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(16px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.market .mk-refresh {
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.market .mk-tab {
+  padding: calc(3px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.colorpicker .cp-icon-btn {
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  min-width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(6px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.colorpicker .cp-converter .cp-fmt-tab {
+  min-height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(7px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.colorpicker .cp-all-btn {
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(7px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.colorpicker .cp-copy-btn {
+  width: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.pingpong .pp-btn {
+  padding: calc(4px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.breathing .br-select {
+  padding: calc(4px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.breathing .br-goal-btn {
+  padding: calc(4px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(11px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.snippets .snip-search,
+#board .card.snippets .snip-new-title,
+#board .card.snippets .snip-new-text {
+  height: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.snippets .snip-wrap:not(.snip-expanded) .snip-add-btn {
+  width: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.snippets .snip-icon-btn {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.snippets .snip-del {
+  width: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.ambient .amb-play-btn {
+  width: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.ambient .amb-slider {
+  height: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.sessions .sess-save-btn {
+  height: calc(32px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.sessions .sess-save-close-btn {
+  height: calc(32px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  min-width: calc(32px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.sessions .sess-search-inp {
+  padding: calc(7px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(11px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.sessions .sess-open-btn {
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.sessions .sess-ico-btn {
+  width: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.converter .conv-row {
+  min-height: calc(40px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(10px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.converter .conv-swap-btn {
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.converter .conv-refresh-btn {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.converter .conv-copy-btn {
+  width: auto;
+  min-width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.photo .photo-btn-primary,
+#board .card.photo .photo-btn-ghost {
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(11px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.photo .photo-ctrl-btn {
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.photo .photo-sheet-inp {
+  height: calc(32px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.rss .rss-icon-btn {
+  width: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.rss .rss-tab {
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(9px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.rss .rss-empty-cta,
+#board .card.rss .rss-done-btn {
+  height: calc(30px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(12px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.rss .rss-add-btn {
+  height: calc(28px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(11px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.progress .yp-add-btn {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.progress .yp-add-form input {
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0 calc(7px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.progress .yp-add-ok {
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  width: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.progress .yp-empty-btn {
+  padding: calc(5px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(11px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.moodtracker .mood-v3 .mood-nav-btn {
+  width: calc(20px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(20px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.moodtracker .mood-v3 .mood-btn {
+  height: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+@container card (max-height: 220px) {
+  #board .card.moodtracker .mood-v3 .mood-btn {
+    height: calc(20px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  }
+}
+#board .card.moodtracker .mood-v3 .mood-clear-btn {
+  width: calc(22px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(26px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.minifolder .minifolder-empty-btn {
+  padding: calc(6px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(12px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.minifolder .mf-presets-btn {
+  padding: calc(3px * var(--content-scale, 1) * var(--user-control-scale, 1)) calc(8px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+#board .card.quote .quote-next {
+  width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  height: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
+}
+
+
+/* =========================================================================
+   STAGE 2: FLUID FREE-RESIZE CONTAINER QUERIES (MICRO -> EXPANDED -> FULLSCREEN)
+   Covers all 26 widgets while honoring --ui-scale, --user-text-scale & --user-control-scale.
+   ========================================================================= */
+
+/* --- Universal overflow, ellipsis & flexible list containment --- */
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .wg-head {
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(4px, 1.8cqw, 10px);
+  flex-shrink: 0;
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .wg-head .title,
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:not(.is-sidepanel) #board .card:not(.expanded-card) .wg-badge {
+  flex-shrink: 0;
+}
+@container card (max-width: 145px), (max-height: 92px) {
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-body {
+    padding: clamp(2px, 3cqmin, 7px);
+  }
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .wg-head .wg-badge,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .wg-head .note-mini-add-chk {
+    display: none;
+  }
+}
+
+/* --- 1. WEATHER: Zero bottom clipping on compact/1366x768, Micro 2x1 & Expanded telemetry --- */
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-hero {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(4px, 3cqw, 24px);
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-desc {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.18;
+  margin-top: clamp(1px, 1.5cqh, 8px);
+}
+body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-icon {
+  width: clamp(20px, min(28cqw, 46cqh), 210px);
+  height: clamp(20px, min(28cqw, 46cqh), 210px);
+  flex-shrink: 0;
+}
+@container card (max-height: 145px) {
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell {
+    padding: clamp(4px, 3cqmin, 8px) clamp(6px, 4cqmin, 11px);
+    gap: 2px;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-city-btn {
+    padding: calc(2px * var(--user-control-scale, 1)) calc(6px * var(--user-control-scale, 1));
+    font-size: min(calc(clamp(9px, 4.2cqw, 11.5px) * var(--user-text-scale, 1)), 11.5cqh);
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-refresh {
+    width: calc(20px * var(--user-control-scale, 1));
+    height: calc(20px * var(--user-control-scale, 1));
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-left {
+    gap: 1px;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-temp {
+    font-size: min(calc(clamp(13px, min(18cqw, 29cqh), 34px) * var(--user-text-scale, 1)), 26cqw, 36cqh);
+    line-height: 0.96;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-desc {
+    margin-top: 0;
+    padding-bottom: 1px;
+    line-height: 1.14;
+    font-size: min(calc(clamp(9px, min(5.2cqw, 11.5cqh), 12px) * var(--user-text-scale, 1)), 14cqw, 16cqh);
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-icon {
+    width: clamp(18px, min(24cqw, 38cqh), 44px);
+    height: clamp(18px, min(24cqw, 38cqh), 44px);
+  }
+}
+@container card (max-width: 120px) {
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-refresh {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-city-btn {
+    max-width: 100%;
+  }
+}
+@container card (max-height: 58px) {
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-top,
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-desc,
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-drawer {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell:hover .wx-hero,
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell:focus-within .wx-hero {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-hero {
+    justify-content: center;
+    gap: 4px;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-temp {
+    font-size: min(calc(clamp(13px, min(26cqw, 68cqh), 32px) * var(--user-text-scale, 1)), 42cqw, 78cqh);
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-icon {
+    width: clamp(18px, min(32cqw, 72cqh), 36px);
+    height: clamp(18px, min(32cqw, 72cqh), 36px);
+  }
+}
+@container card (min-width: 340px) and (min-height: 210px) {
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-body-stage {
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(8px, 2.5cqh, 24px);
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell:hover .wx-hero,
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-shell:focus-within .wx-hero {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-hero {
+    padding: 0 clamp(4px, 2cqw, 24px);
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-drawer {
+    position: static;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: clamp(6px, 1.8cqw, 16px);
+    flex-shrink: 0;
+  }
+  body:not(.is-sidepanel) #board .card.weather:not(.expanded-card) .wx-stat {
+    padding: clamp(6px, 2cqh, 16px) clamp(8px, 2.2cqw, 18px);
+    gap: clamp(2px, 0.8cqh, 6px);
+  }
+}
+
+/* --- 2. CLOCK: Micro compact centering & Fullscreen proportional scale --- */
+body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-main {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
+body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-time,
+body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-date {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container card (max-height: 58px) {
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-date,
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-world-grid {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-time {
+    font-size: min(calc(clamp(13px, min(28cqw, 72cqh), 42px) * var(--user-text-scale, 1)), 42cqw, 82cqh);
+  }
+}
+@container card (max-height: 135px) {
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-world-grid {
+    display: none;
+  }
+}
+@container card (min-width: 340px) and (min-height: 200px) {
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-world-grid {
+    grid-template-columns: repeat(auto-fit, minmax(clamp(110px, 20cqw, 220px), 1fr));
+    gap: clamp(6px, 1.5cqw, 16px);
+    padding-top: clamp(8px, 2cqh, 18px);
+  }
+  body:not(.is-sidepanel) #board .card.clock:not(.expanded-card) .clock-wc-item {
+    padding: clamp(6px, 1.8cqmin, 16px) clamp(8px, 2cqmin, 18px);
+  }
+}
+
+/* --- 3. CALCULATOR: 2x2 Micro safety + Fullscreen stretchy display & pad --- */
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-wrap,
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-display,
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-pad {
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-display {
+  justify-content: center;
+}
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-pad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-key {
+  min-height: 0;
+  min-width: 0;
+  padding: clamp(1px, 0.8cqmin, 8px);
+  line-height: 1;
+  border-radius: clamp(4px, 2.4cqmin, calc(18px * var(--content-scale, 1) * var(--user-control-scale, 1)));
+}
+@container card (max-height: 145px), (max-width: 125px) {
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-wrap {
+    gap: 2px;
+  }
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-display {
+    flex: 0 0 clamp(18px, 24cqh, 42px);
+    padding: 2px 5px;
+    border-radius: 6px;
+  }
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-proc {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-val {
+    font-size: min(calc(clamp(10px, min(14cqw, 16cqh), 22px) * var(--user-text-scale, 1)), 34cqw, 20cqh);
+  }
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-pad {
+    gap: 1.5px;
+  }
+  body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-key {
+    font-size: min(calc(clamp(7.5px, min(6.5cqw, 6.8cqh), 13px) * var(--user-text-scale, 1)), 12cqw, 10cqh);
+    border-radius: 4px;
+  }
+}
+
+/* --- 4. CURRENCY CONVERTER: Zero-overlap 2x2 Micro & Expanded fill --- */
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-wrap {
+  container-type: normal;
+  gap: clamp(2px, 2cqh, 16px);
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-body {
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-row {
+  min-height: clamp(22px, 22cqh, calc(120px * var(--user-control-scale, 1)));
+  padding: clamp(2px, 1.5cqmin, calc(16px * var(--user-control-scale, 1))) clamp(5px, 2.2cqw, calc(24px * var(--user-control-scale, 1)));
+  border-radius: clamp(6px, 2.5cqmin, 20px);
+  gap: clamp(3px, 2cqw, 16px);
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-sel-host .ui-select.compact {
+  min-width: clamp(44px, 22cqw, calc(150px * var(--user-control-scale, 1)));
+  height: clamp(20px, 12cqh, calc(56px * var(--user-control-scale, 1)));
+  padding: 0 clamp(4px, 1.6cqw, calc(14px * var(--user-control-scale, 1)));
+  font-size: min(calc(clamp(9px, min(5cqw, 6cqh), 24px) * var(--user-text-scale, 1)), 12cqw, 11cqh);
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-inp {
+  font-size: min(calc(clamp(10.5px, min(7.2cqw, 8.8cqh), 42px) * var(--user-text-scale, 1)), 18cqw, 16cqh);
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-mid {
+  height: clamp(6px, 4cqh, 24px);
+  margin: clamp(-6px, -1cqh, -2px) 0;
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-swap-btn {
+  width: clamp(16px, 9cqmin, calc(44px * var(--user-control-scale, 1)));
+  height: clamp(16px, 9cqmin, calc(44px * var(--user-control-scale, 1)));
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-rate {
+  font-size: min(calc(clamp(9px, min(4cqw, 5cqh), 20px) * var(--user-text-scale, 1)), 9cqw, 9cqh);
+}
+body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-copy-btn {
+  width: auto;
+  padding: 0 clamp(8px, 1.8cqw, calc(18px * var(--user-control-scale, 1)));
+  font-size: min(calc(clamp(9px, min(3.8cqw, 4.5cqh), 18px) * var(--user-text-scale, 1)), 9cqw, 8cqh);
+  height: clamp(20px, 8cqh, calc(38px * var(--user-control-scale, 1)));
+}
+@container card (max-width: 245px) {
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-copy-lbl {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-copy-btn {
+    width: clamp(20px, 9cqw, 28px);
+    padding: 0;
+  }
+}
+@container card (max-height: 120px), (max-width: 140px) {
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-head,
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-foot {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-body {
+    gap: 2px;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-row {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-mid {
+    height: 2px;
+    margin: -4px 0;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-swap-btn {
+    width: 16px;
+    height: 16px;
+  }
+  body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-sel-host .ui-select.compact {
+    min-width: 38px;
+    height: 18px;
+    font-size: calc(9px * var(--user-text-scale, 1));
+  }
+}
+
+/* --- 5. MARKET / CHART: 2x2 Sparkline Micro & Fullscreen Axis-Labeled Canvas --- */
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-wrap.mk-compact {
+  gap: clamp(2px, 1.8cqh, 12px);
+  min-height: 0;
+  min-width: 0;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-head {
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-compact-stage {
+  grid-template-columns: minmax(0, 1fr) clamp(12px, 3cqw, 24px);
+  gap: clamp(4px, 1.8cqw, 14px);
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-pane {
+  padding: clamp(4px, 3cqmin, 20px);
+  gap: clamp(2px, 1.2cqh, 10px);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-price {
+  font-size: min(calc(clamp(11px, min(10cqw, 14cqh), 64px) * var(--user-text-scale, 1)), 22cqw, 24cqh);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-id {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-sym {
+  font-size: min(calc(clamp(9px, min(5.2cqw, 7cqh), 26px) * var(--user-text-scale, 1)), 12cqw, 12cqh);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-name {
+  font-size: min(calc(clamp(8.5px, min(3.8cqw, 5cqh), 18px) * var(--user-text-scale, 1)), 9cqw, 9cqh);
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-chg {
+  font-size: min(calc(clamp(8px, min(3.8cqw, 5.2cqh), 18px) * var(--user-text-scale, 1)), 12cqw, 10cqh);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-chart-wrap {
+  min-height: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-range {
+  font-size: min(calc(clamp(8.5px, min(3.4cqw, 4.5cqh), 16px) * var(--user-text-scale, 1)), 8cqw, 8cqh);
+  white-space: nowrap;
+}
+body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-axis-txt {
+  font-size: calc(clamp(9px, 1.5cqmin, 13px) * var(--user-text-scale, 1));
+}
+@container card (max-width: 170px), (max-height: 150px) {
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-compact-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-top {
+    align-items: center;
+    gap: 3px;
+  }
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-chg {
+    padding: 1px 4px;
+    font-size: min(calc(clamp(7.5px, min(4cqw, 5.2cqh), 12px) * var(--user-text-scale, 1)), 12cqw);
+  }
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-dots-rail,
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-name,
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-range {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-hero-pane {
+    padding: clamp(3px, 2.6cqmin, 8px);
+    gap: 2px;
+  }
+}
+@container card (max-height: 112px) {
+  body:not(.is-sidepanel) #board .card.market:not(.expanded-card) .mk-head {
+    display: none;
+  }
+}
+
+/* --- 6. SEARCH, SHORTCUT, MINIFOLDER, NOTE, TODO, QUOTE, PROGRESS, COINFLIP --- */
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-box {
+  gap: clamp(4px, 1.8cqw, 12px);
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-field {
+  min-width: 0;
+  gap: clamp(5px, 1.5cqw, 10px);
+  height: min(calc(clamp(24px, 48cqh, 56px) * var(--user-control-scale, 1)), 84cqh);
+  padding: 0 clamp(5px, 1.3cqw, 10px) 0 clamp(8px, 2cqw, 14px);
+  border-radius: clamp(8px, 24cqh, 16px);
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-ico {
+  flex-shrink: 0;
+  font-size: min(calc(clamp(12px, min(3.6cqw, 22cqh), 17px) * var(--user-text-scale, 1)), 32cqh);
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: 2px;
+  text-overflow: ellipsis;
+  font-size: min(calc(clamp(10.5px, min(3.1cqw, 21cqh), 14.5px) * var(--user-text-scale, 1)), 32cqh);
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-input::placeholder {
+  text-overflow: ellipsis;
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-ai-btn {
+  flex-shrink: 0;
+  margin-left: 2px;
+  height: min(calc(clamp(20px, 34cqh, 28px) * var(--user-control-scale, 1)), 66cqh);
+  min-width: clamp(26px, 7cqw, 34px);
+  padding: 0 clamp(6px, 1.6cqw, 9px);
+  border-radius: clamp(6px, 16cqh, 10px);
+  font-size: min(calc(clamp(9.5px, min(2.3cqw, 16cqh), 11.5px) * var(--user-text-scale, 1)), 26cqh);
+}
+body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-engine-host .ui-select {
+  height: min(calc(clamp(24px, 44cqh, 48px) * var(--user-control-scale, 1)), 82cqh);
+  font-size: min(calc(clamp(10.5px, min(3cqw, 20cqh), 13.5px) * var(--user-text-scale, 1)), 30cqh);
+}
+@container card (max-width: 310px) {
+  body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-box {
+    gap: 5px;
+  }
+  body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-engine-host .ui-select {
+    padding: 0 7px;
+  }
+  body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-input {
+    font-size: min(calc(11.5px * var(--user-text-scale, 1)), 30cqh);
+  }
+}
+@container card (max-width: 155px) {
+  body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-engine-host,
+  body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-ai-btn {
+    display: none;
+  }
+}
+
+/* Quick Links (Minifolder): clean @container label & padding adaptation, zero false scrollbars */
+body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark {
+  padding: clamp(3px, 0.35em, 6px) 2px;
+  gap: clamp(2px, 0.35em, 5px);
+}
+body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks:not(.mf-scrollable) {
+  overflow-y: hidden;
+}
+@container card (max-width: 440px) {
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark {
+    padding: 3px 1px;
+    gap: 3px;
+  }
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark .mf-lbl {
+    font-size: min(calc(var(--mf-lbl, 10.5px) * var(--user-text-scale, 1)), calc(10.5px * var(--user-text-scale, 1)));
+    letter-spacing: -0.01em;
+  }
+}
+@container card (max-width: 340px) {
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark .mf-lbl {
+    font-size: min(calc(var(--mf-lbl, 9.8px) * var(--user-text-scale, 1)), calc(9.8px * var(--user-text-scale, 1)));
+    letter-spacing: -0.015em;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .shortcut {
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(2px, 4cqh, 14px);
+}
+body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .shortcut .fav {
+  width: clamp(18px, 52cqmin, 220px);
+  height: clamp(18px, 52cqmin, 220px);
+  border-radius: clamp(6px, 16cqmin, 36px);
+}
+body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .shortcut .lbl {
+  font-size: min(calc(clamp(8.5px, 11cqmin, 26px) * var(--user-text-scale, 1)), 22cqw, 24cqh);
+}
+@container card (max-height: 52px) {
+  body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .shortcut .lbl {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.shortcut:not(.expanded-card) .shortcut .fav {
+    width: clamp(18px, 74cqmin, 36px);
+    height: clamp(18px, 74cqmin, 36px);
+  }
+}
+
+body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note-mini-editor,
+body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  font-size: calc(clamp(11px, 2.5cqmin, 21px) * var(--user-text-scale, 1));
+}
+@container card (max-height: 75px) {
+  body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .wg-head {
+    display: none;
+  }
+}
+@container card (min-width: 420px) and (min-height: 240px) {
+  body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note-mini-editor h2 {
+    font-size: calc(clamp(15px, 3cqmin, 28px) * var(--user-text-scale, 1));
+  }
+}
+
+body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-list {
+  min-height: 0;
+  min-width: 0;
+}
+body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-row {
+  font-size: calc(clamp(10.5px, 2.6cqmin, 18px) * var(--user-text-scale, 1));
+}
+body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-add {
+  font-size: calc(clamp(10.5px, 2.4cqmin, 17px) * var(--user-text-scale, 1));
+}
+@container card (max-height: 112px), (max-width: 135px) {
+  body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-add {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-list {
+    margin-bottom: 0;
+  }
+}
+@container card (min-width: 540px) and (min-height: 240px) {
+  body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    align-content: start;
+    gap: clamp(6px, 1.5cqmin, 12px);
+  }
+}
+
+body:not(.is-sidepanel) #board .card.quote:not(.expanded-card) .quote-wrap {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: center;
+}
+body:not(.is-sidepanel) #board .card.quote:not(.expanded-card) .quote-text {
+  font-size: min(calc(clamp(9.5px, min(4.6cqw, 11cqh), 42px) * var(--user-text-scale, 1)), 12cqw, 34cqh);
+  overflow-y: auto;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.quote:not(.expanded-card) .quote-by {
+  font-size: calc(clamp(9px, min(3.2cqw, 7cqh), 22px) * var(--user-text-scale, 1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container card (max-height: 75px) {
+  body:not(.is-sidepanel) #board .card.quote:not(.expanded-card) .quote-mark,
+  body:not(.is-sidepanel) #board .card.quote:not(.expanded-card) .quote-foot {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-wrap,
+body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-list {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+@container card (max-height: 85px) {
+  body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-head,
+  body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-hero,
+  body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-pulse {
+    display: none;
+  }
+}
+@container card (min-width: 440px) and (min-height: 220px) {
+  body:not(.is-sidepanel) #board .card.progress:not(.expanded-card) .yp-gauges {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: clamp(8px, 1.8cqmin, 16px);
+  }
+}
+
+body:not(.is-sidepanel) #board .card.coinflip:not(.expanded-card) .coin-flip-btn {
+  width: min(64cqh, 78cqw, 360px);
+  height: min(64cqh, 78cqw, 360px);
+}
+body:not(.is-sidepanel) #board .card.coinflip:not(.expanded-card) .coin-result {
+  font-size: min(calc(clamp(9px, 8cqh, 30px) * var(--user-text-scale, 1)), 22cqw, 18cqh);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container card (max-height: 58px) {
+  body:not(.is-sidepanel) #board .card.coinflip:not(.expanded-card) .coin-result,
+  body:not(.is-sidepanel) #board .card.coinflip:not(.expanded-card) .coin-shadow {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.coinflip:not(.expanded-card) .coin-flip-btn {
+    width: min(84cqh, 84cqw);
+    height: min(84cqh, 84cqw);
+  }
+}
+
+/* --- 7. KANBAN, CALENDAR, HABITS, MOODTRACKER, BREATHING, PINGPONG, POMODORO, COLORPICKER, SNIPPETS, AMBIENT, SESSIONS, PHOTO, RSS, MINIFOLDER --- */
+body:not(.is-sidepanel) #board .card.kanban:not(.expanded-card) .kanban-board {
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fit, minmax(clamp(96px, 24cqw, 220px), 1fr));
+  overflow-x: auto;
+}
+body:not(.is-sidepanel) #board .card.kanban:not(.expanded-card) .kanban-col {
+  min-width: 0;
+  min-height: 0;
+}
+@container card (max-height: 120px) {
+  body:not(.is-sidepanel) #board .card.kanban:not(.expanded-card) .kanban-add,
+  body:not(.is-sidepanel) #board .card.kanban:not(.expanded-card) .kb-subbar {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-wrap {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+@container card (max-height: 165px), (max-width: 175px) {
+  body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-footer {
+    display: none;
+  }
+}
+@container card (max-height: 110px) {
+  body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-dow {
+    display: none;
+  }
+  body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-cell {
+    font-size: calc(clamp(8px, min(5cqw, 6cqh), 12px) * var(--user-text-scale, 1));
+  }
+}
+@container card (min-width: 460px) and (min-height: 260px) {
+  body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-month {
+    font-size: calc(clamp(15px, 2.8cqmin, 28px) * var(--user-text-scale, 1));
+  }
+  body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-cell {
+    font-size: calc(clamp(12px, 2.2cqmin, 20px) * var(--user-text-scale, 1));
+  }
+}
+
+body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-wrap,
+body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-list {
+  min-width: 0;
+  min-height: 0;
+}
+@container card (max-height: 130px), (max-width: 175px) {
+  body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-days-head,
+  body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-add-row,
+  body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-streak {
+    display: none;
+  }
+}
+@container card (min-width: 480px) and (min-height: 240px) {
+  body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-name,
+  body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-title {
+    font-size: calc(clamp(12px, 2.2cqmin, 19px) * var(--user-text-scale, 1));
+  }
+}
+
+body:not(.is-sidepanel) #board .card.moodtracker:not(.expanded-card) .mood-wrap {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+@container card (max-height: 135px), (max-width: 165px) {
+  body:not(.is-sidepanel) #board .card.moodtracker:not(.expanded-card) .mood-calendar,
+  body:not(.is-sidepanel) #board .card.moodtracker:not(.expanded-card) .mood-wk-row,
+  body:not(.is-sidepanel) #board .card.moodtracker:not(.expanded-card) .mood-stats {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.breathing:not(.expanded-card) .br-wrap,
+body:not(.is-sidepanel) #board .card.breathing:not(.expanded-card) .br-stage {
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.breathing:not(.expanded-card) .br-phase {
+  font-size: min(calc(clamp(10px, 7.6cqmin, 42px) * var(--user-text-scale, 1)), 22cqw, 20cqh);
+}
+body:not(.is-sidepanel) #board .card.breathing:not(.expanded-card) .br-sec {
+  font-size: min(calc(clamp(9px, 6cqmin, 30px) * var(--user-text-scale, 1)), 16cqw, 14cqh);
+}
+@container card (max-height: 120px), (max-width: 140px) {
+  body:not(.is-sidepanel) #board .card.breathing:not(.expanded-card) .br-head {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-wrap,
+body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-stage {
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-score-big {
+  font-size: min(calc(clamp(12px, 14cqmin, 64px) * var(--user-text-scale, 1)), 24cqw, 26cqh);
+}
+@container card (max-height: 115px), (max-width: 155px) {
+  body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-brand,
+  body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-orient,
+  body:not(.is-sidepanel) #board .card.pingpong:not(.expanded-card) .pp-sub {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-wrap,
+body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-ring-wrap {
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-svg {
+  width: min(100cqw, 100cqh, 440px);
+  height: min(100cqw, 100cqh, 440px);
+}
+body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-time {
+  font-size: min(calc(clamp(12px, 21cqmin, 120px) * var(--user-text-scale, 1)), 28cqw, 36cqh);
+}
+@container card (max-height: 135px), (max-width: 145px) {
+  body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-head,
+  body:not(.is-sidepanel) #board .card.pomodoro:not(.expanded-card) .pomo-tabs {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.colorpicker:not(.expanded-card) .cp-wrap {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+body:not(.is-sidepanel) #board .card.colorpicker:not(.expanded-card) .cp-sv-area {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+@container card (max-height: 145px), (max-width: 165px) {
+  body:not(.is-sidepanel) #board .card.colorpicker:not(.expanded-card) .cp-codes,
+  body:not(.is-sidepanel) #board .card.colorpicker:not(.expanded-card) .cp-swatches {
+    display: none;
+  }
+}
+
+body:not(.is-sidepanel) #board .card.snippets:not(.expanded-card) .snip-wrap,
+body:not(.is-sidepanel) #board .card.snippets:not(.expanded-card) .snip-list,
+body:not(.is-sidepanel) #board .card.ambient:not(.expanded-card) .amb-wrap,
+body:not(.is-sidepanel) #board .card.ambient:not(.expanded-card) .amb-channels,
+body:not(.is-sidepanel) #board .card.sessions:not(.expanded-card) .sess-wrap,
+body:not(.is-sidepanel) #board .card.sessions:not(.expanded-card) .sess-list,
+body:not(.is-sidepanel) #board .card.rss:not(.expanded-card) .rss-wrap,
+body:not(.is-sidepanel) #board .card.rss:not(.expanded-card) .rss-list {
+  min-width: 0;
+  min-height: 0;
+}
+body:not(.is-sidepanel) #board .card.ambient:not(.expanded-card) .amb-channels,
+body:not(.is-sidepanel) #board .card.sessions:not(.expanded-card) .sess-list,
+body:not(.is-sidepanel) #board .card.rss:not(.expanded-card) .rss-list {
+  overflow-y: auto;
+}
+@container card (max-height: 125px), (max-width: 160px) {
+  body:not(.is-sidepanel) #board .card.snippets:not(.expanded-card) .snip-search,
+  body:not(.is-sidepanel) #board .card.snippets:not(.expanded-card) .snip-add-row,
+  body:not(.is-sidepanel) #board .card.ambient:not(.expanded-card) .amb-presets,
+  body:not(.is-sidepanel) #board .card.sessions:not(.expanded-card) .sess-search-inp,
+  body:not(.is-sidepanel) #board .card.rss:not(.expanded-card) .rss-tabs {
+    display: none;
+  }
+}
+@container card (min-width: 520px) and (min-height: 240px) {
+  body:not(.is-sidepanel) #board .card.snippets:not(.expanded-card) .snip-list,
+  body:not(.is-sidepanel) #board .card.sessions:not(.expanded-card) .sess-list,
+  body:not(.is-sidepanel) #board .card.rss:not(.expanded-card) .rss-list,
+  body:not(.is-sidepanel) #board .card.ambient:not(.expanded-card) .amb-channels {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    align-content: start;
+    gap: clamp(8px, 1.5cqmin, 14px);
+  }
+}
+
+body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .photo-wrap {
+  min-width: 0;
+  min-height: 0;
+}
+@container card (max-height: 95px), (max-width: 115px) {
+  body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .photo-controls,
+  body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .photo-caption,
+  body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .photo-dots {
+    display: none;
+  }
+}
+
+@container card (max-height: 60px) {
+  body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .wg-head {
+    display: none;
+  }
+}
+
+/* Micro card resize handles stay compact so the card center remains grabbable for Drag & Drop */
+@container card (max-width: 105px), (max-height: 68px) {
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-nw,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-ne,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-sw,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-se {
+    width: 9px;
+    height: 9px;
+  }
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-n,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-s {
+    left: 10px;
+    right: 10px;
+    height: 6px;
+  }
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-e,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-w {
+    top: 10px;
+    bottom: 10px;
+    width: 6px;
+  }
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-n::after,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-s::after {
+    width: 14px;
+  }
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-e::after,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-w::after {
+    height: 14px;
+  }
+}
+@container card (max-width: 44px), (max-height: 44px) {
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-nw,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-ne,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-sw,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-n,
+  body:not(.is-sidepanel) #board .card:not(.expanded-card) .rh-w {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   v6.11.0 — INDEPENDENT INTERFACE SCALE (--user-interface-scale, 80%..130%)
+   Scales shell chrome only: topbar, tabs, buttons, modals, settings panel,
+   command palette, select popovers & context menus.
+   Zero transform: scale() or CSS zoom. Never touches #board widgets.
+   ========================================================================= */
+.settings-modal {
+  width: min(calc(860px * var(--user-interface-scale, 1)), calc(100vw - 24px));
+  font-size: calc(13px * var(--user-interface-scale, 1));
+}
+.settings-head {
+  padding: calc(14px * var(--user-interface-scale, 1)) calc(18px * var(--user-interface-scale, 1));
+}
+.settings-head strong {
+  font-size: calc(15px * var(--user-interface-scale, 1));
+}
+.settings-nav {
+  width: calc(188px * var(--user-interface-scale, 1));
+  padding: calc(12px * var(--user-interface-scale, 1));
+  gap: calc(4px * var(--user-interface-scale, 1));
+}
+.set-nav-btn {
+  padding: calc(9px * var(--user-interface-scale, 1)) calc(11px * var(--user-interface-scale, 1));
+  font-size: calc(13px * var(--user-interface-scale, 1));
+  gap: calc(9px * var(--user-interface-scale, 1));
+}
+.set-nav-btn svg {
+  width: calc(15px * var(--user-interface-scale, 1));
+  height: calc(15px * var(--user-interface-scale, 1));
+}
+.settings-panes {
+  padding: calc(16px * var(--user-interface-scale, 1)) calc(20px * var(--user-interface-scale, 1));
+}
+.set-section {
+  font-size: calc(10.5px * var(--user-interface-scale, 1));
+}
+.settings-row,
+.set-pane .settings-row {
+  font-size: calc(12.5px * var(--user-interface-scale, 1));
+  padding: calc(8px * var(--user-interface-scale, 1)) calc(10px * var(--user-interface-scale, 1));
+}
+.scale-studio-card .sa-card-title {
+  font-size: calc(12.5px * var(--user-interface-scale, 1));
+}
+.scale-studio-card .scale-row-sub,
+.scale-studio-card .is-hint {
+  font-size: calc(11px * var(--user-interface-scale, 1));
+}
+.scale-studio-card .is-ticks {
+  font-size: calc(10.5px * var(--user-interface-scale, 1));
+}
+.scale-studio-card .sa-val-badge,
+.scale-studio-card .sa-reset-btn {
+  font-size: calc(11px * var(--user-interface-scale, 1));
+}
+
+/* Modals, dialogs & widget picker */
+.dialog {
+  font-size: calc(13px * var(--user-interface-scale, 1));
+}
+.dialog-head {
+  padding: calc(13px * var(--user-interface-scale, 1)) calc(16px * var(--user-interface-scale, 1));
+}
+.dialog-head strong,
+.dialog h3 {
+  font-size: calc(15px * var(--user-interface-scale, 1));
+}
+.dialog-body {
+  padding: calc(15px * var(--user-interface-scale, 1)) calc(18px * var(--user-interface-scale, 1));
+  gap: calc(12px * var(--user-interface-scale, 1));
+}
+.dialog-lbl,
+.dialog-row {
+  font-size: calc(12px * var(--user-interface-scale, 1));
+}
+.dialog-actions button,
+.dialog-pill {
+  font-size: calc(12.5px * var(--user-interface-scale, 1));
+  padding: calc(7px * var(--user-interface-scale, 1)) calc(13px * var(--user-interface-scale, 1));
+}
+.modal-picker {
+  width: min(calc(760px * var(--user-interface-scale, 1)), calc(100vw - 24px));
+  font-size: calc(13px * var(--user-interface-scale, 1));
+}
+
+/* Command palette */
+.cmdk-panel {
+  width: min(calc(620px * var(--user-interface-scale, 1)), calc(100vw - 24px));
+  font-size: calc(13px * var(--user-interface-scale, 1));
+}
+
+/* Context menus & select popovers */
+.hd-ctx-menu,
+.ctx-menu,
+.ui-select-menu {
+  font-size: calc(12.5px * var(--user-interface-scale, 1));
+}
+.hd-ctx-menu {
+  min-width: calc(210px * var(--user-interface-scale, 1));
+  padding: calc(6px * var(--user-interface-scale, 1));
+}
+.hd-ctx-head {
+  padding: calc(6px * var(--user-interface-scale, 1)) calc(9px * var(--user-interface-scale, 1));
+  font-size: calc(12px * var(--user-interface-scale, 1));
+}
+.hd-ctx-item,
+.ctx-menu button {
+  padding: calc(7px * var(--user-interface-scale, 1)) calc(10px * var(--user-interface-scale, 1));
+  font-size: calc(12.5px * var(--user-interface-scale, 1));
+  gap: calc(8px * var(--user-interface-scale, 1));
+}
+.hd-ctx-item svg {
+  width: calc(14px * var(--user-interface-scale, 1));
+  height: calc(14px * var(--user-interface-scale, 1));
+}
+.hd-ctx-sublabel {
+  font-size: calc(10px * var(--user-interface-scale, 1));
+  padding: calc(4px * var(--user-interface-scale, 1)) calc(9px * var(--user-interface-scale, 1)) calc(3px * var(--user-interface-scale, 1));
+}
+.hd-ctx-sz,
+.hd-ctx-mode,
+.hd-ctx-page-pill {
+  font-size: calc(11px * var(--user-interface-scale, 1));
+  padding: calc(4px * var(--user-interface-scale, 1)) calc(7px * var(--user-interface-scale, 1));
 }
