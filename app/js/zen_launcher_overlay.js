@@ -114,7 +114,20 @@
     try {
       const u = new URL(url);
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      if (location.protocol === 'chrome-extension:' && typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
+        return `${chrome.runtime.getURL('/_favicon/')}?pageUrl=${encodeURIComponent(u.href)}&size=64`;
+      }
       return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function faviconFallbackUrl(url) {
+    try {
+      const u = new URL(url);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      return `https://icons.duckduckgo.com/ip3/${encodeURIComponent(u.hostname)}.ico`;
     } catch (_) {
       return '';
     }
@@ -313,42 +326,149 @@
     };
   }
 
+  function hexToRgbOklch(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return { hex, rgb: '', oklch: '' };
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    const rgb = `rgb(${r}, ${g}, ${b})`;
+    const toLin = (c) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const rl = toLin(r), gl = toLin(g), bl = toLin(b);
+    const l = Math.cbrt(0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl);
+    const m = Math.cbrt(0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl);
+    const s = Math.cbrt(0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl);
+    const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    const C = Math.hypot(A, B);
+    let H = (Math.atan2(B, A) * 180) / Math.PI;
+    if (H < 0) H += 360;
+    const oklch = `oklch(${(L * 100).toFixed(1)}% ${C.toFixed(3)} ${Math.round(H)})`;
+    return { hex: `#${clean.toUpperCase()}`, rgb, oklch };
+  }
+
+  function tryConvertTimeZone(raw) {
+    const m = raw.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([a-zа-яё]+)\s+(?:to|in|в|->)\s+([a-zа-яё]+)$/i);
+    if (!m) return null;
+    const hh = parseInt(m[1], 10);
+    const mm = m[2] ? parseInt(m[2], 10) : 0;
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    const TZ = {
+      utc: 0, gmt: 0,
+      msk: 3, 'мск': 3, moscow: 3, 'москва': 3,
+      est: -5, edt: -4, ny: -5, nyc: -5,
+      cst: -6, cdt: -5, pst: -8, pdt: -7, la: -8,
+      cet: 1, cest: 2, berlin: 1, paris: 1,
+      bst: 1, london: 0,
+      eet: 2, kyiv: 2, kiev: 2,
+      ist: 5.5, gst: 4, dubai: 4, tbilisi: 4,
+      almaty: 5, astana: 5,
+      jst: 9, tokyo: 9, kst: 9, seoul: 9,
+      sgt: 8, hkt: 8, beijing: 8,
+    };
+    const z1 = m[3].toLowerCase();
+    const z2 = m[4].toLowerCase();
+    if (!(z1 in TZ) || !(z2 in TZ)) return null;
+    const totalMin = hh * 60 + mm + Math.round((TZ[z2] - TZ[z1]) * 60);
+    const dayShift = Math.floor(totalMin / 1440);
+    const normMin = ((totalMin % 1440) + 1440) % 1440;
+    const outH = String(Math.floor(normMin / 60)).padStart(2, '0');
+    const outM = String(normMin % 60).padStart(2, '0');
+    const resTime = `${outH}:${outM}`;
+    const shiftLbl = dayShift === 1 ? ' (+1 день)' : (dayShift === -1 ? ' (-1 день)' : '');
+    return {
+      title: `${resTime} ${m[4].toUpperCase()}${shiftLbl}`,
+      badge: 'Часовые пояса',
+      expr: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${m[3].toUpperCase()} → ${m[4].toUpperCase()}`,
+      copy: resTime,
+    };
+  }
+
   function tryConvertUnitsOrCurrency(raw, rates = {}) {
-    const m = raw.trim().match(/^(-?\d+(?:[.,]\d+)?)\s*([a-zA-Zа-яА-Я°$€₽]+)\s+(?:to|in|в|->)\s+([a-zA-Zа-яА-Я°$€₽]+)$/i);
+    const tz = tryConvertTimeZone(raw);
+    if (tz) return tz;
+
+    const m = raw.trim().match(/^(-?\d+(?:[.,]\d+)?)\s*([a-zA-Zа-яА-ЯёЁ°$€₽£₸₴¥]+)\s+(?:to|in|в|->)\s+([a-zA-Zа-яА-ЯёЁ°$€₽£₸₴¥]+)$/i);
     if (!m) return null;
     const val = parseFloat(m[1].replace(',', '.'));
     if (!Number.isFinite(val)) return null;
     const u1 = m[2].toLowerCase().replace(/^°/, '');
     const u2 = m[3].toLowerCase().replace(/^°/, '');
 
-    const tempAlias = { c: 'C', 'с': 'C', celsius: 'C', f: 'F', fahrenheit: 'F', k: 'K', kelvin: 'K' };
+    const tempAlias = {
+      c: 'C', 'с': 'C', celsius: 'C', 'цельсия': 'C', 'цельсий': 'C',
+      f: 'F', fahrenheit: 'F', 'фаренгейт': 'F', 'фаренгейта': 'F',
+      k: 'K', kelvin: 'K', 'кельвин': 'K', 'кельвина': 'K',
+    };
     if (tempAlias[u1] && tempAlias[u2]) {
       const t1 = tempAlias[u1], t2 = tempAlias[u2];
       const cVal = t1 === 'C' ? val : (t1 === 'F' ? (val - 32) * 5 / 9 : val - 273.15);
       const out = t2 === 'C' ? cVal : (t2 === 'F' ? cVal * 9 / 5 + 32 : cVal + 273.15);
-      const resStr = `${formatNum(out)} °${t2}`;
-      return { title: resStr, badge: 'Температура', expr: `${val} °${t1} → °${t2}`, copy: formatNum(out) };
+      const fOut = formatNum(out);
+      return { title: `${fOut} °${t2}`, badge: 'Температура', expr: `${val} °${t1} → °${t2}`, copy: fOut };
     }
 
-    const GROUPS = [
-      { mm: 0.001, 'мм': 0.001, cm: 0.01, 'см': 0.01, m: 1, 'м': 1, km: 1000, 'км': 1000, in: 0.0254, ft: 0.3048, mi: 1609.344 },
-      { mg: 0.001, 'мг': 0.001, g: 1, 'г': 1, kg: 1000, 'кг': 1000, lb: 453.59237, oz: 28.34952 },
-      { b: 1, kb: 1024, 'кб': 1024, mb: 1024 ** 2, 'мб': 1024 ** 2, gb: 1024 ** 3, 'гб': 1024 ** 3, tb: 1024 ** 4, 'тб': 1024 ** 4 },
-      { s: 1, sec: 1, 'с': 1, 'сек': 1, min: 60, 'мин': 60, h: 3600, hr: 3600, 'ч': 3600, d: 86400, day: 86400, 'д': 86400 },
-    ];
-    for (const grp of GROUPS) {
-      if (grp[u1] && grp[u2]) {
-        const out = (val * grp[u1]) / grp[u2];
-        const fOut = formatNum(out);
-        return { title: `${fOut} ${m[3]}`, badge: 'Конвертер', expr: `${val} ${m[2]} → ${m[3]}`, copy: fOut };
+    const UNIT_ALIASES = {
+      // Length -> meters
+      mm: ['len', 0.001, 'мм'], 'мм': ['len', 0.001, 'мм'],
+      cm: ['len', 0.01, 'см'], 'см': ['len', 0.01, 'см'], 'сантиметр': ['len', 0.01, 'см'], 'сантиметров': ['len', 0.01, 'см'],
+      m: ['len', 1, 'м'], 'м': ['len', 1, 'м'], meter: ['len', 1, 'м'], meters: ['len', 1, 'м'], 'метр': ['len', 1, 'м'], 'метра': ['len', 1, 'м'], 'метров': ['len', 1, 'м'],
+      km: ['len', 1000, 'км'], 'км': ['len', 1000, 'км'], 'километр': ['len', 1000, 'км'], 'километров': ['len', 1000, 'км'],
+      in: ['len', 0.0254, 'in'], inch: ['len', 0.0254, 'in'], inches: ['len', 0.0254, 'in'], 'дюйм': ['len', 0.0254, 'дюйм'], 'дюйма': ['len', 0.0254, 'дюйм'], 'дюймов': ['len', 0.0254, 'дюйм'],
+      ft: ['len', 0.3048, 'ft'], foot: ['len', 0.3048, 'ft'], feet: ['len', 0.3048, 'ft'], 'фут': ['len', 0.3048, 'фут'], 'фута': ['len', 0.3048, 'фут'], 'футов': ['len', 0.3048, 'фут'],
+      yd: ['len', 0.9144, 'yd'], yard: ['len', 0.9144, 'yd'], yards: ['len', 0.9144, 'yd'], 'ярд': ['len', 0.9144, 'ярд'], 'ярдов': ['len', 0.9144, 'ярд'],
+      mi: ['len', 1609.344, 'mi'], mile: ['len', 1609.344, 'mi'], miles: ['len', 1609.344, 'mi'], 'миля': ['len', 1609.344, 'миль'], 'мили': ['len', 1609.344, 'миль'], 'миль': ['len', 1609.344, 'миль'],
+      // Weight -> grams
+      mg: ['wt', 0.001, 'мг'], 'мг': ['wt', 0.001, 'мг'],
+      g: ['wt', 1, 'г'], 'г': ['wt', 1, 'г'], 'гр': ['wt', 1, 'г'], gram: ['wt', 1, 'г'], grams: ['wt', 1, 'г'], 'грамм': ['wt', 1, 'г'], 'грамма': ['wt', 1, 'г'], 'граммов': ['wt', 1, 'г'],
+      kg: ['wt', 1000, 'кг'], 'кг': ['wt', 1000, 'кг'], 'килограмм': ['wt', 1000, 'кг'], 'килограмма': ['wt', 1000, 'кг'], 'килограммов': ['wt', 1000, 'кг'],
+      t: ['wt', 1e6, 'т'], 'т': ['wt', 1e6, 'т'], ton: ['wt', 1e6, 'т'], 'тонна': ['wt', 1e6, 'т'], 'тонн': ['wt', 1e6, 'т'],
+      lb: ['wt', 453.59237, 'lb'], lbs: ['wt', 453.59237, 'lb'], pound: ['wt', 453.59237, 'lb'], pounds: ['wt', 453.59237, 'lb'], 'фунт': ['wt', 453.59237, 'фунт'], 'фунта': ['wt', 453.59237, 'фунт'], 'фунтов': ['wt', 453.59237, 'фунт'],
+      oz: ['wt', 28.34952, 'oz'], ounce: ['wt', 28.34952, 'oz'], ounces: ['wt', 28.34952, 'oz'], 'унция': ['wt', 28.34952, 'унц'], 'унций': ['wt', 28.34952, 'унц'],
+      // Volume -> liters
+      ml: ['vol', 0.001, 'мл'], 'мл': ['vol', 0.001, 'мл'],
+      l: ['vol', 1, 'л'], 'л': ['vol', 1, 'л'], liter: ['vol', 1, 'л'], liters: ['vol', 1, 'л'], 'литр': ['vol', 1, 'л'], 'литра': ['vol', 1, 'л'], 'литров': ['vol', 1, 'л'],
+      gal: ['vol', 3.785411784, 'gal'], gallon: ['vol', 3.785411784, 'gal'], gallons: ['vol', 3.785411784, 'gal'], 'галлон': ['vol', 3.785411784, 'гал'], 'галлона': ['vol', 3.785411784, 'гал'], 'галлонов': ['vol', 3.785411784, 'гал'],
+      pt: ['vol', 0.473176, 'pt'], pint: ['vol', 0.473176, 'pt'], 'пинта': ['vol', 0.473176, 'пинт'], 'пинт': ['vol', 0.473176, 'пинт'],
+      // Data -> bytes
+      b: ['data', 1, 'Б'], 'б': ['data', 1, 'Б'], byte: ['data', 1, 'Б'], bytes: ['data', 1, 'Б'], 'байт': ['data', 1, 'Б'],
+      kb: ['data', 1024, 'КБ'], 'кб': ['data', 1024, 'КБ'],
+      mb: ['data', 1024 ** 2, 'МБ'], 'мб': ['data', 1024 ** 2, 'МБ'],
+      gb: ['data', 1024 ** 3, 'ГБ'], 'гб': ['data', 1024 ** 3, 'ГБ'],
+      tb: ['data', 1024 ** 4, 'ТБ'], 'тб': ['data', 1024 ** 4, 'ТБ'],
+      // Duration -> seconds
+      s: ['time', 1, 'с'], sec: ['time', 1, 'с'], 'с': ['time', 1, 'с'], 'сек': ['time', 1, 'с'],
+      min: ['time', 60, 'мин'], 'мин': ['time', 60, 'мин'],
+      h: ['time', 3600, 'ч'], hr: ['time', 3600, 'ч'], 'ч': ['time', 3600, 'ч'], 'час': ['time', 3600, 'ч'], 'часа': ['time', 3600, 'ч'], 'часов': ['time', 3600, 'ч'],
+      d: ['time', 86400, 'д'], day: ['time', 86400, 'д'], days: ['time', 86400, 'д'], 'д': ['time', 86400, 'д'], 'дней': ['time', 86400, 'д'],
+    };
+
+    const a1 = UNIT_ALIASES[u1];
+    const a2 = UNIT_ALIASES[u2];
+    if (a1 && a2 && a1[0] === a2[0]) {
+      const out = (val * a1[1]) / a2[1];
+      const fOut = formatNum(out);
+      let title = `${fOut} ${a2[2]}`;
+      // Pair length meters + cm for extra clarity when converting ft/in to m or cm
+      if (a1[0] === 'len' && a2[1] === 1 && out >= 0.05 && out < 50) {
+        title = `${formatNum(out)} м · ${formatNum(out * 100)} см`;
+      } else if (a1[0] === 'len' && a2[1] === 0.01 && out >= 50 && out < 5000) {
+        title = `${formatNum(out / 100)} м · ${fOut} см`;
       }
+      return { title, badge: 'Конвертер', expr: `${val} ${m[2]} → ${m[3]}`, copy: fOut };
     }
 
     const curAlias = {
-      usd: 'USD', '$': 'USD', 'доллар': 'USD', 'долларов': 'USD',
+      usd: 'USD', '$': 'USD', 'доллар': 'USD', 'доллара': 'USD', 'долларов': 'USD', 'бакс': 'USD', 'баксов': 'USD',
       eur: 'EUR', '€': 'EUR', 'евро': 'EUR',
-      rub: 'RUB', '₽': 'RUB', 'руб': 'RUB', 'р': 'RUB',
-      gbp: 'GBP', kzt: 'KZT', uah: 'UAH', cny: 'CNY', try: 'TRY',
+      rub: 'RUB', '₽': 'RUB', 'руб': 'RUB', 'рубль': 'RUB', 'рубля': 'RUB', 'рублей': 'RUB', 'р': 'RUB',
+      gbp: 'GBP', '£': 'GBP', kzt: 'KZT', '₸': 'KZT', 'тенге': 'KZT',
+      uah: 'UAH', '₴': 'UAH', 'грн': 'UAH', cny: 'CNY', '¥': 'CNY', 'юань': 'CNY', 'юаней': 'CNY',
+      try: 'TRY', 'лир': 'TRY', jpy: 'JPY', byn: 'BYN', chf: 'CHF', aed: 'AED', pln: 'PLN', gel: 'GEL',
     };
     const c1 = curAlias[u1] || u1.toUpperCase();
     const c2 = curAlias[u2] || u2.toUpperCase();
@@ -412,18 +532,19 @@
 
   const THEME_CHOICES = [
     { id: 'sync', label: 'Как на домашней странице', shortLabel: 'Как стол', group: 'mode' },
-    { id: 'dark', label: 'Тёмная', shortLabel: 'Тёмная', theme: 'nothing', palette: 'nothing-obsidian', swBg: '#0E0F12', swAc: '#E02424', group: 'mode' },
-    { id: 'clay:sand', label: 'Clay · Sand Clay', shortLabel: 'Sand', theme: 'clay', palette: 'sand', swBg: '#EFE6DB', swAc: '#6E5CB4', group: 'themes' },
-    { id: 'clay:almond', label: 'Clay · Warm Almond', shortLabel: 'Almond', theme: 'clay', palette: 'almond', swBg: '#E8D9C8', swAc: '#9E4E28', group: 'themes' },
-    { id: 'clay:espresso', label: 'Clay · Espresso Clay', shortLabel: 'Espresso', theme: 'clay', palette: 'espresso', swBg: '#25211E', swAc: '#ABA0EA', group: 'themes' },
-    { id: 'gta6:auto', label: 'GTA VI · Авто (по часам)', shortLabel: 'GTA Авто', theme: 'gta6', palette: 'auto', swBg: '#1C1E24', swAc: '#FF3B82', group: 'themes' },
-    { id: 'gta6:day', label: 'GTA VI · День', shortLabel: 'GTA День', theme: 'gta6', palette: 'gta6-day', swBg: '#262A34', swAc: '#FF3B82', group: 'themes' },
-    { id: 'gta6:dusk', label: 'GTA VI · Вечер', shortLabel: 'GTA Вечер', theme: 'gta6', palette: 'gta6-dusk', swBg: '#2A2030', swAc: '#F08A5D', group: 'themes' },
-    { id: 'gta6:night', label: 'GTA VI · Ночь', shortLabel: 'GTA Ночь', theme: 'gta6', palette: 'gta6-night', swBg: '#131722', swAc: '#38D9C0', group: 'themes' },
-    { id: 'liquid:noir', label: 'Liquid Glass · Noir', shortLabel: 'Noir', theme: 'liquid', palette: 'liquid-noir', swBg: '#1C1E24', swAc: '#E8ECF4', group: 'themes' },
+    { id: 'dark', label: 'Тёмная (Obsidian)', shortLabel: 'Тёмная', theme: 'nothing', palette: 'nothing-obsidian', swBg: '#0A0A0B', swAc: '#D71921', group: 'mode' },
+    { id: 'clay:sand', label: 'Clay · Warm Paper', shortLabel: 'Paper', theme: 'clay', palette: 'sand', swBg: '#EAE5DA', swAc: '#C64123', group: 'themes' },
+    { id: 'clay:almond', label: 'Clay · Almond', shortLabel: 'Almond', theme: 'clay', palette: 'almond', swBg: '#E2D9CA', swAc: '#8F1D3A', group: 'themes' },
+    { id: 'clay:espresso', label: 'Clay · Nocturne', shortLabel: 'Nocturne', theme: 'clay', palette: 'espresso', swBg: '#131210', swAc: '#DF5D3F', group: 'themes' },
+    { id: 'gta6:auto', label: 'Vice HUD · Авто', shortLabel: 'HUD Авто', theme: 'gta6', palette: 'auto', swBg: '#0A0D16', swAc: '#FF3B82', group: 'themes' },
+    { id: 'gta6:day', label: 'Vice HUD · День', shortLabel: 'HUD День', theme: 'gta6', palette: 'gta6-day', swBg: '#262A34', swAc: '#FF3B82', group: 'themes' },
+    { id: 'gta6:dusk', label: 'Vice HUD · Вечер', shortLabel: 'HUD Вечер', theme: 'gta6', palette: 'gta6-dusk', swBg: '#2A2030', swAc: '#F08A5D', group: 'themes' },
+    { id: 'gta6:night', label: 'Vice HUD · Ночь', shortLabel: 'HUD Ночь', theme: 'gta6', palette: 'gta6-night', swBg: '#0A0D16', swAc: '#38D9C0', group: 'themes' },
+    { id: 'liquid:noir', label: 'Liquid Glass · Noir', shortLabel: 'Noir', theme: 'liquid', palette: 'liquid-noir', swBg: '#14161A', swAc: '#E8ECF4', group: 'themes' },
     { id: 'liquid:midsummer', label: 'Liquid Glass · Midsummer', shortLabel: 'Midsummer', theme: 'liquid', palette: 'liquid-midsummer', swBg: '#232019', swAc: '#F0C98A', group: 'themes' },
-    { id: 'nothing:obsidian', label: 'Nothing · Obsidian Dot', shortLabel: 'Obsidian', theme: 'nothing', palette: 'nothing-obsidian', swBg: '#16171B', swAc: '#E02424', group: 'themes' },
-    { id: 'nothing:graphite', label: 'Nothing · Graphite Mono', shortLabel: 'Graphite', theme: 'nothing', palette: 'nothing-graphite', swBg: '#1A1B20', swAc: '#E6E8EE', group: 'themes' },
+    { id: 'nothing:obsidian', label: 'Nothing · Obsidian Dot', shortLabel: 'Obsidian', theme: 'nothing', palette: 'nothing-obsidian', swBg: '#0A0A0B', swAc: '#D71921', group: 'themes' },
+    { id: 'nothing:graphite', label: 'Nothing · Graphite Mono', shortLabel: 'Graphite', theme: 'nothing', palette: 'nothing-graphite', swBg: '#101114', swAc: '#E8EAEF', group: 'themes' },
+    { id: 'nothing:day', label: 'Nothing · Chalk Matte', shortLabel: 'Chalk', theme: 'nothing', palette: 'nothing-day', swBg: '#E8E8E5', swAc: '#D71921', group: 'themes' },
   ];
 
   function getGtaAutoPalette() {
@@ -454,10 +575,13 @@
     const choiceObj = THEME_CHOICES.find((c) => c.id === rawChoice) || THEME_CHOICES[0];
 
     if (choiceObj.id === 'sync') {
-      const theme = ['clay', 'gta6', 'liquid', 'nothing'].includes(ctx?.theme) ? ctx.theme : 'clay';
-      let palette = ctx?.palette || (theme === 'clay' ? 'sand' : theme === 'gta6' ? getGtaAutoPalette() : theme === 'liquid' ? 'liquid-noir' : 'nothing-obsidian');
+      const fb = (typeof window !== 'undefined' && window.HDOverlayThemeKit)
+        ? window.HDOverlayThemeKit.resolveFallbackTheme()
+        : { theme: 'nothing', palette: 'nothing-obsidian', accent: '' };
+      const theme = ['clay', 'gta6', 'liquid', 'nothing'].includes(ctx?.theme) ? ctx.theme : fb.theme;
+      let palette = ctx?.palette || (theme === fb.theme && fb.palette ? fb.palette : (theme === 'clay' ? 'sand' : theme === 'gta6' ? getGtaAutoPalette() : theme === 'liquid' ? 'liquid-noir' : 'nothing-obsidian'));
       if (theme === 'gta6' && palette === 'auto') palette = getGtaAutoPalette();
-      const accent = /^#[0-9a-f]{6}$/i.test(ctx?.accent || '') ? ctx.accent : '';
+      const accent = /^#[0-9a-f]{6}$/i.test(ctx?.accent || '') ? ctx.accent : (fb.accent || '');
       return {
         choice: 'sync',
         theme,
@@ -500,6 +624,8 @@
   let isOpen = false;
   let initData = null;
   let themePopOpen = false;
+  let filtersOpen = false;
+  let unwatchTheme = null;
   let storageChangeHandler = null;
   let activeEngine = null;
   let activeScope = 'all';
@@ -529,14 +655,16 @@
   }
 
   function buildStyles() {
+    const kitCss = window.HDOverlayThemeKit ? window.HDOverlayThemeKit.getBaseCss() : '';
     return `
+      ${kitCss}
       :host {
         all: initial;
         position: fixed;
         inset: 0;
         z-index: 2147483647;
         --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-        font-family: var(--font, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif);
+        font-family: var(--hd-font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
       }
@@ -549,68 +677,56 @@
         display: flex;
         align-items: ${IS_STANDALONE ? 'stretch' : 'flex-start'};
         justify-content: center;
-        padding: ${IS_STANDALONE ? '0' : 'min(11vh, 96px) 16px 24px'};
-        background: ${IS_STANDALONE ? 'var(--hd-panel-bg)' : 'var(--hd-panel-backdrop)'};
-        ${IS_STANDALONE ? '' : 'backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);'}
-        font-family: var(--font, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif);
-        color: var(--hd-panel-ink);
-        --bg: var(--hd-panel-bg);
-        --surface-ov: var(--hd-panel-surface);
-        --surface-elev-ov: var(--hd-panel-elev);
-        --well-ov: var(--hd-panel-well);
-        --hover: var(--hd-panel-hover);
-        --bdr: var(--hd-panel-border);
-        --bdr-strong: var(--hd-panel-border-strong);
-        --specular: var(--hd-panel-specular);
-        --txt: var(--hd-panel-ink);
-        --txt-2: var(--hd-panel-ink-2);
-        --txt-muted: var(--hd-panel-ink-muted);
-        --online: var(--ok, #34D399);
-        --radius: var(--hd-panel-radius, 20px);
-        --r-inner: var(--hd-panel-inner-radius, 12px);
+        padding: ${IS_STANDALONE ? '0' : 'min(12vh, 108px) 16px 24px'};
+        background: ${IS_STANDALONE ? 'var(--hd-bg)' : 'var(--hd-backdrop)'};
+        ${IS_STANDALONE ? '' : 'backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);'}
+        color: var(--hd-text-1);
+        --bg: var(--hd-bg);
+        --surface-ov: var(--hd-surface-1);
+        --surface-elev-ov: var(--hd-surface-2);
+        --well-ov: var(--hd-surface-1);
+        --hover: var(--hd-hover);
+        --bdr: var(--hd-hairline);
+        --bdr-strong: var(--hd-border-strong);
+        --specular: var(--hd-specular);
+        --txt: var(--hd-text-1);
+        --txt-2: var(--hd-text-2);
+        --txt-muted: var(--hd-text-muted);
+        --accent: var(--hd-accent);
+        --accent-soft: var(--hd-accent-soft);
+        --accent-ink: var(--hd-accent-ink);
+        --online: var(--hd-ok, #34D399);
+        --radius: var(--hd-radius-outer, 14px);
+        --r-inner: var(--hd-radius-inner, 9px);
+        --r-chip: var(--hd-radius-chip, 6px);
       }
 
       .panel {
         position: relative;
-        width: ${IS_STANDALONE ? '100%' : 'min(696px, 100%)'};
-        max-height: ${IS_STANDALONE ? '100vh' : 'min(568px, 80vh)'};
+        width: ${IS_STANDALONE ? '100%' : 'min(680px, 100%)'};
+        max-height: ${IS_STANDALONE ? '100vh' : 'min(540px, 78vh)'};
         height: ${IS_STANDALONE ? '100vh' : 'auto'};
         display: flex;
         flex-direction: column;
         border-radius: ${IS_STANDALONE ? '0' : 'var(--radius)'};
         background: var(--bg);
         border: ${IS_STANDALONE ? 'none' : '1px solid var(--bdr-strong)'};
-        box-shadow: ${IS_STANDALONE ? 'none' : 'var(--hd-panel-shadow)'};
-        backdrop-filter: blur(var(--hd-panel-blur, 28px)) saturate(var(--hd-panel-sat, 1.35));
-        -webkit-backdrop-filter: blur(var(--hd-panel-blur, 28px)) saturate(var(--hd-panel-sat, 1.35));
+        box-shadow: ${IS_STANDALONE ? 'none' : 'var(--hd-shadow)'};
+        backdrop-filter: blur(var(--hd-blur, 24px)) saturate(var(--hd-sat, 1.35));
+        -webkit-backdrop-filter: blur(var(--hd-blur, 24px)) saturate(var(--hd-sat, 1.35));
         overflow: hidden;
         transition: background-color 140ms ease, border-color 140ms ease, border-radius 140ms ease;
       }
 
-      /* ── Command Input Header ─────────────────────────────────────── */
+      /* ── Raycast / Spotlight Clean Single-Row Input Bar ───────────── */
       .head {
         position: relative;
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 16px 18px;
+        gap: 10px;
+        min-height: 56px;
+        padding: 12px 16px;
         border-bottom: 1px solid var(--bdr);
-      }
-      .head-beam {
-        position: absolute;
-        left: 18px;
-        right: 18px;
-        bottom: -1px;
-        height: 1.5px;
-        background: linear-gradient(90deg, transparent, var(--beam-c, var(--accent)), transparent);
-        opacity: 0;
-        transform: scaleX(0.35);
-        transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out);
-        pointer-events: none;
-      }
-      .head.is-active .head-beam {
-        opacity: 0.85;
-        transform: scaleX(1);
       }
       .ico-main {
         width: 20px;
@@ -622,19 +738,25 @@
         transition: color 140ms ease;
       }
       .head.is-active .ico-main { color: var(--txt); }
-      .ico-main svg { width: 19px; height: 19px; }
+      .ico-main svg { width: 18px; height: 18px; }
+
+      .eng-slot, .scope-slot {
+        display: inline-flex;
+        align-items: center;
+      }
+      .eng-slot:empty, .scope-slot:empty { display: none; }
 
       .eng-chip {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        height: 28px;
-        padding: 0 10px 0 9px;
-        border-radius: 8px;
+        gap: 6px;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: var(--r-chip);
         background: var(--surface-elev-ov);
         border: 1px solid color-mix(in srgb, var(--eng-c, var(--accent)) 45%, var(--bdr-strong));
         color: var(--txt);
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 600;
         flex-shrink: 0;
         cursor: pointer;
@@ -642,8 +764,8 @@
       }
       .eng-chip:active { transform: scale(0.96); }
       .eng-dot {
-        width: 7px;
-        height: 7px;
+        width: 6px;
+        height: 6px;
         border-radius: 99px;
         background: var(--eng-c, var(--accent));
         flex-shrink: 0;
@@ -651,10 +773,9 @@
       .eng-x {
         display: grid;
         place-items: center;
-        width: 14px;
-        height: 14px;
-        opacity: 0.6;
-        margin-left: 1px;
+        width: 13px;
+        height: 13px;
+        opacity: 0.65;
       }
       .eng-x svg { width: 11px; height: 11px; }
       .eng-chip:hover .eng-x { opacity: 1; }
@@ -667,9 +788,9 @@
         background: transparent;
         color: var(--txt);
         font-family: inherit;
-        font-size: 16.5px;
-        font-weight: 500;
-        letter-spacing: -0.01em;
+        font-size: 17px;
+        font-weight: 450;
+        letter-spacing: -0.012em;
         line-height: 1.35;
       }
       .inp::placeholder { color: var(--txt-muted); font-weight: 400; }
@@ -683,7 +804,7 @@
       .clear-btn {
         width: 24px;
         height: 24px;
-        border-radius: 7px;
+        border-radius: var(--r-chip);
         border: 1px solid transparent;
         background: transparent;
         color: var(--txt-muted);
@@ -695,29 +816,29 @@
       .clear-btn svg { width: 13px; height: 13px; }
       .clear-btn:active { transform: scale(0.93); }
       .kbd-pill {
-        font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10.5px;
         font-weight: 600;
         padding: 4px 8px;
-        border-radius: 7px;
-        background: var(--well-ov);
+        border-radius: var(--r-chip);
+        background: var(--surface-ov);
         border: 1px solid var(--bdr);
-        color: var(--txt-2);
+        color: var(--txt-muted);
         cursor: pointer;
         user-select: none;
         transition: color 120ms ease, border-color 120ms ease, transform 130ms var(--ease-out);
       }
       .kbd-pill:active { transform: scale(0.95); }
 
-      /* ── Unified Scope & Engine Rail ──────────────────────────────── */
+      /* ── Contextual Scope & Engine Rail (Revealed on Tab / Filter) ── */
       .rail {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 8px 14px;
+        padding: 7px 14px;
         border-bottom: 1px solid var(--bdr);
-        background: color-mix(in srgb, var(--well-ov) 45%, transparent);
+        background: color-mix(in srgb, var(--surface-ov) 68%, transparent);
       }
       .scopes {
         display: flex;
@@ -729,9 +850,9 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 26px;
+        height: 25px;
         padding: 0 9px;
-        border-radius: 7px;
+        border-radius: var(--r-chip);
         border: 1px solid transparent;
         background: transparent;
         color: var(--txt-muted);
@@ -748,14 +869,13 @@
         border-color: var(--bdr);
         color: var(--txt);
         font-weight: 600;
-        box-shadow: inset 0 1px 0 var(--specular);
       }
       .scope-cnt {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10px;
         font-variant-numeric: tabular-nums;
         color: var(--txt-muted);
-        opacity: 0.8;
+        opacity: 0.85;
       }
       .scope-btn.active .scope-cnt { color: var(--txt-2); opacity: 1; }
 
@@ -769,13 +889,13 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        height: 24px;
+        height: 23px;
         padding: 0 7px;
-        border-radius: 6px;
+        border-radius: var(--r-chip);
         border: 1px solid var(--bdr);
-        background: var(--well-ov);
+        background: var(--surface-ov);
         color: var(--txt-2);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10.5px;
         font-weight: 600;
         cursor: pointer;
@@ -796,23 +916,23 @@
         display: block;
       }
 
-      /* ── 6-Column Quick-Launch Dock ───────────────────────────────── */
+      /* ── Contextual Top Sites Compact Strip (Empty Input Only) ───── */
       .dock-wrap {
-        padding: 12px 14px 4px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--bdr);
       }
       .dock {
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 8px;
+        gap: 6px;
       }
       .dock-tile {
         position: relative;
         display: flex;
-        flex-direction: column;
         align-items: center;
-        justify-content: center;
         gap: 7px;
-        padding: 10px 6px 9px;
+        height: 36px;
+        padding: 0 8px;
         border-radius: var(--r-inner);
         border: 1px solid var(--bdr);
         background: var(--surface-ov);
@@ -822,13 +942,12 @@
         min-width: 0;
         transition: background 120ms ease, border-color 120ms ease, transform 140ms var(--ease-out);
       }
-      .dock-tile:active { transform: scale(0.96); }
+      .dock-tile:active { transform: scale(0.97); }
       .dock-ico {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        background: var(--well-ov);
-        border: 1px solid var(--bdr);
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        background: var(--surface-elev-ov);
         display: grid;
         place-items: center;
         overflow: hidden;
@@ -836,9 +955,9 @@
         position: relative;
       }
       .dock-ico img {
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
         object-fit: contain;
         position: relative;
         z-index: 1;
@@ -848,14 +967,15 @@
         inset: 0;
         display: none;
         place-items: center;
-        font-size: 12px;
+        font-size: 10px;
         font-weight: 700;
         color: var(--txt-muted);
       }
       .dock-lbl {
-        width: 100%;
-        text-align: center;
-        font-size: 11px;
+        flex: 1;
+        min-width: 0;
+        text-align: left;
+        font-size: 11.5px;
         font-weight: 500;
         color: var(--txt-2);
         white-space: nowrap;
@@ -863,14 +983,14 @@
         text-overflow: ellipsis;
       }
 
-      /* ── Ctrl-Peek Quick-Number Badges (appear while holding Ctrl) ─ */
+      /* ── Ctrl-Peek Quick-Number Badges ────────────────────────────── */
       .qk-badge {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10px;
         font-weight: 700;
         line-height: 1;
-        padding: 3px 5px;
-        border-radius: 5px;
+        padding: 2px 5px;
+        border-radius: 4px;
         background: var(--accent);
         color: var(--accent-ink);
         opacity: 0;
@@ -880,12 +1000,10 @@
       }
       .dock-tile .qk-badge {
         position: absolute;
-        top: 5px;
-        right: 5px;
+        top: -4px;
+        right: -3px;
       }
-      .row .qk-badge {
-        display: none;
-      }
+      .row .qk-badge { display: none; }
       .panel.ctrl-held .dock-wrap:not([hidden]) .dock-tile .qk-badge {
         opacity: 1;
         transform: scale(1);
@@ -915,45 +1033,45 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 10px 10px 5px;
+        padding: 9px 10px 4px;
       }
-      .grp-head:first-child { padding-top: 4px; }
+      .grp-head:first-child { padding-top: 2px; }
       .grp-title {
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 600;
+        letter-spacing: 0.02em;
         color: var(--txt-muted);
       }
       .grp-cnt {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10.5px;
         font-variant-numeric: tabular-nums;
         color: var(--txt-muted);
         opacity: 0.72;
       }
 
-      /* ── Hero Instant Calc Card ───────────────────────────────────── */
+      /* ── Prominent Hero Instant Converter / Calculator Card ───────── */
       .row.is-calc {
         padding: 14px 16px;
-        margin-bottom: 4px;
+        margin: 2px 0 6px;
         border-radius: var(--r-inner);
         background: var(--surface-ov);
         border: 1px solid var(--bdr-strong);
-        box-shadow: inset 0 1px 0 var(--specular);
         gap: 14px;
       }
       .row.is-calc.selected {
         background: var(--surface-elev-ov);
-        border-color: color-mix(in srgb, var(--accent) 42%, var(--bdr-strong));
+        border-color: color-mix(in srgb, var(--accent) 48%, var(--bdr-strong));
       }
       .row.is-calc .row-ico {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: var(--accent);
-        color: var(--accent-ink);
-        border-color: transparent;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-chip);
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
       }
-      .row.is-calc .row-ico svg { width: 18px; height: 18px; }
+      .row.is-calc .row-ico svg { width: 17px; height: 17px; }
       .calc-expr {
         font-size: 11.5px;
         color: var(--txt-muted);
@@ -962,45 +1080,57 @@
         gap: 7px;
       }
       .calc-badge {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10px;
         padding: 1px 6px;
-        border-radius: 5px;
-        background: var(--well-ov);
+        border-radius: 4px;
+        background: var(--surface-elev-ov);
         border: 1px solid var(--bdr);
         color: var(--txt-2);
       }
       .row.is-calc .row-title {
-        font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
-        font-size: 21px;
+        font-family: var(--hd-font-mono);
+        font-size: 22px;
         font-weight: 700;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
         font-variant-numeric: tabular-nums;
-        margin-top: 2px;
+        margin-top: 3px;
+        color: var(--txt);
       }
       .calc-cta {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         padding: 6px 11px;
-        border-radius: 8px;
-        background: var(--well-ov);
+        border-radius: var(--r-chip);
+        background: var(--surface-elev-ov);
         border: 1px solid var(--bdr-strong);
         color: var(--txt);
         font-size: 11.5px;
         font-weight: 600;
         flex-shrink: 0;
+        white-space: nowrap;
       }
-      .calc-cta svg { width: 13px; height: 13px; }
+      .row.is-calc.selected .calc-cta {
+        background: var(--accent);
+        border-color: transparent;
+        color: var(--accent-ink);
+      }
+      .calc-cta kbd {
+        font-family: var(--hd-font-mono);
+        font-size: 10.5px;
+        font-weight: 700;
+        opacity: 0.9;
+      }
 
       /* ── Standard Result Row ──────────────────────────────────────── */
       .row {
         position: relative;
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 11px;
         width: 100%;
-        padding: 8px 10px 8px 13px;
+        padding: 7px 10px 7px 12px;
         border-radius: var(--r-inner);
         border: 1px solid transparent;
         background: transparent;
@@ -1016,8 +1146,8 @@
         position: absolute;
         left: 3px;
         top: 50%;
-        width: 3px;
-        height: 18px;
+        width: 2.5px;
+        height: 16px;
         border-radius: 99px;
         background: var(--accent);
         opacity: 0;
@@ -1026,8 +1156,7 @@
       }
       .row.selected {
         background: var(--surface-elev-ov);
-        border-color: var(--bdr-strong);
-        box-shadow: inset 0 1px 0 var(--specular);
+        border-color: var(--bdr);
       }
       .row.selected::before {
         opacity: 1;
@@ -1037,9 +1166,9 @@
 
       .row-ico {
         position: relative;
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
+        width: 28px;
+        height: 28px;
+        border-radius: var(--r-chip);
         background: var(--surface-ov);
         border: 1px solid var(--bdr);
         color: var(--txt-muted);
@@ -1049,14 +1178,14 @@
         overflow: hidden;
       }
       .row.selected .row-ico {
-        background: var(--well-ov);
+        background: var(--bg);
         color: var(--txt);
         border-color: var(--bdr-strong);
       }
-      .row-ico svg { width: 15px; height: 15px; }
+      .row-ico svg { width: 14px; height: 14px; }
       .row-ico img {
-        width: 16px;
-        height: 16px;
+        width: 15px;
+        height: 15px;
         border-radius: 3px;
         object-fit: contain;
         position: relative;
@@ -1077,11 +1206,11 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 1px;
       }
       .row-title {
         font-size: 13.5px;
-        font-weight: 600;
+        font-weight: 550;
         color: var(--txt);
         white-space: nowrap;
         overflow: hidden;
@@ -1089,7 +1218,7 @@
         line-height: 1.3;
       }
       .row-title mark, .row-sub mark {
-        background: color-mix(in srgb, var(--accent) 20%, transparent);
+        background: var(--accent-soft);
         color: var(--txt);
         border-radius: 3px;
         padding: 0 2px;
@@ -1113,14 +1242,14 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10px;
         font-weight: 600;
-        padding: 3px 7px;
-        border-radius: 6px;
-        background: var(--well-ov);
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: var(--surface-ov);
         border: 1px solid var(--bdr);
-        color: var(--txt-2);
+        color: var(--txt-muted);
         white-space: nowrap;
       }
       .live-dot {
@@ -1133,7 +1262,7 @@
       .row-close {
         width: 22px;
         height: 22px;
-        border-radius: 6px;
+        border-radius: 5px;
         border: 1px solid transparent;
         background: transparent;
         color: var(--txt-muted);
@@ -1150,8 +1279,8 @@
       .row-enter {
         width: 22px;
         height: 22px;
-        border-radius: 6px;
-        background: var(--well-ov);
+        border-radius: 5px;
+        background: var(--surface-ov);
         border: 1px solid var(--bdr-strong);
         color: var(--txt-2);
         display: none;
@@ -1161,7 +1290,7 @@
       .row.selected .row-enter { display: grid; }
 
       .empty-state {
-        padding: 34px 16px;
+        padding: 32px 16px;
         text-align: center;
         font-size: 13px;
         color: var(--txt-muted);
@@ -1173,25 +1302,25 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 9px 14px;
+        padding: 8px 14px;
         border-top: 1px solid var(--bdr);
-        background: var(--well-ov);
+        background: color-mix(in srgb, var(--surface-ov) 72%, transparent);
         font-size: 11px;
         color: var(--txt-muted);
       }
       .hints {
         display: flex;
         align-items: center;
-        gap: 11px;
+        gap: 10px;
         flex-wrap: wrap;
       }
       .hints span { display: inline-flex; align-items: center; gap: 4px; }
       .hints kbd {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10px;
         font-weight: 600;
-        padding: 2px 5px;
-        border-radius: 5px;
+        padding: 1.5px 5px;
+        border-radius: 4px;
         background: var(--surface-ov);
         border: 1px solid var(--bdr);
         color: var(--txt-2);
@@ -1199,7 +1328,7 @@
       .foot-right {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         flex-shrink: 0;
       }
       .brand-mark {
@@ -1210,17 +1339,15 @@
         font-weight: 600;
         color: var(--txt-muted);
         user-select: none;
+        margin-right: 2px;
       }
-      .brand-dots {
-        display: inline-flex;
-        gap: 2px;
-      }
+      .brand-dots { display: inline-flex; gap: 2px; }
       .brand-dots i {
         width: 3px;
         height: 3px;
         border-radius: 99px;
         background: var(--txt-muted);
-        opacity: 0.65;
+        opacity: 0.6;
         display: block;
       }
       .brand-dots i:first-child { background: var(--accent); opacity: 1; }
@@ -1232,15 +1359,20 @@
         border: 1px solid var(--bdr);
         background: var(--surface-ov);
         color: var(--txt-2);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--hd-font-mono);
         font-size: 10.5px;
         font-weight: 600;
         cursor: pointer;
         padding: 3px 8px;
-        border-radius: 6px;
+        border-radius: var(--r-chip);
         transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 130ms var(--ease-out);
       }
-      .foot-btn svg { width: 11px; height: 11px; opacity: 0.8; }
+      .foot-btn.is-active {
+        border-color: var(--accent);
+        color: var(--txt);
+        background: var(--accent-soft);
+      }
+      .foot-btn svg { width: 11px; height: 11px; opacity: 0.85; }
       .foot-btn:active { transform: scale(0.95); }
 
       .toast-bar {
@@ -1248,7 +1380,7 @@
         bottom: 18px;
         left: 50%;
         transform: translateX(-50%);
-        padding: 8px 15px;
+        padding: 7px 14px;
         border-radius: 99px;
         background: var(--surface-elev-ov);
         border: 1px solid var(--bdr-strong);
@@ -1413,6 +1545,195 @@
     `;
   }
 
+  // ── Built-in Quick Utilities (`pass`, `uuid`, `save`) ───────────────────
+  const PASS_SETS = {
+    lower: 'abcdefghijkmnopqrstuvwxyz',
+    upper: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
+    digits: '23456789',
+    symbols: '!@#$%^&*()-_=+[]{}?',
+  };
+  const PASS_ALL = PASS_SETS.lower + PASS_SETS.upper + PASS_SETS.digits + PASS_SETS.symbols;
+
+  function secureRandInt(max) {
+    if (typeof crypto === 'undefined' || !crypto.getRandomValues || max <= 1) return 0;
+    const limit = Math.floor(0x100000000 / max) * max;
+    const buf = new Uint32Array(1);
+    let r = 0;
+    do { crypto.getRandomValues(buf); r = buf[0]; } while (r >= limit);
+    return r % max;
+  }
+
+  function genPassword(length = 16) {
+    const len = Math.max(6, Math.min(128, Math.floor(Number(length) || 16)));
+    const chars = [
+      PASS_SETS.lower[secureRandInt(PASS_SETS.lower.length)],
+      PASS_SETS.upper[secureRandInt(PASS_SETS.upper.length)],
+      PASS_SETS.digits[secureRandInt(PASS_SETS.digits.length)],
+      PASS_SETS.symbols[secureRandInt(PASS_SETS.symbols.length)],
+    ];
+    while (chars.length < len) chars.push(PASS_ALL[secureRandInt(PASS_ALL.length)]);
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = secureRandInt(i + 1);
+      const t = chars[i]; chars[i] = chars[j]; chars[j] = t;
+    }
+    return { value: chars.join(''), length: len, bits: Math.round(len * Math.log2(PASS_ALL.length)) };
+  }
+
+  function genUuidV4() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const b = new Uint8Array(16);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0'));
+    return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10, 16).join('')}`;
+  }
+
+  let cachedUtilPass = null;
+  let cachedUtilPassLen = 0;
+  let cachedUtilUuid = '';
+
+  function buildQuickUtilityRows(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q || activeEngine || activeScope !== 'all') return [];
+    const passM = q.match(/^(?:pass|password|пароль|пар|зфыы)(?:\s+(\d{1,3}))?$/i);
+    if (passM) {
+      const len = Math.max(6, Math.min(128, parseInt(passM[1], 10) || 16));
+      if (!cachedUtilPass || cachedUtilPassLen !== len) {
+        cachedUtilPass = genPassword(len);
+        cachedUtilPassLen = len;
+      }
+      const pw = cachedUtilPass;
+      return [{
+        id: 'util-pass',
+        group: 'Утилита',
+        icon: ICONS.calc,
+        title: pw.value,
+        expr: `Пароль · ${pw.length} симв. · ~${pw.bits} бит`,
+        badge: 'Генератор',
+        copyText: pw.value,
+        isCalc: true,
+        run: () => {
+          navigator.clipboard?.writeText(pw.value).catch(() => {});
+          showMiniToast('Пароль скопирован');
+          cachedUtilPass = null;
+          setTimeout(() => close(false), 260);
+        },
+      }];
+    }
+    if (/^(?:uuid|guid|ггшв)$/i.test(q)) {
+      if (!cachedUtilUuid) cachedUtilUuid = genUuidV4();
+      const val = cachedUtilUuid;
+      return [{
+        id: 'util-uuid',
+        group: 'Утилита',
+        icon: ICONS.calc,
+        title: val,
+        expr: 'RFC 4122 UUID v4',
+        badge: 'Генератор',
+        copyText: val,
+        isCalc: true,
+        run: () => {
+          navigator.clipboard?.writeText(val).catch(() => {});
+          showMiniToast('UUID скопирован');
+          cachedUtilUuid = '';
+          setTimeout(() => close(false), 260);
+        },
+      }];
+    }
+    const saveM = q.match(/^(?:save|later|сохранить|ыфму)(?:\s+(.+))?$/i);
+    if (saveM) {
+      const rest = (saveM[1] || '').trim();
+      const tagM = rest.match(/#([^\s#]+)/);
+      const tag = tagM ? tagM[1] : '';
+      const note = tagM ? rest.replace(tagM[0], '').trim() : rest;
+      const canSave = !IS_STANDALONE && /^https?:\/\//i.test(location.href);
+      return [{
+        id: 'util-save',
+        group: 'Read Later',
+        icon: ICONS.star,
+        title: canSave ? `Сохранить «${document.title || hostOf(location.href)}»` : 'Сохранить текущую страницу',
+        sub: canSave ? `${hostOf(location.href)}${tag ? ` · #${tag}` : ''}${note ? ` · ${note}` : ''}` : 'Откройте любой http/https сайт для сохранения',
+        meta: 'save',
+        run: () => {
+          if (!canSave) { showMiniToast('Доступно на http/https страницах'); return; }
+          sendMsg({
+            type: 'HD_SMART_SAVE_READ_LATER',
+            url: location.href,
+            title: document.title || location.href,
+            tag,
+            note,
+          }).then((res) => {
+            showMiniToast(res?.ok ? 'Сохранено в «Прочитать позже»' : 'Не удалось сохранить');
+            if (res?.ok) setTimeout(() => close(false), 320);
+          });
+        },
+      }];
+    }
+    return [];
+  }
+
+  const SLASH_COMMANDS = [
+    { cmd: 'mute', title: '/mute — Замьютить все вкладки кроме текущей', sub: 'Убирает звук на всех фоновых вкладках' },
+    { cmd: 'dups', title: '/dups — Закрыть дубликаты вкладок', sub: 'Оставляет по одной копии каждого URL' },
+    { cmd: 'sleep', title: '/sleep — Усыпить фоновые вкладки', sub: 'Выгружает неактивные вкладки из памяти (кроме закреплённых и со звуком)' },
+    { cmd: 'focus', title: '/focus — Режим фокуса + Site Blocker', sub: 'Запускает таймер фокуса (25 мин) и блокировку отвлекающих сайтов' },
+    { cmd: 'pick', title: '/pick — Пипетка цвета (EyeDropper)', sub: 'Выбрать цвет с экрана и получить HEX, RGB, OKLCH' },
+    { cmd: 'copy-tabs', title: '/copy-tabs — Скопировать URL всех вкладок', sub: 'Markdown-список (или `/copy-tabs text` для обычных ссылок)' },
+    { cmd: 'read', title: '/read — Режим чтения (Reader Mode)', sub: 'Очищает статью от рекламы и сайдбаров' },
+  ];
+
+  function buildSlashCommandRows(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q.startsWith('/')) return [];
+    const parts = q.slice(1).trim().split(/\s+/);
+    const word = (parts[0] || '').toLowerCase();
+    const arg = parts.slice(1).join(' ');
+    const matched = SLASH_COMMANDS.filter((c) => !word || c.cmd.includes(word) || c.title.toLowerCase().includes(word));
+    return matched.map((c) => ({
+      id: `slash-${c.cmd}`,
+      group: 'Быстрые команды',
+      icon: ICONS.sliders,
+      title: c.title,
+      sub: c.sub,
+      meta: `/${c.cmd}`,
+      completeText: `/${c.cmd} `,
+      run: () => {
+        if (c.cmd === 'pick') {
+          if (typeof window.EyeDropper !== 'function') {
+            showMiniToast('EyeDropper недоступен на этой странице');
+            return;
+          }
+          // Must invoke EyeDropper.open() synchronously inside user gesture
+          const picker = new window.EyeDropper();
+          if (hostEl) hostEl.style.display = 'none';
+          picker.open().then((res) => {
+            if (hostEl) hostEl.style.display = '';
+            if (!res?.sRGBHex) return;
+            const cInfo = hexToRgbOklch(res.sRGBHex);
+            navigator.clipboard?.writeText(cInfo.hex).catch(() => {});
+            showMiniToast(`${cInfo.hex} · ${cInfo.rgb} · ${cInfo.oklch}`);
+            const inpEl = shadow?.querySelector('.inp');
+            if (inpEl) {
+              inpEl.value = `${cInfo.hex} | ${cInfo.rgb} | ${cInfo.oklch}`;
+              inpEl.select();
+            }
+          }).catch(() => {
+            if (hostEl) hostEl.style.display = '';
+          });
+          return;
+        }
+        sendMsg({ type: 'HD_LAUNCHER_SLASH_CMD', cmd: c.cmd, arg }).then((res) => {
+          if (c.cmd === 'copy-tabs' && res?.ok && res.text) {
+            navigator.clipboard?.writeText(res.text).catch(() => {});
+          }
+          showMiniToast(res?.message || (res?.ok ? 'Готово' : 'Ошибка команды'));
+          if (res?.ok) setTimeout(() => close(false), 420);
+        });
+      },
+    }));
+  }
+
   function showMiniToast(text) {
     if (!shadow) return;
     shadow.querySelectorAll('.toast-bar').forEach((n) => n.remove());
@@ -1434,34 +1755,14 @@
 
   function applyOverlayTheme(resolved) {
     if (!shadow || !resolved) return;
-    const rootEl = shadow.querySelector('.hd-theme-root');
+    const rootEl = shadow.querySelector('.hd-ov-root');
     if (!rootEl) return;
 
-    rootEl.setAttribute('data-theme', resolved.theme);
-    rootEl.setAttribute('data-palette', resolved.palette);
-
-    if (resolved.accent && /^#[0-9a-f]{6}$/i.test(resolved.accent)) {
-      const hex = resolved.accent.toUpperCase();
-      const r = parseInt(hex.slice(1, 3), 16);
-      const g = parseInt(hex.slice(3, 5), 16);
-      const b = parseInt(hex.slice(5, 7), 16);
-      const lum = hexLuminance(hex);
-      const crWhite = (1.05) / (lum + 0.05);
-      const crDark = (lum + 0.05) / (0.0061 + 0.05); // #12141A
-      const ink = crWhite >= crDark ? '#FFFFFF' : (crDark >= 4.5 ? '#12141A' : '#000000');
-      rootEl.style.setProperty('--accent', hex);
-      rootEl.style.setProperty('--accent-ink', ink);
-      rootEl.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.19)`);
-      rootEl.style.setProperty('--accent-border', `rgba(${r},${g},${b},0.50)`);
-      rootEl.style.setProperty('--focus-ring', `rgba(${r},${g},${b},0.40)`);
-      rootEl.setAttribute('data-custom-accent', '1');
+    if (window.HDOverlayThemeKit) {
+      window.HDOverlayThemeKit.applyToRoot(rootEl, resolved);
     } else {
-      rootEl.style.removeProperty('--accent');
-      rootEl.style.removeProperty('--accent-ink');
-      rootEl.style.removeProperty('--accent-soft');
-      rootEl.style.removeProperty('--accent-border');
-      rootEl.style.removeProperty('--focus-ring');
-      rootEl.removeAttribute('data-custom-accent');
+      rootEl.setAttribute('data-theme', resolved.theme);
+      rootEl.setAttribute('data-palette', resolved.palette);
     }
 
     const lbl = shadow.querySelector('.theme-btn-lbl');
@@ -1479,7 +1780,7 @@
     if (IS_STANDALONE) {
       requestAnimationFrame(() => {
         try {
-          const desk = getComputedStyle(rootEl).getPropertyValue('--desk').trim();
+          const desk = getComputedStyle(rootEl).getPropertyValue('--hd-bg').trim();
           if (desk) document.documentElement.style.background = desk;
         } catch (_) {}
       });
@@ -1510,6 +1811,7 @@
 
   function close(saveDraft = true) {
     if (!isOpen) return;
+    window.HDSfxEngine?.play('whoosh', { reverse: true });
     if (saveDraft && shadow) {
       const inp = shadow.querySelector('.inp');
       const val = inp ? inp.value : '';
@@ -1519,11 +1821,18 @@
     window.removeEventListener('keydown', onWindowKeyDownCapture, true);
     window.removeEventListener('keyup', onWindowKeyUpCapture, true);
     window.removeEventListener('blur', onWindowBlurResetMod);
+    if (typeof unwatchTheme === 'function') {
+      try { unwatchTheme(); } catch (_) {}
+      unwatchTheme = null;
+    }
     if (storageChangeHandler && typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
       chrome.storage.onChanged.removeListener(storageChangeHandler);
       storageChangeHandler = null;
     }
     themePopOpen = false;
+    filtersOpen = false;
+    cachedUtilPass = null;
+    cachedUtilUuid = '';
     if (hostEl) {
       hostEl.remove();
       hostEl = null;
@@ -1567,7 +1876,9 @@
   function renderFaviconHtml(favUrl, fallbackSvg, title, url) {
     if (!favUrl) return fallbackSvg;
     const mono = esc(monogramOf(title, url));
-    return `<span class="ico-fallback">${mono}</span><img src="${esc(favUrl)}" alt="" loading="lazy" decoding="async" onerror="if(this.previousElementSibling)this.previousElementSibling.style.display='grid';this.remove()">`;
+    const fb = faviconFallbackUrl(url);
+    const fbAttr = fb && fb !== favUrl ? ` data-fallback-src="${esc(fb)}"` : '';
+    return `<span class="ico-fallback" style="display:grid">${mono}</span><img src="${esc(favUrl)}"${fbAttr} alt="" loading="lazy" decoding="async" style="opacity:0">`;
   }
 
   function buildRows(query) {
@@ -1578,6 +1889,14 @@
     const seenUrls = new Set();
     const defEng = ENGINES[initData?.launcherEngine] || ENGINES.google;
     const eng = activeEngine || defEng;
+
+    // -0.5. Slash Commands (`/mute`, `/dups`, `/sleep`, `/focus`, `/pick`, `/copy-tabs`, `/read`)
+    const slashRows = buildSlashCommandRows(q);
+    if (slashRows.length) return slashRows;
+
+    // 0. Quick Utility Commands (`pass`, `pass 20`, `uuid`, `save`)
+    const utilRows = buildQuickUtilityRows(q);
+    if (utilRows.length) rows.push(...utilRows);
 
     // 1. Hero Instant Answer (Math, Equations, Unit & Currency Converter)
     if (q && !activeEngine && activeScope === 'all') {
@@ -1840,13 +2159,14 @@
     const head = shadow.querySelector('.head');
     const inp = shadow.querySelector('.inp');
     const clearBtn = shadow.querySelector('.clear-btn');
+    const rail = shadow.querySelector('.rail');
+    const filtersBtn = shadow.querySelector('.filters-btn');
     const hasText = Boolean(inp && inp.value.length > 0);
     if (clearBtn) clearBtn.hidden = !hasText;
-    if (head) {
-      head.classList.toggle('is-active', hasText || Boolean(activeEngine));
-      if (activeEngine) head.style.setProperty('--beam-c', activeEngine.color);
-      else head.style.removeProperty('--beam-c');
-    }
+    if (head) head.classList.toggle('is-active', hasText || Boolean(activeEngine));
+    const showRail = filtersOpen || activeScope !== 'all' || Boolean(activeEngine);
+    if (rail) rail.hidden = !showRail;
+    if (filtersBtn) filtersBtn.classList.toggle('is-active', showRail);
   }
 
   function renderList() {
@@ -1882,6 +2202,14 @@
 
       const qkBadge = idx < 6 ? `<span class="qk-badge">${idx + 1}</span>` : '';
 
+      if (r.isSmartCustom && typeof r.renderCustomHtml === 'function') {
+        html += `
+          <button type="button" class="row${idx === selectedIdx ? ' selected' : ''}" data-idx="${idx}" role="option" aria-selected="${idx === selectedIdx}">
+            ${r.renderCustomHtml(idx === selectedIdx, qkBadge)}
+          </button>`;
+        return;
+      }
+
       if (r.isCalc) {
         html += `
           <button type="button" class="row is-calc${idx === selectedIdx ? ' selected' : ''}" data-idx="${idx}" role="option" aria-selected="${idx === selectedIdx}">
@@ -1891,7 +2219,7 @@
               <span class="row-title">${esc(r.title)}</span>
             </span>
             ${qkBadge}
-            <span class="calc-cta">${ICONS.copy}<span>Копировать</span></span>
+            <span class="calc-cta"><kbd>Enter ↵</kbd><span>Копировать</span></span>
           </button>`;
         return;
       }
@@ -2223,24 +2551,23 @@
     const topSites = (initData.topSites || []).slice(0, 6);
     const tabsCount = (initData.tabs || []).length;
     const scCount = (initData.shortcuts || []).length;
+    window.HDSfxEngine?.play('whoosh');
 
     shadow.innerHTML = `
-      <link rel="stylesheet" href="${esc(getTokensCssUrl())}">
       <style>${buildStyles()}</style>
-      <div class="backdrop hd-theme-root" data-theme="${esc(resolvedTheme.theme)}" data-palette="${esc(resolvedTheme.palette)}">
-        <div class="panel" role="dialog" aria-modal="true" aria-label="Home Desk — Быстрый поиск">
-          <div class="head">
+      <div class="backdrop hd-ov-root" data-theme="${esc(resolvedTheme.theme)}" data-palette="${esc(resolvedTheme.palette)}">
+        <div class="panel hd-ov-panel hd-ov-enter" role="dialog" aria-modal="true" aria-label="Home Desk — Быстрый поиск">
+          <div class="head hd-ov-head">
             <span class="ico-main">${ICONS.search}</span>
             <span class="eng-slot"></span>
-            <input type="text" class="inp" placeholder="Поиск, URL, ютуб, 2x + 5 = 15, 100 usd to rub…" autocomplete="off" spellcheck="false">
+            <input type="text" class="inp" placeholder="Поиск, URL, вкладки, 100 usd to rub, /…" autocomplete="off" spellcheck="false">
             <div class="head-actions">
               <button type="button" class="clear-btn" title="Очистить (Ctrl+L)" aria-label="Очистить" hidden>${ICONS.close}</button>
               <button type="button" class="kbd-pill esc-btn" title="Закрыть (Esc)">Esc</button>
             </div>
-            <div class="head-beam"></div>
           </div>
 
-          <div class="rail">
+          <div class="rail" hidden>
             <div class="scopes" role="tablist" aria-label="Фильтр результатов">
               <button type="button" class="scope-btn active" data-scope="all" role="tab" title="Alt+1">Всё</button>
               <button type="button" class="scope-btn" data-scope="tabs" role="tab" title="Alt+2">Вкладки${tabsCount ? `<span class="scope-cnt">${tabsCount}</span>` : ''}</button>
@@ -2257,14 +2584,16 @@
               <div class="dock">
                 ${topSites.map((s, idx) => {
                   const fav = faviconUrl(s.url);
+                  const fb = faviconFallbackUrl(s.url);
+                  const fbAttr = fb && fb !== fav ? ` data-fallback-src="${esc(fb)}"` : '';
                   const cleanTitle = (s.title || hostOf(s.url)).split(/\s[—–|-]\s/)[0];
                   const mono = esc(monogramOf(cleanTitle, s.url));
                   return `
                     <button type="button" class="dock-tile" data-url="${esc(s.url)}" title="${esc(s.title || s.url)} (Ctrl+${idx + 1})">
                       <span class="qk-badge">${idx + 1}</span>
                       <span class="dock-ico">
-                        <span class="dock-mono"${fav ? '' : ' style="display:grid"'}>${mono}</span>
-                        ${fav ? `<img src="${esc(fav)}" alt="" loading="lazy" decoding="async" onerror="if(this.previousElementSibling)this.previousElementSibling.style.display='grid';this.remove()">` : ''}
+                        <span class="dock-mono" style="display:grid">${mono}</span>
+                        ${fav ? `<img src="${esc(fav)}"${fbAttr} alt="" loading="lazy" decoding="async" style="opacity:0">` : ''}
                       </span>
                       <span class="dock-lbl">${esc(cleanTitle)}</span>
                     </button>`;
@@ -2276,14 +2605,13 @@
 
           <div class="foot">
             <div class="hints">
-              <span><kbd>↑↓</kbd> выбор</span>
-              <span><kbd>↵</kbd> ${openInNew ? 'новая' : 'текущая'}</span>
-              <span><kbd>Ctrl+↵</kbd> в фоне</span>
-              <span><kbd>Ctrl+1–6</kbd> быстро</span>
+              <span><kbd>↵</kbd> ${openInNew ? 'открыть' : 'перейти'}</span>
+              <span><kbd>Tab</kbd> фильтры</span>
               <span><kbd>Alt+X</kbd> закрыть вкладку</span>
             </div>
             <div class="foot-right">
               <span class="brand-mark"><span class="brand-dots"><i></i><i></i><i></i></span>Home Desk</span>
+              <button type="button" class="foot-btn filters-btn" title="Показать фильтры и поисковики">Фильтры</button>
               <button type="button" class="foot-btn theme-btn" title="Тема окна поиска" aria-haspopup="menu" aria-expanded="false">
                 <span class="theme-dot" aria-hidden="true"></span>
                 <span class="theme-btn-lbl">${esc(resolvedTheme.shortLabel)}</span>
@@ -2303,7 +2631,16 @@
 
     (document.documentElement || document.body).appendChild(hostEl);
     applyOverlayTheme(resolvedTheme);
-    if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    if (window.HDOverlayThemeKit) {
+      const rootEl = shadow.querySelector('.hd-ov-root');
+      unwatchTheme = window.HDOverlayThemeKit.watchTheme(rootEl, (ctx) => {
+        if (!isOpen) return;
+        initData.theme = ctx.theme;
+        initData.palette = ctx.palette;
+        initData.accent = ctx.accent;
+        applyOverlayTheme(resolveLauncherTheme(initData));
+      });
+    } else if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
       storageChangeHandler = (changes, areaName) => {
         if (areaName !== 'local' || !changes['nt:state'] || !isOpen) return;
         sendMsg({ type: 'HD_LAUNCHER_GET_THEME_CTX' }).then((res) => {
@@ -2326,6 +2663,31 @@
     const panel = shadow.querySelector('.panel');
     const inp = shadow.querySelector('.inp');
     const listEl = shadow.querySelector('.list');
+
+    // CSP-safe favicon error & empty-icon fallback handler (no inline onerror)
+    const showMonoFallback = (img) => {
+      const fb = img.dataset.fallbackSrc;
+      if (fb) {
+        delete img.dataset.fallbackSrc;
+        img.src = fb;
+        return;
+      }
+      if (img.previousElementSibling) img.previousElementSibling.style.display = 'grid';
+      img.remove();
+    };
+    shadow.addEventListener('error', (e) => {
+      if (e.target && e.target.tagName === 'IMG') showMonoFallback(e.target);
+    }, true);
+    shadow.addEventListener('load', (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.naturalWidth <= 1 || img.naturalHeight <= 1) {
+        showMonoFallback(img);
+        return;
+      }
+      img.style.opacity = '1';
+      if (img.previousElementSibling) img.previousElementSibling.style.display = 'none';
+    }, true);
 
     if (initData.draft) {
       inp.value = initData.draft;
@@ -2353,6 +2715,12 @@
         activeEngine = null;
         renderEngineChip();
         renderList();
+        inp.focus();
+        return;
+      }
+      if (e.target.closest('.filters-btn')) {
+        filtersOpen = !filtersOpen;
+        syncHeadState();
         inp.focus();
         return;
       }
@@ -2449,11 +2817,15 @@
     });
   }
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === 'HD_TOGGLE_LAUNCHER') {
-      open();
-    }
-  });
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg && msg.type === 'HD_TOGGLE_LAUNCHER') {
+        open();
+        sendResponse?.({ ok: true, handled: true });
+      }
+      return false;
+    });
+  }
 
   window.__HD_OPEN_ZEN_LAUNCHER = open;
   if (IS_STANDALONE) {

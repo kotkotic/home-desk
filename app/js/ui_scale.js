@@ -25,7 +25,13 @@ export const MANUAL_SCALE_DEFAULT = 1;
 //   - Max 1.18 (~42px cell, 51px pitch) hard-clamps cell growth on 2K/4K monitors
 //     so larger displays gain MORE columns & rows instead of inflating widgets.
 export const AUTO_SCALE_MIN = 0.78;
-export const AUTO_SCALE_MAX = 1.18;
+export const AUTO_SCALE_MAX = 1.14;
+
+export const CONTENT_SCALE_MIN = 0.94;
+export const CONTENT_SCALE_MAX = 1.48;
+
+export const AUTO_INTERFACE_SCALE_MIN = 0.94;
+export const AUTO_INTERFACE_SCALE_MAX = 1.32;
 
 export const INTERFACE_SCALE_MIN = 0.80;
 export const INTERFACE_SCALE_MAX = 1.30;
@@ -37,9 +43,9 @@ export const TOPBAR_SCALE_MAX = INTERFACE_SCALE_MAX;
 
 export const UI_SCALE_STORAGE_KEY = 'nt:ui_scale_v1';
 
-// Reference workspace footprint for the canonical 24x12 starter layout (with ~25% breathing room)
-const COMPACT_FIT_W = 24 * BASE_PITCH * 1.25; // 1320px
-const COMPACT_FIT_H = 12 * BASE_PITCH * 1.25; // 660px
+// Reference workspace footprint for the canonical 24x12 starter layout (leaving ~25-35% breathing room)
+const COMPACT_FIT_W = 24 * BASE_PITCH * 1.38; // 1457px
+const COMPACT_FIT_H = 12 * BASE_PITCH * 1.38; // 728px
 
 const clampNum = (v, min, max) => Math.min(Math.max(v, min), max);
 
@@ -122,10 +128,10 @@ export function computeAutoScale(boardWidth, boardHeight) {
   const fitByH = h / COMPACT_FIT_H;
   const fitScale = Math.min(fitByW, fitByH);
 
-  // 2) Gentle physical comfort growth on larger monitors, strictly clamped at AUTO_SCALE_MAX
-  const extraW = Math.max(0, (w - COMPACT_FIT_W) / 1200);
-  const extraH = Math.max(0, (h - COMPACT_FIT_H) / 640);
-  const comfortScale = 0.96 + Math.min(extraW, extraH) * 0.20;
+  // 2) Gentle physical comfort growth on larger monitors, strictly clamped at AUTO_SCALE_MAX (1.14)
+  const extraW = Math.max(0, (w - COMPACT_FIT_W) / 1400);
+  const extraH = Math.max(0, (h - COMPACT_FIT_H) / 760);
+  const comfortScale = 0.94 + Math.min(extraW, extraH) * 0.16;
 
   const rawScale = fitScale < 1 ? Math.min(fitScale, comfortScale) : comfortScale;
   const rounded = Math.round(rawScale * 100) / 100;
@@ -154,12 +160,47 @@ export function computeTopbarScale(interfaceScale) {
 }
 
 /**
- * Kept constant at 1 so widget internal typography/padding scale via @container
- * from the actual card dimensions and --user-text-scale rather than monitor width.
+ * Computes viewport-adaptive content/typography scale so widget text stays
+ * crisp and readable on 2K/ultrawide/4K monitors while staying compact on laptops.
+ * @param {number} uiScale
+ * @param {number} boardWidth
+ * @param {number} boardHeight
  * @returns {number}
  */
-export function computeContentScale() {
-  return 1;
+export function computeContentScale(uiScale = 1, boardWidth = 0, boardHeight = 0) {
+  const w = Number(boardWidth) || 0;
+  const h = Number(boardHeight) || 0;
+  if (w > 0 && h > 0) {
+    const rx = w / 1520;
+    const ry = h / 840;
+    const baseRatio = Math.min(rx, ry) * 0.8 + Math.sqrt(rx * ry) * 0.2;
+    const raw = baseRatio >= 1
+      ? 1 + (baseRatio - 1) * 0.46
+      : 1 - (1 - baseRatio) * 0.22;
+    return clampNum(Math.round(raw * 100) / 100, CONTENT_SCALE_MIN, CONTENT_SCALE_MAX);
+  }
+  const s = clampNum(Number(uiScale) || 1, UI_SCALE_MIN, UI_SCALE_MAX);
+  const raw = s >= 1 ? 1 + (s - 1) * 0.85 : 1 - (1 - s) * 0.25;
+  return clampNum(Math.round(raw * 100) / 100, CONTENT_SCALE_MIN, CONTENT_SCALE_MAX);
+}
+
+/**
+ * Computes viewport-adaptive interface/topbar scale for Auto mode.
+ * @param {number} boardWidth
+ * @param {number} boardHeight
+ * @returns {number}
+ */
+export function computeAutoInterfaceScale(boardWidth = 0, boardHeight = 0) {
+  const w = Number(boardWidth) || 0;
+  const h = Number(boardHeight) || 0;
+  if (w <= 0 || h <= 0) return 1;
+  const rx = w / 1520;
+  const ry = h / 840;
+  const baseRatio = Math.min(rx, ry) * 0.8 + Math.sqrt(rx * ry) * 0.2;
+  const raw = baseRatio >= 1
+    ? 1 + (baseRatio - 1) * 0.34
+    : 1 - (1 - baseRatio) * 0.18;
+  return clampNum(Math.round(raw * 100) / 100, AUTO_INTERFACE_SCALE_MIN, AUTO_INTERFACE_SCALE_MAX);
 }
 
 /**
@@ -167,17 +208,18 @@ export function computeContentScale() {
  * @param {number} uiScale
  * @returns {{ cell: number, rowHeight: number, gap: number, pitchY: number, scale: number, contentScale: number }}
  */
-export function getScaledGridMetrics(uiScale = 1) {
+export function getScaledGridMetrics(uiScale = 1, contentScale = 1) {
   const s = clampNum(Number(uiScale) || 1, UI_SCALE_MIN, UI_SCALE_MAX);
   const cell = Math.max(20, Math.round(BASE_CELL * s));
   const gap = Math.max(4, Math.round(BASE_GAP * s));
+  const cs = clampNum(Number(contentScale) || 1, 0.85, 1.65);
   return {
     cell,
     rowHeight: cell,
     gap,
     pitchY: cell + gap,
     scale: s,
-    contentScale: 1,
+    contentScale: cs,
   };
 }
 
@@ -206,12 +248,15 @@ export function computeVisibleGridBounds(usableWidth, usableHeight, metrics) {
  * @param {number} uiScale
  * @returns {{ cell: number, rowHeight: number, gap: number, pitchY: number, scale: number, contentScale: number }}
  */
-export function applyUiScale(targetEl, uiScale = 1) {
-  const metrics = getScaledGridMetrics(uiScale);
+export function applyUiScale(targetEl, uiScale = 1, opts = {}) {
+  const contentScale = opts && Number.isFinite(Number(opts.contentScale))
+    ? clampNum(Number(opts.contentScale), 0.85, 1.65)
+    : computeContentScale(uiScale);
+  const metrics = getScaledGridMetrics(uiScale, contentScale);
   if (!targetEl || !targetEl.style) return metrics;
   targetEl.style.setProperty('--ui-scale', String(metrics.scale));
   targetEl.style.setProperty('--user-grid-scale', String(metrics.scale));
-  targetEl.style.setProperty('--content-scale', '1');
+  targetEl.style.setProperty('--content-scale', String(metrics.contentScale));
   targetEl.style.setProperty('--cell', `${metrics.cell}px`);
   targetEl.style.setProperty('--gap', `${metrics.gap}px`);
   return metrics;
@@ -219,17 +264,20 @@ export function applyUiScale(targetEl, uiScale = 1) {
 
 /**
  * Applies --user-interface-scale and --topbar-scale on the root element.
- * Strictly decoupled from grid scale, widget text scale, and widget icon scale.
+ * Combines manual interfaceScale with viewport-adaptive autoInterfaceScale.
  * @param {HTMLElement} targetEl
  * @param {unknown} interfaceScale
+ * @param {number} autoInterfaceScale
  * @returns {number}
  */
-export function applyInterfaceScale(targetEl, interfaceScale = INTERFACE_SCALE_DEFAULT) {
+export function applyInterfaceScale(targetEl, interfaceScale = INTERFACE_SCALE_DEFAULT, autoInterfaceScale = 1) {
   const norm = normalizeInterfaceScale(interfaceScale);
-  if (!targetEl || !targetEl.style) return norm;
-  targetEl.style.setProperty('--user-interface-scale', String(norm));
-  targetEl.style.setProperty('--topbar-scale', String(norm));
-  return norm;
+  const autoMult = clampNum(Number(autoInterfaceScale) || 1, AUTO_INTERFACE_SCALE_MIN, AUTO_INTERFACE_SCALE_MAX);
+  const effective = clampNum(Math.round(norm * autoMult * 100) / 100, 0.76, 1.50);
+  if (!targetEl || !targetEl.style) return effective;
+  targetEl.style.setProperty('--user-interface-scale', String(effective));
+  targetEl.style.setProperty('--topbar-scale', String(effective));
+  return effective;
 }
 
 /**

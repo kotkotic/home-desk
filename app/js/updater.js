@@ -27,7 +27,7 @@ export function getCurrentVersion() {
   } catch (_) {
     // ignore in local preview
   }
-  return '5.17.0';
+  return '7.2.0';
 }
 
 export function getManifestRepo() {

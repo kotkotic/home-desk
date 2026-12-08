@@ -176,7 +176,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
   }
 }
 
-export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
+export function initNetBadge({ host, getSettings, onMetricChange, onHomeCountryChange, toast }) {
   if (!host) return { sync() {}, destroy() {} };
 
   const netState = {
@@ -219,6 +219,12 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
     return s?.netBadgeMetric === 'speed' ? 'speed' : 'ping';
   };
 
+  const getHomeCountry = () => {
+    const s = getSettings ? getSettings() : {};
+    const raw = String(s?.netHomeCountry || 'RU').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+    return raw.length === 2 ? raw : 'RU';
+  };
+
   const pushPingSample = (ms) => {
     if (!Number.isFinite(ms)) return;
     netState.pingHistory.push(ms);
@@ -251,7 +257,13 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
       <div class="net-section">
         <div class="net-sec-head">
           <span class="net-sec-label">Выход в сеть</span>
-          <span class="net-sec-time net-geo-time"></span>
+          <div class="net-sec-meta">
+            <span class="net-vpn-pill is-wait" title="Сравнение текущей страны с домашней">
+              <span class="net-vpn-dot"></span>
+              <span class="net-vpn-lbl">Проверка…</span>
+            </span>
+            <span class="net-sec-time net-geo-time"></span>
+          </div>
         </div>
         <div class="net-geo-card">
           <div class="net-geo-top">
@@ -270,6 +282,13 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
             <div class="net-ip-btns">
               <button type="button" class="net-mini-btn net-ip-toggle">Показать</button>
               <button type="button" class="net-mini-btn net-ip-copy">Копировать</button>
+            </div>
+          </div>
+          <div class="net-home-row">
+            <label class="net-home-lbl" for="netHomeCcInput">Домашняя страна</label>
+            <div class="net-home-controls">
+              <input id="netHomeCcInput" type="text" class="net-home-input" maxlength="2" value="RU" title="Двухбуквенный код страны для определения VPN (например RU, DE, US)" aria-label="Код домашней страны">
+              <button type="button" class="net-mini-btn net-recheck-btn" title="Перепроверить IP, страну и пинг">Перепроверить</button>
             </div>
           </div>
         </div>
@@ -359,6 +378,10 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
   const geoCc = host.querySelector('.net-geo-cc');
   const geoIsp = host.querySelector('.net-geo-isp');
   const geoTime = host.querySelector('.net-geo-time');
+  const vpnPill = host.querySelector('.net-vpn-pill');
+  const vpnLbl = host.querySelector('.net-vpn-lbl');
+  const homeInput = host.querySelector('.net-home-input');
+  const recheckBtn = host.querySelector('.net-recheck-btn');
   const ipVal = host.querySelector('.net-ip-val');
   const ipToggle = host.querySelector('.net-ip-toggle');
   const ipCopy = host.querySelector('.net-ip-copy');
@@ -430,8 +453,34 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
     popDot.classList.toggle('err', isOffline);
     refreshBtn.classList.toggle('spinning', netState.loadingGeo);
 
-    // Geo card
-    geoTime.textContent = netState.lastRefreshAt ? `Обновлено ${fmtClock(netState.lastRefreshAt)}` : '';
+    // Geo card & VPN state
+    const homeCc = getHomeCountry();
+    if (homeInput && document.activeElement !== homeInput) {
+      homeInput.value = homeCc;
+    }
+    const upperCc = cc ? cc.toUpperCase() : '';
+    const isVpn = Boolean(upperCc && homeCc && upperCc !== homeCc);
+    if (vpnPill && vpnLbl) {
+      vpnPill.classList.remove('is-vpn', 'is-direct', 'is-wait');
+      if (upperCc) {
+        vpnPill.classList.add(isVpn ? 'is-vpn' : 'is-direct');
+        vpnLbl.textContent = isVpn ? `VPN · ${upperCc}` : `Прямой · ${upperCc}`;
+        vpnPill.title = isVpn
+          ? `Выход через ${upperCc} (отличается от домашней ${homeCc})`
+          : `Прямое подключение (совпадает с домашней ${homeCc})`;
+      } else if (netState.geoError) {
+        vpnPill.classList.add('is-wait');
+        vpnLbl.textContent = 'Нет данных';
+      } else {
+        vpnPill.classList.add('is-wait');
+        vpnLbl.textContent = 'Проверка…';
+      }
+    }
+    if (recheckBtn) {
+      recheckBtn.disabled = netState.loadingGeo;
+      recheckBtn.textContent = netState.loadingGeo ? 'Проверка…' : 'Перепроверить';
+    }
+    geoTime.textContent = netState.lastRefreshAt ? fmtClock(netState.lastRefreshAt) : '';
     if (netState.geo) {
       const place = [netState.geo.country, netState.geo.city].filter(Boolean).join(', ');
       geoPlace.textContent = place || 'Неизвестно';
@@ -738,6 +787,26 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
     refreshGeoAndPing();
   });
 
+  if (recheckBtn) {
+    recheckBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      refreshGeoAndPing();
+    });
+  }
+
+  if (homeInput) {
+    homeInput.addEventListener('change', () => {
+      const clean = homeInput.value.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+      const next = clean.length === 2 ? clean : getHomeCountry();
+      homeInput.value = next;
+      if (onHomeCountryChange) onHomeCountryChange(next);
+      renderUI();
+    });
+    homeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') homeInput.blur();
+    });
+  }
+
   reportBtn.addEventListener('click', async (e) => {
     e.stopPropagation();
     const lines = [
@@ -813,17 +882,27 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
 
   function startBgTimer() {
     if (bgTimer) clearInterval(bgTimer);
+    if (document.hidden) { bgTimer = 0; return; }
     bgTimer = setInterval(() => {
-      if (!isEnabled() || document.visibilityState === 'hidden') return;
+      if (!isEnabled() || document.hidden) return;
       refreshGeoAndPing();
     }, BG_REFRESH_MS);
   }
+
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (bgTimer) { clearInterval(bgTimer); bgTimer = 0; }
+    } else if (isEnabled() && initialized) {
+      startBgTimer();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   function sync() {
     renderUI();
     if (isEnabled() && !initialized) {
       initialized = true;
-      refreshGeoAndPing();
+      if (!document.hidden) refreshGeoAndPing();
       startBgTimer();
     }
   }
@@ -831,6 +910,7 @@ export function initNetBadge({ host, getSettings, onMetricChange, toast }) {
   function destroy() {
     if (bgTimer) clearInterval(bgTimer);
     clearTimeout(ipCopyTimer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     document.removeEventListener('pointerdown', onDocPointerDown);
     document.removeEventListener('keydown', onDocKeyDown);
   }

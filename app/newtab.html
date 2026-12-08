@@ -7,11 +7,9 @@
   <link rel="stylesheet" href="css/theme_tokens.css">
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/newtab.css">
-  <link rel="stylesheet" href="css/theme_gta6.css">
-  <link rel="stylesheet" href="css/theme_liquid.css">
-  <link rel="stylesheet" href="css/theme_nothing.css">
-  <link rel="stylesheet" href="css/widget-previews.css">
   <link rel="stylesheet" href="css/v6_upgrade.css">
+  <link rel="stylesheet" href="css/v7_workspaces.css">
+  <link rel="stylesheet" href="css/widgets_v7_pack.css">
 </head>
 <body data-grain="1">
   <div id="bgBackdrop" aria-hidden="true"></div>
@@ -38,27 +36,36 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
           </button>
           <button id="tidyBtn" class="bar-btn icon-only" title="Выровнять сетку · Bento (T)" aria-label="Выровнять сетку">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="5" rx="1.2"/><rect x="13" y="3" width="8" height="9" rx="1.2"/><rect x="3" y="10" width="8" height="11" rx="1.2"/><rect x="13" y="14" width="8" height="7" rx="1.2"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h14"/><path d="m17 15 3 3-3 3"/></svg>
           </button>
         </div>
         <button id="cmdkBtn" class="cmdk-trigger" title="Командная палитра (Ctrl+K)" aria-label="Командная палитра">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span class="cmdk-trigger-lbl">Команды</span>
           <span class="cmdk-kbd">Ctrl+K</span>
         </button>
+        <button id="helpBtn" class="bar-btn icon-only" title="Справка и команды (Ctrl+Shift+?)" aria-label="Справка и команды">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .7c0 1.7-2.5 2.2-2.5 3.6"/><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"/></svg>
+        </button>
         <button id="zenBtn" class="bar-btn icon-only" title="Режим фокуса (F)" aria-label="Режим фокуса">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5V6a2.5 2.5 0 0 1 2.5-2.5h2.5"/><path d="M15.5 3.5H18A2.5 2.5 0 0 1 20.5 6v2.5"/><path d="M20.5 15.5V18a2.5 2.5 0 0 1-2.5 2.5h-2.5"/><path d="M8.5 20.5H6A2.5 2.5 0 0 1 3.5 18v-2.5"/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
         </button>
         <button id="addWidgetBtn" class="bar-btn accent-btn" title="Добавить виджет (N)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span>Виджет</span>
         </button>
         <button id="editBtn" class="bar-btn" title="Режим редактирования (E)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
           <span class="edit-label">Сетка</span>
         </button>
+        <div class="dl-top-wrap" id="downloadsTopWrap">
+          <button id="downloadsBtn" class="bar-btn icon-only dl-top-btn" type="button" title="Загрузки" aria-label="Загрузки" aria-expanded="false" aria-haspopup="dialog">
+            <svg class="dl-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11.5"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          </button>
+          <div id="downloadsPopover" class="dl-popover" role="dialog" aria-label="Загрузки" hidden></div>
+        </div>
         <button id="settingsBtn" class="bar-btn icon-only" title="Настройки" aria-label="Настройки">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
       </div>
     </header>
@@ -71,7 +78,13 @@
   <aside id="gtaTimeDock" class="gta-time-dock" aria-label="Режим времени суток GTA VI" hidden></aside>
   <div id="netBadgeHost" class="net-badge-host" hidden></div>
   <div id="toastHost" aria-live="polite"></div>
+  <script src="js/hotkey_router.js"></script>
+  <script src="js/overlay_theme_kit.js"></script>
+  <script src="js/sfx_engine.js"></script>
   <script src="js/zen_launcher_overlay.js"></script>
+  <script src="js/clipboard_note_overlay.js"></script>
+  <script src="js/pin_screenshot_overlay.js"></script>
+  <script src="js/peek_pip_overlay.js"></script>
   <script type="module" src="js/newtab.js"></script>
 </body>
 </html>

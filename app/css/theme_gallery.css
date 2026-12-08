@@ -1,0 +1,495 @@
+/* =========================================================================
+   Home Desk — Shared Settings Modal, Theme Gallery & Style Studio
+   Loaded on demand when Settings opens.
+   ========================================================================= */
+
+.settings-modal {
+  width: min(748px, 94vw);
+  max-height: min(650px, 88vh);
+}
+.settings-split {
+  grid-template-columns: 208px 1fr;
+}
+.set-nav-btn:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+.page-tab:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+/* Theme Gallery — 2-column visual cards with live miniature UI wireframes */
+.theme-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  overflow: hidden;
+  text-align: left;
+  transition: border-color var(--anim), transform var(--anim), box-shadow var(--anim), background-color var(--anim);
+  box-shadow: var(--clay-hi), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.theme-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+/* Miniature Live Board Preview inside Theme Card */
+.tc-stage {
+  position: relative;
+  height: 92px;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tc-stage.stage-clay {
+  background: var(--tc-desk, #DFD3C5);
+}
+.tc-stage.stage-gta6 {
+  background: #141822;
+}
+.tc-stage-bg {
+  position: absolute;
+  inset: -6px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(2.5px) saturate(0.9) brightness(0.74);
+  z-index: 0;
+}
+.tc-stage-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 14, 20, 0.25) 0%, rgba(12, 14, 20, 0.62) 100%);
+  z-index: 1;
+}
+.tc-mini-bar,
+.tc-mini-grid {
+  position: relative;
+  z-index: 2;
+}
+.tc-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tc-mini-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Clay Studio · Warm Paper Mini Wireframe */
+.stage-clay .tc-mini-tabs {
+  background: var(--tc-panel, #E2DCD0);
+  padding: 2px;
+  border-radius: 3px;
+  border: 1px solid rgba(31, 27, 23, 0.14);
+}
+.stage-clay .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 2px;
+  background: transparent;
+}
+.stage-clay .tc-mini-tab.on {
+  width: 28px;
+  background: var(--tc-card, #FAF7F1);
+  box-shadow: 0 1px 0 rgba(31, 27, 23, 0.18);
+}
+.stage-clay .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--tc-accent, #C64123);
+}
+.stage-clay .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-clay .tc-mini-card {
+  border-radius: 3px;
+  background: var(--tc-card, #FAF7F1);
+  border: 1px solid rgba(31, 27, 23, 0.14);
+  box-shadow: 0 1px 2px rgba(31, 27, 23, 0.06);
+}
+.stage-clay .tc-mini-card.note {
+  background: var(--tc-note, #F3E9CB);
+}
+
+/* GTA VI Mini Wireframe */
+.stage-gta6 .tc-mini-tabs {
+  gap: 3px;
+}
+.stage-gta6 .tc-mini-tab {
+  width: 24px;
+  height: 9px;
+  border-radius: 1px;
+  transform: skewX(-11deg);
+  background: rgba(20, 22, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+}
+.stage-gta6 .tc-mini-tab.on {
+  width: 30px;
+  background: #F4F3F0;
+  border-color: #FFFFFF;
+  border-right: 3px solid var(--tc-accent, #FF3B82);
+}
+.stage-gta6 .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--tc-accent, #FF3B82);
+}
+.stage-gta6 .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-gta6 .tc-mini-card {
+  border-radius: 1.5px;
+  background: rgba(24, 26, 34, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 3px solid rgba(14, 16, 22, 0.94);
+}
+.stage-gta6 .tc-mini-card.hi {
+  background: rgba(242, 241, 238, 0.90);
+  border-color: #FFFFFF;
+  border-top: 2px solid var(--tc-accent, #FF3B82);
+}
+
+.tc-foot {
+  padding: 10px 12px 11px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tc-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.tc-desc {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+.tc-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: transparent;
+  transition: background-color var(--anim), border-color var(--anim), color var(--anim);
+}
+.tc-check svg { width: 12px; height: 12px; }
+.theme-card.active .tc-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Style / Variant Studio Box (Contextual sub-styles for selected theme) */
+.style-studio {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.style-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.style-studio-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.style-studio-live {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--style-cols, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+.style-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  text-align: left;
+  transition: border-color var(--anim), background-color var(--anim), transform var(--anim), box-shadow var(--anim);
+}
+.style-tile:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-elev);
+}
+.style-tile.active {
+  border-color: var(--accent);
+  background: var(--surface-elev);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.st-visual {
+  position: relative;
+  height: 38px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px;
+  background: var(--st-desk);
+}
+.st-visual.has-photo {
+  background-size: cover;
+  background-position: center;
+}
+.st-visual.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 14, 20, 0.18) 0%, rgba(12, 14, 20, 0.60) 100%);
+}
+.st-chip-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.st-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+.st-tone-ico {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(16, 18, 24, 0.62);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.st-tone-ico svg { width: 13px; height: 13px; }
+.st-accent-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--st-accent);
+  z-index: 2;
+}
+.st-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.st-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-tone {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.style-studio-desc {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.settings-split {
+  grid-template-columns: 218px 1fr;
+}
+
+@media (max-width: 640px) {
+  .theme-gallery {
+    grid-template-columns: 1fr;
+  }
+  .style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =========================================================================
+   PART 7: THEME CARD MINIATURE (Liquid Glass live preview in settings)
+   ========================================================================= */
+.tc-stage.stage-liquid {
+  background: var(--tc-desk, linear-gradient(150deg, #2A2D34 0%, #1F2228 46%, #14161A 100%));
+}
+.tc-stage.stage-liquid::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  background:
+    linear-gradient(38deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.03) 30%, transparent 46%),
+    linear-gradient(38deg, transparent 58%, rgba(255, 255, 255, 0.055) 72%, transparent 90%);
+  z-index: 0;
+}
+.tc-stage.stage-liquid .tc-mini-bar,
+.tc-stage.stage-liquid .tc-mini-grid {
+  position: relative;
+  z-index: 1;
+}
+.tc-stage.stage-liquid .tc-mini-tabs {
+  background: rgba(30, 32, 38, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 2px;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.tc-stage.stage-liquid .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 3px;
+  background: transparent;
+}
+.tc-stage.stage-liquid .tc-mini-tab.on {
+  width: 28px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.tc-stage.stage-liquid .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.tc-stage.stage-liquid .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-liquid .tc-mini-card {
+  border-radius: 9px;
+  background: rgba(46, 49, 58, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.tc-stage.stage-liquid .tc-mini-card.hi {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.30);
+}
+
+
+/* Theme gallery miniature preview for Studio Matte Nothing */
+.tc-stage.stage-nothing {
+  background-color: #0A0A0B;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.09) 1px, transparent 0);
+  background-size: 8px 8px;
+}
+.stage-nothing .tc-mini-tabs {
+  background: #111113;
+  padding: 2px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.stage-nothing .tc-mini-tab {
+  width: 22px;
+  height: 7px;
+  border-radius: 3px;
+  background: transparent;
+}
+.stage-nothing .tc-mini-tab.on {
+  width: 28px;
+  background: #1E1E22;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.stage-nothing .tc-mini-cta {
+  width: 20px;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--tc-accent, #D71921);
+}
+.stage-nothing .tc-mini-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.85fr;
+  gap: 5px;
+  flex: 1;
+}
+.stage-nothing .tc-mini-card {
+  border-radius: 5px;
+  background: #111113;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.stage-nothing .tc-mini-card.dot {
+  position: relative;
+}
+.stage-nothing .tc-mini-card.dot::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tc-accent, #D71921);
+}

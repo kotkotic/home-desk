@@ -8,6 +8,10 @@
     radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.048) 1px, transparent 0);
   background-size: 24px 24px;
 }
+[data-theme="nothing"][data-palette="nothing-day"] #bgBackdrop {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(17, 17, 19, 0.075) 1px, transparent 0);
+}
 
 body[data-bg="color"] #bgBackdrop,
 body[data-bg="image"] #bgBackdrop,
@@ -38,11 +42,29 @@ body[data-bg="media"] #bgBackdrop {
   opacity: 0 !important;
 }
 
+/* Subtle dot-matrix texture inside Nothing headers & pill groups */
+[data-theme="nothing"] .pill-group {
+  background-color: var(--surface);
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 0);
+  background-size: 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+[data-theme="nothing"] .page-tab {
+  border-radius: var(--radius-chip);
+}
+[data-theme="nothing"] .bar-btn,
+[data-theme="nothing"] .cmdk-trigger,
+[data-theme="nothing"] button.primary,
+[data-theme="nothing"] button.ghost {
+  border-radius: var(--radius-control);
+}
+
 /* Subtle dot accent indicator on active page tab */
 [data-theme="nothing"] .page-tab.active {
   background: var(--surface-elev);
   color: var(--ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--border-strong);
+  box-shadow: inset 0 1px 0 var(--card-highlight), 0 0 0 1px var(--border-strong);
 }
 
 [data-theme="nothing"] .page-tab.active::after {
@@ -52,7 +74,20 @@ body[data-bg="media"] #bgBackdrop {
   border-radius: 999px;
   background: var(--accent);
   display: inline-block;
-  margin-left: 2px;
+  margin-left: 3px;
+}
+
+/* Dot-matrix accent in card top header strip & slider tracks */
+[data-theme="nothing"] .card .card-head,
+[data-theme="nothing"] .card .title-row,
+[data-theme="nothing"] .v7w-head {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 0);
+  background-size: 9px 9px;
+  border-radius: 4px;
+}
+[data-theme="nothing"] .ui-slider-track {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 0);
+  background-size: 8px 8px;
 }
 
 /* Matte Note card in Nothing theme */
@@ -61,56 +96,3 @@ body[data-bg="media"] #bgBackdrop {
   border-color: var(--border-strong);
 }
 
-/* Theme gallery miniature preview for Studio Matte Nothing */
-.tc-stage.stage-nothing {
-  background-color: #0E0F12;
-  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.09) 1px, transparent 0);
-  background-size: 8px 8px;
-}
-.stage-nothing .tc-mini-tabs {
-  background: #16171B;
-  padding: 2px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-.stage-nothing .tc-mini-tab {
-  width: 22px;
-  height: 7px;
-  border-radius: 4px;
-  background: transparent;
-}
-.stage-nothing .tc-mini-tab.on {
-  width: 28px;
-  background: #23252C;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-}
-.stage-nothing .tc-mini-cta {
-  width: 20px;
-  height: 9px;
-  border-radius: 4px;
-  background: var(--tc-accent, #E02424);
-}
-.stage-nothing .tc-mini-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr 0.85fr;
-  gap: 5px;
-  flex: 1;
-}
-.stage-nothing .tc-mini-card {
-  border-radius: 6px;
-  background: #16171B;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-}
-.stage-nothing .tc-mini-card.dot {
-  position: relative;
-}
-.stage-nothing .tc-mini-card.dot::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--tc-accent, #E02424);
-}

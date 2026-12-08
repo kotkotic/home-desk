@@ -2,6 +2,7 @@
 Thumbs.db
 *.log
 node_modules/
+home_desk_v*.zip
 
 # source materials (not for repo)
 readme_home_desk.md

@@ -692,6 +692,15 @@ export function applyAdaptivePalette(rootEl, palette, opts = {}) {
   }
 }
 
+export function isInEveningWindow(startHour = 21, endHour = 7, now = new Date()) {
+  const start = Math.max(0, Math.min(23, Math.floor(Number(startHour ?? 21))));
+  const end = Math.max(0, Math.min(23, Math.floor(Number(endHour ?? 7))));
+  const h = now.getHours();
+  if (start === end) return true;
+  if (start > end) return h >= start || h < end;
+  return h >= start && h < end;
+}
+
 // ---------- Live Wallpaper DOM Controller ----------
 export function createWallpaperController({ layerEl, imgEl, videoEl, scrimEl, isSidePanel = false }) {
   let currentObjectUrl = '';
@@ -740,13 +749,17 @@ export function createWallpaperController({ layerEl, imgEl, videoEl, scrimEl, is
 
   const applyVisualFilters = (bgCfg = {}) => {
     if (!layerEl) return;
-    const dim = Math.max(0, Math.min(75, Number(bgCfg.dim ?? 18)));
+    const baseDim = Math.max(0, Math.min(75, Number(bgCfg.dim ?? 18)));
+    const eveningActive = Boolean(bgCfg.eveningDimEnabled) && isInEveningWindow(bgCfg.eveningDimStart, bgCfg.eveningDimEnd);
+    const extraDim = eveningActive ? Math.max(5, Math.min(55, Number(bgCfg.eveningDimExtra ?? 28))) : 0;
+    const dim = Math.min(82, baseDim + extraDim);
     const blur = Math.max(0, Math.min(24, Number(bgCfg.blur ?? 0)));
     const fit = bgCfg.fit === 'contain' ? 'contain' : 'cover';
     const scale = blur > 0 ? (1 + blur * 0.0045).toFixed(3) : '1';
     const playbackRate = Number(bgCfg.playbackRate) || 1;
     isVideoPausedByUser = bgCfg.videoPaused === true;
 
+    layerEl.dataset.eveningDim = eveningActive ? '1' : '0';
     layerEl.style.setProperty('--wp-blur', `${blur}px`);
     layerEl.style.setProperty('--wp-scale', scale);
     layerEl.style.setProperty('--wp-fit', fit);

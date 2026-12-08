@@ -902,7 +902,9 @@ export function attachColorPicker(card, item, ctx) {
         if (hueInp) hueInp.value = Math.round(hsv.h);
         if (alphaInp) alphaInp.value = 100;
         syncUi(true);
-        ctx.toast(`Выбран ${res.sRGBHex.toUpperCase()}`);
+        const fmts = formatAllColorStrings(hsv, 1);
+        navigator.clipboard?.writeText(fmts.HEX).catch(() => {});
+        ctx.toast(`Скопирован ${fmts.HEX} · ${fmts.RGB} · ${fmts.OKLCH}`);
       }
     } catch (_) { /* cancelled */ }
   });
@@ -1493,7 +1495,21 @@ export function attachHabits(card, item, ctx, expanded = false) {
     if (!h.days) h.days = {};
     ctx.pushUndo();
     const k = dot.dataset.day;
-    if (h.days[k]) delete h.days[k]; else h.days[k] = 1;
+    const prevStreak = habitStreak(h.days);
+    if (h.days[k]) {
+      delete h.days[k];
+      window.HDSfxEngine?.play('tick');
+    } else {
+      h.days[k] = 1;
+      window.HDSfxEngine?.play('pop');
+      const nextStreak = habitStreak(h.days);
+      if (nextStreak > prevStreak && (nextStreak === 7 || nextStreak === 14 || nextStreak === 30)) {
+        if (document.documentElement?.getAttribute('data-perf') !== 'lite') {
+          import('./delight_confetti.js').then((m) => m.launchConfetti({ originEl: card })).catch(() => {});
+        }
+        ctx.toast?.(`Серия ${nextStreak} дн. — «${h.name}»!`);
+      }
+    }
     ctx.saveOnly();
     rerender();
   }));
@@ -4758,10 +4774,15 @@ export function renderPhoto(item) {
     ? `<div class="photo-dots">${images.map((_, i) => `<button type="button" class="photo-dot${i === idx ? ' active' : ''}" data-i="${i}" aria-label="Кадр ${i + 1}"></button>`).join('')}</div>`
     : '';
 
+  const posX = Number.isFinite(Number(cur.posX)) ? Math.max(0, Math.min(100, Number(cur.posX))) : 50;
+  const posY = Number.isFinite(Number(cur.posY)) ? Math.max(0, Math.min(100, Number(cur.posY))) : 50;
+  const zoom = Number.isFinite(Number(cur.zoom)) ? Math.max(100, Math.min(300, Number(cur.zoom))) : 100;
+  const imgStyle = `object-position:${posX}% ${posY}%;transform-origin:${posX}% ${posY}%;transform:scale(${(zoom / 100).toFixed(3)})`;
+
   return `
     <div class="photo-wrap fit-${fit}">
       <input type="file" class="photo-file-inp" accept="image/*" multiple hidden>
-      <img class="photo-img" src="${esc(cur.src)}" alt="${esc(cur.caption || item.label || 'Фото')}" draggable="false">
+      <img class="photo-img" src="${esc(cur.src)}" alt="${esc(cur.caption || item.label || 'Фото')}" style="${imgStyle}" draggable="false">
       ${cur.caption ? `<div class="photo-caption">${esc(cur.caption)}</div>` : ''}
       ${multi ? `
         <button type="button" class="photo-nav photo-prev" title="Предыдущее фото" aria-label="Предыдущее фото">
@@ -4778,6 +4799,9 @@ export function renderPhoto(item) {
         <button type="button" class="photo-ctrl-btn photo-url-btn" title="Добавить по URL" aria-label="Добавить по URL">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         </button>
+        <button type="button" class="photo-ctrl-btn photo-frame-btn" title="Настроить кадр и масштаб" aria-label="Настроить кадр">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+        </button>
         <button type="button" class="photo-ctrl-btn photo-fit-btn" title="Режим: ${fit === 'cover' ? 'Заполнить (cover)' : 'Вместить (contain)'}" aria-label="Сменить заполнение">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${fit === 'cover' ? '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>' : '<rect x="5" y="5" width="14" height="14" rx="2"/>'}</svg>
         </button>
@@ -4788,6 +4812,13 @@ export function renderPhoto(item) {
         <button type="button" class="photo-ctrl-btn photo-del-btn danger" title="Удалить текущее фото" aria-label="Удалить текущее фото">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
         </button>
+      </div>
+      <div class="photo-frame-hint" hidden>Тяни фото · Колёсико: зум</div>
+      <div class="photo-frame-bar" hidden>
+        <input type="range" class="photo-zoom-range" min="100" max="300" step="5" value="${zoom}" aria-label="Масштаб фото">
+        <span class="photo-zoom-val">${zoom}%</span>
+        <button type="button" class="photo-frame-reset" title="Сбросить кадр">Сброс</button>
+        <button type="button" class="photo-frame-apply">Применить</button>
       </div>
       <div class="photo-inline-sheet" hidden></div>
     </div>`;
@@ -4801,6 +4832,64 @@ export function attachPhoto(card, item, ctx) {
   if (!wrap || !fileInp) return;
 
   let slideTimer = null;
+  let isFraming = false;
+  let draftPosX = 50;
+  let draftPosY = 50;
+  let draftZoom = 100;
+  let origFrame = null;
+
+  const imgEl = wrap.querySelector('.photo-img');
+  const frameBar = wrap.querySelector('.photo-frame-bar');
+  const frameHint = wrap.querySelector('.photo-frame-hint');
+  const zoomRange = wrap.querySelector('.photo-zoom-range');
+  const zoomValEl = wrap.querySelector('.photo-zoom-val');
+
+  const applyImgFrame = (x, y, z) => {
+    if (!imgEl) return;
+    imgEl.style.objectPosition = `${x}% ${y}%`;
+    imgEl.style.transformOrigin = `${x}% ${y}%`;
+    imgEl.style.transform = `scale(${(z / 100).toFixed(3)})`;
+    if (zoomRange) zoomRange.value = String(Math.round(z));
+    if (zoomValEl) zoomValEl.textContent = `${Math.round(z)}%`;
+  };
+
+  const setFramingMode = (active, commit = false) => {
+    const cur = item.images[item.activeIndex];
+    if (active) {
+      if (!cur || !imgEl) return;
+      origFrame = {
+        posX: Number.isFinite(Number(cur.posX)) ? Number(cur.posX) : 50,
+        posY: Number.isFinite(Number(cur.posY)) ? Number(cur.posY) : 50,
+        zoom: Number.isFinite(Number(cur.zoom)) ? Number(cur.zoom) : 100,
+      };
+      draftPosX = origFrame.posX;
+      draftPosY = origFrame.posY;
+      draftZoom = origFrame.zoom;
+      isFraming = true;
+      wrap.classList.add('is-framing');
+      if (frameBar) frameBar.hidden = false;
+      if (frameHint) frameHint.hidden = false;
+      applyImgFrame(draftPosX, draftPosY, draftZoom);
+      return;
+    }
+
+    if (!isFraming) return;
+    isFraming = false;
+    wrap.classList.remove('is-framing');
+    if (frameBar) frameBar.hidden = true;
+    if (frameHint) frameHint.hidden = true;
+    if (commit && cur) {
+      ctx.pushUndo();
+      cur.posX = Math.round(draftPosX * 10) / 10;
+      cur.posY = Math.round(draftPosY * 10) / 10;
+      cur.zoom = Math.round(draftZoom);
+      ctx.saveOnly();
+      ctx.toast('Кадр сохранён');
+    } else if (origFrame) {
+      applyImgFrame(origFrame.posX, origFrame.posY, origFrame.zoom);
+    }
+    origFrame = null;
+  };
 
   const openInlineSheet = ({ title, placeholder, value = '', onSubmit }) => {
     if (!sheet) return;
@@ -4904,6 +4993,80 @@ export function attachPhoto(card, item, ctx) {
     });
   });
 
+  card.querySelector('.photo-frame-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setFramingMode(!isFraming, false);
+  });
+
+  if (frameBar) {
+    frameBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    zoomRange?.addEventListener('input', () => {
+      draftZoom = Math.max(100, Math.min(300, Number(zoomRange.value) || 100));
+      applyImgFrame(draftPosX, draftPosY, draftZoom);
+    });
+    frameBar.querySelector('.photo-frame-reset')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      draftPosX = 50;
+      draftPosY = 50;
+      draftZoom = 100;
+      applyImgFrame(draftPosX, draftPosY, draftZoom);
+    });
+    frameBar.querySelector('.photo-frame-apply')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setFramingMode(false, true);
+    });
+  }
+
+  // Interactive pan & wheel zoom while framing
+  wrap.addEventListener('pointerdown', (e) => {
+    if (!isFraming || e.button !== 0) return;
+    if (e.target.closest('.photo-frame-bar, .photo-controls, .photo-inline-sheet')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const basePosX = draftPosX;
+    const basePosY = draftPosY;
+    const rect = wrap.getBoundingClientRect();
+    const sens = 100 / Math.max(80, Math.min(rect.width, rect.height));
+    wrap.classList.add('is-panning');
+    try { wrap.setPointerCapture(e.pointerId); } catch (_) {}
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      // Moving mouse right shifts focal point left (revealing left part), natural drag feel
+      draftPosX = Math.max(0, Math.min(100, basePosX - dx * sens));
+      draftPosY = Math.max(0, Math.min(100, basePosY - dy * sens));
+      applyImgFrame(draftPosX, draftPosY, draftZoom);
+    };
+    const onUp = () => {
+      wrap.classList.remove('is-panning');
+      wrap.removeEventListener('pointermove', onMove);
+      wrap.removeEventListener('pointerup', onUp);
+      wrap.removeEventListener('pointercancel', onUp);
+    };
+    wrap.addEventListener('pointermove', onMove);
+    wrap.addEventListener('pointerup', onUp);
+    wrap.addEventListener('pointercancel', onUp);
+  });
+
+  wrap.addEventListener('wheel', (e) => {
+    if (!isFraming) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = e.deltaY < 0 ? 10 : -10;
+    draftZoom = Math.max(100, Math.min(300, draftZoom + step));
+    applyImgFrame(draftPosX, draftPosY, draftZoom);
+  }, { passive: false });
+
+  const onFrameKey = (e) => {
+    if (!isFraming) return;
+    if (e.key === 'Escape') { e.stopPropagation(); setFramingMode(false, false); }
+    else if (e.key === 'Enter') { e.stopPropagation(); setFramingMode(false, true); }
+  };
+  document.addEventListener('keydown', onFrameKey);
+
   card.querySelector('.photo-fit-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     item.fit = item.fit === 'contain' ? 'cover' : 'contain';
@@ -4970,15 +5133,30 @@ export function attachPhoto(card, item, ctx) {
   });
 
   const sec = Number(item.intervalSec) || 0;
-  if (sec > 0 && item.images.length > 1) {
+  const clearSlideTimer = () => {
+    if (slideTimer) { clearInterval(slideTimer); slideTimer = null; }
+  };
+  const startSlideTimer = () => {
+    clearSlideTimer();
+    if (document.hidden || !card.isConnected || sec <= 0 || item.images.length <= 1) return;
     slideTimer = setInterval(() => {
-      if (document.visibilityState === 'hidden') return;
-      if (sheet && !sheet.hidden) return;
+      if (!card.isConnected) { clearSlideTimer(); return; }
+      if (document.hidden || isFraming || (sheet && !sheet.hidden)) return;
       stepSlide(1);
     }, sec * 1000);
+  };
+  const onSlideVisChange = () => {
+    if (document.hidden) clearSlideTimer();
+    else startSlideTimer();
+  };
+  if (sec > 0 && item.images.length > 1) {
+    document.addEventListener('visibilitychange', onSlideVisChange);
+    startSlideTimer();
   }
 
   card._cleanup = () => {
-    if (slideTimer) clearInterval(slideTimer);
+    clearSlideTimer();
+    document.removeEventListener('visibilitychange', onSlideVisChange);
+    document.removeEventListener('keydown', onFrameKey);
   };
 }

@@ -2103,7 +2103,7 @@ body:not(.is-sidepanel) #board .card:not(.expanded-card) .card-pin-badge {
 /* --- 3. Widget Content Text Scale (--user-text-scale, strictly inside widgets) --- */
 #board .card .title,
 #board .card .wg-head .title {
-  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 html[data-theme="gta6"] #board .card .title,
 html[data-theme="gta6"] #board .card .mk-title,
@@ -2206,20 +2206,20 @@ html[data-theme="liquid"] #board .card.clock .clk-time {
   font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-dow {
-  font-size: calc(10px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-cell {
-  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-sel-tag {
   font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-input,
 #board .card.calendar .cal-up-row {
-  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-up-cd {
-  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.calendar .cal-ev-time,
 #board .card.calendar .cal-empty {
@@ -2372,11 +2372,11 @@ html[data-theme="liquid"] #board .card.clock .clk-time {
 
 /* Todo */
 #board .card.todo .todo-row {
-  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.todo .todo-list .empty,
 #board .card.todo .todo-add {
-  font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 
 /* Kanban */
@@ -2409,7 +2409,7 @@ html[data-theme="liquid"] #board .card.clock .clk-time {
   font-size: calc(13px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.note .note-mini-editor {
-  font-size: calc(12.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  font-size: calc(13.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 #board .card.note .note-mini-editor h2 {
   font-size: calc(14px * var(--content-scale, 1) * var(--user-text-scale, 1));
@@ -2417,8 +2417,11 @@ html[data-theme="liquid"] #board .card.clock .clk-time {
 #board .card.note .note-mini-editor .note-inline-chk {
   font-size: calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
-#board .card.note .note-mini-add-chk {
-  font-size: calc(10.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+#board .card.note .note-mini-add-img,
+#board .card.note .note-mini-add-chk,
+#board .card.note .note-mini-head button,
+#board .card.note .note-mini-head select {
+  font-size: calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 
 /* Quote */
@@ -2552,6 +2555,10 @@ html[data-theme="liquid"] #board .card.pomodoro:not(.expanded-card) .pomo-time {
 }
 #board .card.pomodoro .pomo-overlay-toggle {
   font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+}
+#board .card.pomodoro .pomo-tpreset {
+  font-size: calc(11.5px * var(--content-scale, 1) * var(--user-text-scale, 1));
+  padding: calc(5px * var(--content-scale, 1)) calc(4px * var(--content-scale, 1));
 }
 
 /* Snippets */
@@ -3198,6 +3205,10 @@ body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-key {
     border-radius: 4px;
   }
 }
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-display,
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .card.calc:not(.expanded-card) .calc-key {
+  border-radius: 2px;
+}
 
 /* --- 4. CURRENCY CONVERTER: Zero-overlap 2x2 Micro & Expanded fill --- */
 body:not(.is-sidepanel) #board .card.converter:not(.expanded-card) .conv-wrap {
@@ -3401,6 +3412,10 @@ body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-ai-btn {
   border-radius: clamp(6px, 16cqh, 10px);
   font-size: min(calc(clamp(9.5px, min(2.3cqw, 16cqh), 11.5px) * var(--user-text-scale, 1)), 26cqh);
 }
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-field,
+html[data-theme="gta6"] body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-ai-btn {
+  border-radius: 2px;
+}
 body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-engine-host .ui-select {
   height: min(calc(clamp(24px, 44cqh, 48px) * var(--user-control-scale, 1)), 82cqh);
   font-size: min(calc(clamp(10.5px, min(3cqw, 20cqh), 13.5px) * var(--user-text-scale, 1)), 30cqh);
@@ -3413,7 +3428,7 @@ body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-engine-h
     padding: 0 7px;
   }
   body:not(.is-sidepanel) #board .card.search:not(.expanded-card) .search-input {
-    font-size: min(calc(11.5px * var(--user-text-scale, 1)), 30cqh);
+    font-size: min(calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)), 30cqh);
   }
 }
 @container card (max-width: 155px) {
@@ -3437,13 +3452,13 @@ body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-
     gap: 3px;
   }
   body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark .mf-lbl {
-    font-size: min(calc(var(--mf-lbl, 10.5px) * var(--user-text-scale, 1)), calc(10.5px * var(--user-text-scale, 1)));
+    font-size: min(calc(var(--mf-lbl, 11.5px) * var(--user-text-scale, 1)), calc(12px * var(--content-scale, 1) * var(--user-text-scale, 1)));
     letter-spacing: -0.01em;
   }
 }
 @container card (max-width: 340px) {
   body:not(.is-sidepanel) #board .card.minifolder:not(.expanded-card) .minifolder-marks .minifolder-mark .mf-lbl {
-    font-size: min(calc(var(--mf-lbl, 9.8px) * var(--user-text-scale, 1)), calc(9.8px * var(--user-text-scale, 1)));
+    font-size: min(calc(var(--mf-lbl, 10.5px) * var(--user-text-scale, 1)), calc(11px * var(--content-scale, 1) * var(--user-text-scale, 1)));
     letter-spacing: -0.015em;
   }
 }
@@ -3477,7 +3492,7 @@ body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note {
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
-  font-size: calc(clamp(11px, 2.5cqmin, 21px) * var(--user-text-scale, 1));
+  font-size: calc(clamp(13.5px, 3.8cqmin, 21px) * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 @container card (max-height: 75px) {
   body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .wg-head {
@@ -3486,7 +3501,7 @@ body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note {
 }
 @container card (min-width: 420px) and (min-height: 240px) {
   body:not(.is-sidepanel) #board .card.note:not(.expanded-card) .note-mini-editor h2 {
-    font-size: calc(clamp(15px, 3cqmin, 28px) * var(--user-text-scale, 1));
+    font-size: calc(clamp(16px, 4.6cqmin, 26px) * var(--content-scale, 1) * var(--user-text-scale, 1));
   }
 }
 
@@ -3495,10 +3510,10 @@ body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-list {
   min-width: 0;
 }
 body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-row {
-  font-size: calc(clamp(10.5px, 2.6cqmin, 18px) * var(--user-text-scale, 1));
+  font-size: calc(clamp(13px, 3.6cqmin, 19px) * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-add {
-  font-size: calc(clamp(10.5px, 2.4cqmin, 17px) * var(--user-text-scale, 1));
+  font-size: calc(clamp(12.5px, 3.4cqmin, 18px) * var(--content-scale, 1) * var(--user-text-scale, 1));
 }
 @container card (max-height: 112px), (max-width: 135px) {
   body:not(.is-sidepanel) #board .card.todo:not(.expanded-card) .todo-add {
@@ -3625,10 +3640,10 @@ body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-grid {
 }
 @container card (min-width: 460px) and (min-height: 260px) {
   body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-month {
-    font-size: calc(clamp(15px, 2.8cqmin, 28px) * var(--user-text-scale, 1));
+    font-size: calc(clamp(15px, 4.2cqmin, 26px) * var(--content-scale, 1) * var(--user-text-scale, 1));
   }
   body:not(.is-sidepanel) #board .card.calendar:not(.expanded-card) .cal-cell {
-    font-size: calc(clamp(12px, 2.2cqmin, 20px) * var(--user-text-scale, 1));
+    font-size: calc(clamp(13px, 3.6cqmin, 20px) * var(--content-scale, 1) * var(--user-text-scale, 1));
   }
 }
 
@@ -3647,7 +3662,7 @@ body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-list {
 @container card (min-width: 480px) and (min-height: 240px) {
   body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-name,
   body:not(.is-sidepanel) #board .card.habits:not(.expanded-card) .hb-title {
-    font-size: calc(clamp(12px, 2.2cqmin, 19px) * var(--user-text-scale, 1));
+    font-size: calc(clamp(13px, 3.5cqmin, 19px) * var(--content-scale, 1) * var(--user-text-scale, 1));
   }
 }
 
@@ -3951,4 +3966,81 @@ body:not(.is-sidepanel) #board .card.photo:not(.expanded-card) .photo-wrap {
 .hd-ctx-page-pill {
   font-size: calc(11px * var(--user-interface-scale, 1));
   padding: calc(4px * var(--user-interface-scale, 1)) calc(7px * var(--user-interface-scale, 1));
+}
+
+/* =========================================================================
+   GPU LITE MODE ([data-perf="lite"]) — iGPU / 2-4 GB RAM Optimization
+   Disables expensive backdrop-filter blurs, multi-layer shadows, grain,
+   hover lifts, and infinite decorative animations.
+   ========================================================================= */
+[data-perf="lite"] .card,
+[data-perf="lite"] #pagesBar,
+[data-perf="lite"] .pill-group,
+[data-perf="lite"] .bar-btn,
+[data-perf="lite"] .cmdk-trigger,
+[data-perf="lite"] .gta-time-dock,
+[data-perf="lite"] .net-badge,
+[data-perf="lite"] .net-popover,
+[data-perf="lite"] .dl-popover,
+[data-perf="lite"] .dialog-back,
+[data-perf="lite"] .settings-modal,
+[data-perf="lite"] .expand-modal,
+[data-perf="lite"] .cmdk-modal,
+[data-perf="lite"] .ctx-menu,
+[data-perf="lite"] .hd-ctx-menu,
+[data-perf="lite"] .wg-gallery,
+[data-perf="lite"] .wg-gal-panel,
+[data-perf="lite"] .live-sb-drawer,
+[data-perf="lite"] .live-sb-tab,
+[data-perf="lite"] .zen-stage,
+[data-perf="lite"] .amb-transport,
+[data-perf="lite"] .amb-ch,
+[data-perf="lite"] .sess-card,
+[data-perf="lite"] .conv-row,
+[data-perf="lite"] .sess-search-inp,
+[data-perf="lite"] .sess-fallback-banner,
+[data-perf="lite"] .photo-inline-sheet,
+[data-perf="lite"] .wc-ed-item {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-perf="lite"][data-theme="gta6"] .card,
+[data-perf="lite"][data-theme="liquid"] .card,
+[data-perf="lite"][data-theme="gta6"] .pill-group,
+[data-perf="lite"][data-theme="liquid"] .pill-group,
+[data-perf="lite"][data-theme="gta6"] .settings-modal,
+[data-perf="lite"][data-theme="liquid"] .settings-modal {
+  background: color-mix(in srgb, var(--surface) 94%, var(--desk)) !important;
+}
+
+[data-perf="lite"] .card,
+[data-perf="lite"] .card:hover,
+[data-perf="lite"] .pill-group,
+[data-perf="lite"] .bar-btn,
+[data-perf="lite"] .theme-card,
+[data-perf="lite"] .wg-gal-card {
+  box-shadow: none !important;
+  border: 1px solid var(--border-strong, var(--border)) !important;
+}
+
+[data-perf="lite"] .card {
+  transition-duration: 80ms !important;
+}
+
+[data-perf="lite"] .card:not(.expanded-card):hover,
+[data-perf="lite"] .bar-btn:hover,
+[data-perf="lite"] .theme-card:hover {
+  transform: none !important;
+}
+
+[data-perf="lite"] #bgGrain {
+  display: none !important;
+}
+
+[data-perf="lite"] #bgBackdrop,
+[data-perf="lite"] #bgBackdrop::before,
+[data-perf="lite"] #bgBackdrop::after {
+  animation: none !important;
+  filter: none !important;
 }

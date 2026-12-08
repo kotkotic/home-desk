@@ -1,26 +1,25 @@
-import { loadState, saveState } from './storage.js';
+import { loadState, saveState, flushSaveState } from './storage.js';
 import { ACCENT_SWATCHES, applyCustomAccent, normalizeCustomAccent } from './accent_oklch.js';
 import { SURFACE_ALPHA_LAYERS, SURFACE_ALPHA_MIN_PCT, SURFACE_ALPHA_MAX_PCT, defaultSurfaceAlpha, normalizeAlphaValue, normalizeSurfaceAlpha, hasAnySurfaceAlphaOverride, getNativeLayerAlphaPct, applySurfaceAlpha } from './surface_alpha.js';
 import { ICON_SCALE_MIN, ICON_SCALE_MAX, ICON_SCALE_STEP, ICON_SCALE_DEFAULT, normalizeIconScale, getEffectiveIconScale, formatIconScaleBadge, applyIconScale } from './icon_scale.js';
 import { TEXT_SCALE_MIN, TEXT_SCALE_MAX, TEXT_SCALE_STEP, TEXT_SCALE_DEFAULT, normalizeTextScale, getEffectiveTextScale, formatTextScaleBadge, applyTextScale } from './text_scale.js';
-import { UI_SCALE_STORAGE_KEY, MANUAL_SCALE_MIN, MANUAL_SCALE_MAX, MANUAL_SCALE_STEP, MANUAL_SCALE_DEFAULT, INTERFACE_SCALE_MIN, INTERFACE_SCALE_MAX, INTERFACE_SCALE_STEP, INTERFACE_SCALE_DEFAULT, normalizeManualScale, normalizeInterfaceScale, normalizeUiScalePrefs, computeAutoScale, computeEffectiveUiScale, getScaledGridMetrics, computeVisibleGridBounds, applyUiScale, applyInterfaceScale, formatGridScaleBadge, formatInterfaceScaleBadge, loadUiScalePrefs, saveUiScalePrefs } from './ui_scale.js';
-import { createCommandPalette } from './command_palette.js';
-import { createZenMode } from './zen_mode.js';
-import { createSmartContextMenu, openShortcutsModal } from './context_menu.js';
-import { computeAutoTidyLayout } from './auto_tidy.js';
+import { UI_SCALE_STORAGE_KEY, MANUAL_SCALE_MIN, MANUAL_SCALE_MAX, MANUAL_SCALE_STEP, MANUAL_SCALE_DEFAULT, INTERFACE_SCALE_MIN, INTERFACE_SCALE_MAX, INTERFACE_SCALE_STEP, INTERFACE_SCALE_DEFAULT, normalizeManualScale, normalizeInterfaceScale, normalizeUiScalePrefs, computeAutoScale, computeContentScale, computeAutoInterfaceScale, computeEffectiveUiScale, getScaledGridMetrics, computeVisibleGridBounds, applyUiScale, applyInterfaceScale, formatGridScaleBadge, formatInterfaceScaleBadge, loadUiScalePrefs, saveUiScalePrefs } from './ui_scale.js';
 import { computeDisplayLayout } from './responsive_grid.js';
 import {
-  SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, CLAY_PALETTES, resolveThemeConfig, getLauncherThemeOptions, isValidLauncherTheme,
-  EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES, defaultSettings,
+  SPAN, DENSITIES, DEFAULT_DENSITY, THEMES, THEME_DEFAULT_RADIUS, CLAY_PALETTES, resolveThemeConfig, getLauncherThemeOptions, isValidLauncherTheme,
+  EXPANDABLE_TYPES, WIDGETS, WIDGET_CATEGORIES, defaultSettings, DEFAULT_MODULES, normalizeExcludedDomain,
   createItem, createPage, createStarterItems, createTemplateItems, STARTER_TEMPLATES, normalizeState, quoteOfDay, sizeOf, fixItemSpan, getWidgetSizePresets, defOf, uid,
 } from './model.js';
 import {
   HOTKEY_ACTIONS, DEFAULT_HOTKEYS, isTypingTarget,
   comboFromKeyEvent, matchesCombo, formatCombo,
   findHotkeyConflict, hasCustomHotkeys, normalizeHotkeys,
+  GLOBAL_HOTKEY_ACTIONS, DEFAULT_GLOBAL_HOTKEYS,
+  findGlobalHotkeyConflict, hasCustomGlobalHotkeys, normalizeGlobalHotkeys,
 } from './hotkeys.js';
 import { SHORTCUT_CATEGORIES, SHORTCUT_PRESETS, AI_ENGINES } from './presets.js';
-import { widgetIcon, EXPAND_ICON, serviceIconSvg, resolveBrandId } from './icons.js';
+import { widgetIcon, EXPAND_ICON } from './icons.js';
+import { renderSiteFaviconHtml, wireFaviconImages, extractHost } from './favicon_loader.js';
 import { renderPomodoro, attachPomodoro, renderSnippets, attachSnippets } from './widgets_gridpeek.js';
 import {
   createGlassSelect, createGlassSwitch, createGlassSlider, createGlassColor, closeUiPopovers,
@@ -40,7 +39,16 @@ import {
 } from './widgets_extra.js';
 import { initNetBadge } from './net_widget.js';
 import { renderRss, attachRss } from './rss_widget.js';
-import { getWidgetPreviewMarkup } from './widgetPreviews.js';
+import { attachRichNoteMedia, serializeRichNoteHtml, gcNoteMediaForState } from './rich_notes_patch.js';
+import {
+  ensureDefaultFolderAndSeed, getVaultNote, saveVaultNote, listVault,
+  resolveVaultAssetUrl, NOTES_VAULT_REV_KEY,
+} from './notes_vault.js';
+import { createPageWorkspacesController, resolveEffectivePageSettings, decoratePageTab, triggerWorkspaceThemeTransition } from './page_workspaces.js';
+import { createBoardQuickKeys } from './board_quick_keys.js';
+import { renderV7Widget, attachV7Widget } from './widgets_v7_pack.js';
+import { attachSessionsDevicesAddon } from './sessions_devices_addon.js';
+import { initAutoSync } from './gist_sync.js';
 import {
   ACCEPTED_MEDIA_TYPES,
   MAX_RECOMMENDED_BYTES,
@@ -53,26 +61,113 @@ import {
   applyAdaptivePalette,
   clearAdaptivePalette,
   createWallpaperController,
+  isInEveningWindow,
 } from './wallpaper_engine.js';
-import {
-  getCurrentVersion,
-  parseRepoSlug,
-  formatReleaseSize,
-  formatRelativeCheckTime,
-  formatReleaseDate,
-  renderReleaseNotesHtml,
-  loadUpdaterData,
-  saveUpdaterData,
-  checkForUpdates,
-  openExtensionsPage,
-  triggerArchiveDownload,
-  pingNativeUpdater,
-  runNativeUpdate,
-  reloadExtension,
-} from './updater.js';
-import { isOnboardingDone, openWelcomeGuide } from './onboarding.js';
+
+const _loadedCss = new Map();
+function ensureStylesheet(href, id, beforeHref = '') {
+  if (_loadedCss.has(href)) return _loadedCss.get(href);
+  const existing = document.head.querySelector(`link[data-hd-css="${href}"]`) || (id ? document.getElementById(id) : null);
+  if (existing) {
+    existing.disabled = false;
+    const p = Promise.resolve(existing);
+    _loadedCss.set(href, p);
+    return p;
+  }
+  const p = new Promise((resolve) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.dataset.hdCss = href;
+    if (id) link.id = id;
+    link.addEventListener('load', () => resolve(link), { once: true });
+    link.addEventListener('error', () => resolve(link), { once: true });
+    const insertBeforeHref = beforeHref || (href.startsWith('css/theme_') && href !== 'css/theme_gallery.css' ? 'css/v6_upgrade.css' : '');
+    const anchor = insertBeforeHref ? document.head.querySelector(`link[href="${insertBeforeHref}"]`) : null;
+    if (anchor) document.head.insertBefore(link, anchor);
+    else document.head.appendChild(link);
+  });
+  _loadedCss.set(href, p);
+  return p;
+}
+
+const THEME_CSS_MAP = {
+  gta6: 'css/theme_gta6.css',
+  liquid: 'css/theme_liquid.css',
+  nothing: 'css/theme_nothing.css',
+};
+function syncThemeStylesheet(themeId) {
+  const activeHref = THEME_CSS_MAP[themeId] || '';
+  for (const [tid, href] of Object.entries(THEME_CSS_MAP)) {
+    const link = document.head.querySelector(`link[data-hd-css="${href}"]`);
+    if (tid === themeId) {
+      if (link) link.disabled = false;
+      else ensureStylesheet(href, `hd-css-theme-${tid}`);
+    } else if (link) {
+      link.disabled = true;
+    }
+  }
+  return activeHref ? ensureStylesheet(activeHref, `hd-css-theme-${themeId}`) : Promise.resolve();
+}
+
+let _ctxMenuMod = null;
+let _ctxMenuPromise = null;
+function loadContextMenuMod() {
+  if (_ctxMenuMod) return Promise.resolve(_ctxMenuMod);
+  if (!_ctxMenuPromise) {
+    _ctxMenuPromise = import('./context_menu.js').then((m) => { _ctxMenuMod = m; return m; });
+  }
+  return _ctxMenuPromise;
+}
+
+let _sketchpadMod = null;
+let _sketchpadPromise = null;
+function loadSketchpadMod() {
+  if (_sketchpadMod) return Promise.resolve(_sketchpadMod);
+  if (!_sketchpadPromise) {
+    _sketchpadPromise = Promise.all([
+      ensureStylesheet('css/widget_sketchpad.css', 'hd-css-widget-sketchpad'),
+      import('./widget_sketchpad.js'),
+    ]).then(([, m]) => { _sketchpadMod = m; return m; });
+  }
+  return _sketchpadPromise;
+}
+
+let _updaterMod = null;
+let _updaterPromise = null;
+function loadUpdaterMod() {
+  if (_updaterMod) return Promise.resolve(_updaterMod);
+  if (!_updaterPromise) {
+    _updaterPromise = import('./updater.js').then((m) => { _updaterMod = m; return m; });
+  }
+  return _updaterPromise;
+}
+
+let _widgetPreviewsMod = null;
+let _widgetPreviewsPromise = null;
+function loadWidgetPreviewsMod() {
+  if (_widgetPreviewsMod) return Promise.resolve(_widgetPreviewsMod);
+  if (!_widgetPreviewsPromise) {
+    _widgetPreviewsPromise = Promise.all([
+      ensureStylesheet('css/widget-previews.css', 'hd-css-widget-previews'),
+      import('./widgetPreviews.js'),
+    ]).then(([, m]) => { _widgetPreviewsMod = m; return m; });
+  }
+  return _widgetPreviewsPromise;
+}
 
 const app = document.documentElement;
+function isLowEndHardware() {
+  const mem = Number(navigator.deviceMemory || 0);
+  const cores = Number(navigator.hardwareConcurrency || 0);
+  return (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4);
+}
+function resolvePerfMode(settings) {
+  const mode = settings?.perfMode || 'auto';
+  if (mode === 'lite' || mode === 'full') return mode;
+  return isLowEndHardware() ? 'lite' : 'full';
+}
+app.setAttribute('data-perf', isLowEndHardware() ? 'lite' : 'full');
 const body = document.body;
 const pageTabs = document.getElementById('pageTabs');
 const board = document.getElementById('board');
@@ -83,14 +178,43 @@ const editBtn = document.getElementById('editBtn');
 const editTools = document.getElementById('editTools');
 const undoBtn = document.getElementById('undoBtn');
 const redoBtn = document.getElementById('redoBtn');
+const helpBtn = document.getElementById('helpBtn');
 const settingsBtn = document.getElementById('settingsBtn');
 const addPageBtn = document.getElementById('addPage');
 const gtaTimeDock = document.getElementById('gtaTimeDock');
 const netBadgeHost = document.getElementById('netBadgeHost');
+const downloadsTopWrap = document.getElementById('downloadsTopWrap');
+const downloadsBtn = document.getElementById('downloadsBtn');
+const downloadsPopover = document.getElementById('downloadsPopover');
 const openFullTabBtn = document.getElementById('openFullTabBtn');
 const toastHost = document.getElementById('toastHost');
 let netBadgeCtrl = null;
+let downloadsCtrl = null;
 const isSidePanel = body.classList.contains('is-sidepanel');
+const _hdUrlParams = new URLSearchParams(window.location.search);
+const isExpandHostMode = !isSidePanel && _hdUrlParams.get('hd_expand') === '1';
+const isExpandStandalone = isExpandHostMode && _hdUrlParams.get('standalone') === '1';
+if (isExpandHostMode) {
+  document.documentElement.classList.add('is-expand-host');
+  body.classList.add('is-expand-host');
+  if (isExpandStandalone) {
+    document.documentElement.classList.add('is-expand-standalone');
+    body.classList.add('is-expand-standalone');
+  }
+}
+function notifyExpandHostClose() {
+  if (!isExpandHostMode) return;
+  try { flushSave(); } catch (_) {}
+  if (isExpandStandalone) {
+    try { window.close(); } catch (_) {}
+    return;
+  }
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'HD_WIDGET_EXPAND_CLOSE' }, '*');
+    }
+  } catch (_) {}
+}
 const wallpaperCtrl = createWallpaperController({
   layerEl: document.getElementById('customBgLayer'),
   imgEl: document.getElementById('customBgImg'),
@@ -125,35 +249,40 @@ function syncUpdateBadge(info) {
 
 function launchWelcomeGuide() {
   if (isSidePanel) return;
-  openWelcomeGuide({
-    getCurrentAppearance: () => {
-      const cfg = resolveThemeConfig(state?.settings || {});
-      return {
-        themeId: cfg.themeId,
-        styleId: cfg.styleId,
-        accent: state?.settings?.customAccent || '',
-      };
-    },
-    onPickTheme: (themeId, styleId) => {
-      if (!state?.settings) return;
-      state.settings.theme = themeId;
-      if (!state.settings.themeStyles || typeof state.settings.themeStyles !== 'object') {
-        state.settings.themeStyles = {};
-      }
-      state.settings.themeStyles[themeId] = styleId;
-      if (themeId === 'clay') state.settings.palette = styleId;
-      applyTheme();
-      render();
-      saveOnly();
-    },
-    onPickAccent: (color) => {
-      if (!state?.settings) return;
-      state.settings.customAccent = normalizeCustomAccent(color);
-      applyTheme();
-      saveOnly();
-    },
-    toast,
-  });
+  Promise.all([
+    ensureStylesheet('css/widget-previews.css', 'hd-css-widget-previews'),
+    import('./onboarding.js'),
+  ]).then(([, mod]) => {
+    mod.openWelcomeGuide({
+      getCurrentAppearance: () => {
+        const cfg = resolveThemeConfig(state?.settings || {});
+        return {
+          themeId: cfg.themeId,
+          styleId: cfg.styleId,
+          accent: state?.settings?.customAccent || '',
+        };
+      },
+      onPickTheme: (themeId, styleId) => {
+        if (!state?.settings) return;
+        state.settings.theme = themeId;
+        if (!state.settings.themeStyles || typeof state.settings.themeStyles !== 'object') {
+          state.settings.themeStyles = {};
+        }
+        state.settings.themeStyles[themeId] = styleId;
+        if (themeId === 'clay') state.settings.palette = styleId;
+        applyTheme();
+        render();
+        saveOnly();
+      },
+      onPickAccent: (color) => {
+        if (!state?.settings) return;
+        state.settings.customAccent = normalizeCustomAccent(color);
+        applyTheme();
+        saveOnly();
+      },
+      toast,
+    });
+  }).catch(() => {});
 }
 
 const undoStack = [];
@@ -162,6 +291,8 @@ const redoStack = [];
 let uiScalePrefs = { auto: true, manualScale: MANUAL_SCALE_DEFAULT, interfaceScale: INTERFACE_SCALE_DEFAULT };
 let currentAutoScale = 1;
 let currentUiScale = 1;
+let currentContentScale = 1;
+let currentAutoInterfaceScale = 1;
 let lastAutoMeasureW = 0;
 let lastAutoMeasureH = 0;
 
@@ -186,13 +317,14 @@ function updateUiScale({ forceAuto = false } = {}) {
   if (isSidePanel) {
     currentAutoScale = 1;
     currentUiScale = 1;
-    applyInterfaceScale(app, 1);
-    const metrics = applyUiScale(app, 1);
+    currentContentScale = 1;
+    currentAutoInterfaceScale = 1;
+    applyInterfaceScale(app, 1, 1);
+    const metrics = applyUiScale(app, 1, { contentScale: 1 });
     app.style.setProperty('--cell', `${metrics.cell}px`);
     app.style.setProperty('--gap', `${metrics.gap}px`);
     return metrics;
   }
-  applyInterfaceScale(app, uiScalePrefs.interfaceScale);
   const { width, height } = computeBoardWorkspaceSize();
   // Hysteresis on height prevents ResizeObserver ping-pong when --topbar-scale tweaks bar height by a few px
   if (
@@ -202,15 +334,22 @@ function updateUiScale({ forceAuto = false } = {}) {
     || Math.abs(height - lastAutoMeasureH) >= 14
   ) {
     currentAutoScale = computeAutoScale(width, height);
+    currentAutoInterfaceScale = uiScalePrefs.auto ? computeAutoInterfaceScale(width, height) : 1;
     lastAutoMeasureW = width;
     lastAutoMeasureH = height;
   }
+  applyInterfaceScale(app, uiScalePrefs.interfaceScale, uiScalePrefs.auto ? currentAutoInterfaceScale : 1);
   currentUiScale = computeEffectiveUiScale({
     autoScale: currentAutoScale,
     isAuto: uiScalePrefs.auto,
     manualScale: uiScalePrefs.manualScale,
   });
-  const metrics = applyUiScale(app, currentUiScale);
+  const baseContentScale = uiScalePrefs.auto
+    ? computeContentScale(currentUiScale, width, height)
+    : computeContentScale(currentUiScale);
+  const manualGridDelta = uiScalePrefs.auto ? (uiScalePrefs.manualScale - 1) * 0.5 : 0;
+  currentContentScale = Math.min(1.65, Math.max(0.85, Math.round(baseContentScale * (1 + manualGridDelta) * 100) / 100));
+  const metrics = applyUiScale(app, currentUiScale, { contentScale: currentContentScale });
   app.style.setProperty('--cell', `${metrics.cell}px`);
   app.style.setProperty('--gap', `${metrics.gap}px`);
   return metrics;
@@ -269,6 +408,19 @@ function getHotkeyLabel(actionId) {
   return combo ? formatCombo(combo) : '';
 }
 
+function getGlobalHotkeysMap() {
+  if (!state?.settings) return DEFAULT_GLOBAL_HOTKEYS;
+  if (!state.settings.globalHotkeys || typeof state.settings.globalHotkeys !== 'object') {
+    state.settings.globalHotkeys = normalizeGlobalHotkeys(null);
+  }
+  return state.settings.globalHotkeys;
+}
+
+function getGlobalHotkeyLabel(actionId) {
+  const combo = getGlobalHotkeysMap()[actionId];
+  return combo ? formatCombo(combo) : '';
+}
+
 function syncHotkeyTooltips() {
   const enabled = state?.settings?.hotkeysEnabled !== false;
   const hint = (id) => {
@@ -294,13 +446,41 @@ function syncHotkeyTooltips() {
   }
 }
 
+function triggerGlobalActionFromBoard(action) {
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    chrome.runtime.sendMessage({ type: 'HD_ROUTE_ACTION', action }, (res) => {
+      if (chrome.runtime.lastError || (res && res.ok === false && res.reason)) {
+        if (action === 'launcher') cmdkCtrl.open();
+        else if (action === 'note') openNotesStudioById('');
+        else toast('Откройте любую веб-страницу, чтобы попробовать этот оверлей здесь');
+      }
+    });
+  } else if (action === 'note') {
+    openNotesStudioById('');
+  } else if (action === 'launcher') {
+    cmdkCtrl.open();
+  }
+}
+
 function openShortcutsHelpModal() {
-  openShortcutsModal({
-    hotkeysEnabled: state?.settings?.hotkeysEnabled !== false,
-    chromeShortcut: cachedChromeLauncherShortcut,
-    getLabel: (id) => getHotkeyLabel(id),
-    openSettings: () => openSettings('pane-hotkeys'),
-  });
+  loadContextMenuMod().then((m) => {
+    m.openShortcutsModal({
+      hotkeysEnabled: state?.settings?.hotkeysEnabled !== false,
+      chromeShortcut: cachedChromeLauncherShortcut,
+      getLabel: (id) => getHotkeyLabel(id),
+      getGlobalLabel: (id) => getGlobalHotkeyLabel(id),
+      openSettings: () => openSettings('pane-hotkeys'),
+      openModules: () => openSettings('pane-modules'),
+      tryActions: {
+        launcher: () => triggerGlobalActionFromBoard('launcher'),
+        clipboard: () => triggerGlobalActionFromBoard('clipboard'),
+        note: () => openNotesStudioById(''),
+        cmdk: () => cmdkCtrl.open(),
+        focus: () => { if (!isSidePanel) zenCtrl.toggle(); },
+        addWidget: () => openWidgetPicker(),
+      },
+    });
+  }).catch(() => {});
 }
 
 if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
@@ -377,15 +557,32 @@ function stateForSave() {
 
 let saveTimer = 0;
 let lastSavedJson = '';
-function persistStateNow() {
+function syncModulesCfgToStorage() {
+  if (!state?.settings) return;
+  const payload = {
+    hotkeysEnabled: state.settings.hotkeysEnabled !== false,
+    modules: { ...DEFAULT_MODULES, ...(state.settings.modules || {}) },
+    globalHotkeys: normalizeGlobalHotkeys(state.settings.globalHotkeys),
+    excludedDomains: Array.isArray(state.settings.excludedDomains) ? state.settings.excludedDomains : [],
+    perfMode: resolvePerfMode(state.settings),
+  };
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.set({ 'hd:v7:modules_cfg': payload }).catch(() => {});
+    }
+  } catch (_) {}
+}
+function persistStateNow(immediate = true) {
   if (!state) return Promise.resolve();
+  syncModulesCfgToStorage();
   const payload = stateForSave();
   lastSavedJson = JSON.stringify(payload);
-  return saveState(payload);
+  return saveState(payload, { immediate });
 }
 function flushSave() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
-  if (state) persistStateNow();
+  if (state) persistStateNow(true);
+  else void flushSaveState();
 }
 function saveOnly() {
   if (!state) return;
@@ -444,8 +641,12 @@ const THEME_BG_LABELS = {
 };
 
 // ---------- Clay Studio theme & background ----------
+function getEffectiveSettings() {
+  return resolveEffectivePageSettings(state?.settings || {}, activePage).settings;
+}
+
 function applyAccent(customAccent) {
-  const cfg = resolveThemeConfig(state?.settings || {});
+  const cfg = resolveThemeConfig(getEffectiveSettings());
   const isDark = isCurrentThemeDark(cfg);
   return applyCustomAccent(app, customAccent, { isDark });
 }
@@ -513,14 +714,19 @@ function withInstantThemeSwitch(fn) {
 }
 
 function applyTheme() {
-  const s = state.settings || {};
-  const cfg = resolveThemeConfig(s);
-  s.palette = cfg.palette;
+  const eff = resolveEffectivePageSettings(state.settings || {}, activePage);
+  const s = eff.settings;
+  const cfg = eff.cfg;
+  if (!eff.hasOverride && state.settings) state.settings.palette = cfg.palette;
+  app.toggleAttribute('data-page-theme-override', eff.hasOverride);
   app.setAttribute('data-theme', cfg.themeId);
+  syncThemeStylesheet(cfg.themeId);
   app.setAttribute('data-palette', cfg.palette);
+  const perf = resolvePerfMode(s);
+  app.setAttribute('data-perf', perf);
   app.setAttribute('data-relief', s.relief === 'flat' ? 'flat' : 'tactile');
   app.setAttribute('data-press', s.press === false ? '0' : '1');
-  body.setAttribute('data-grain', cfg.themeId === 'clay' && s.grain !== false ? '1' : '0');
+  body.setAttribute('data-grain', perf !== 'lite' && cfg.themeId === 'clay' && s.grain !== false ? '1' : '0');
   body.removeAttribute('data-board-width');
   document.title = THEME_TITLES[cfg.themeId] || THEME_TITLES.clay;
 
@@ -531,8 +737,22 @@ function applyTheme() {
     const blurPx = Number.isFinite(Number(s.gtaBlur)) ? Math.max(0, Math.min(18, Number(s.gtaBlur))) : 7;
     app.style.setProperty('--gta-blur', `${blurPx}px`);
   } else {
-    app.style.setProperty('--radius-card', `${Math.max(10, Math.min(28, Number(s.radius) || 20))}px`);
+    if (s.radius !== null && s.radius !== undefined && Number.isFinite(Number(s.radius))) {
+      app.style.setProperty('--radius-card', `${Math.max(2, Math.min(28, Number(s.radius)))}px`);
+    } else {
+      app.style.removeProperty('--radius-card');
+    }
     app.style.removeProperty('--gta-blur');
+  }
+
+  const bgCfg = s.background && typeof s.background === 'object' ? s.background : {};
+  const eveningOn = Boolean(bgCfg.eveningDimEnabled) && isInEveningWindow(bgCfg.eveningDimStart, bgCfg.eveningDimEnd);
+  body.setAttribute('data-evening-dim', eveningOn ? '1' : '0');
+  if (eveningOn) {
+    const extraAlpha = Math.max(0.05, Math.min(0.55, (Number(bgCfg.eveningDimExtra ?? 28)) / 100));
+    body.style.setProperty('--evening-dim-alpha', extraAlpha.toFixed(2));
+  } else {
+    body.style.removeProperty('--evening-dim-alpha');
   }
 
   syncAdaptivePaletteForBackground();
@@ -544,11 +764,17 @@ function applyTheme() {
   renderGtaTimeDock();
 
   if (gtaAutoTimer) { clearInterval(gtaAutoTimer); gtaAutoTimer = null; }
-  if (cfg.themeId === 'gta6' && cfg.styleId === 'auto') {
+  if (cfg.styleId === 'auto' || bgCfg.eveningDimEnabled) {
     gtaAutoTimer = setInterval(() => {
-      const nextCfg = resolveThemeConfig(state?.settings || {});
-      if (app.getAttribute('data-palette') !== nextCfg.palette) {
+      if (document.hidden) return;
+      const curSet = getEffectiveSettings();
+      const nextCfg = resolveThemeConfig(curSet);
+      const curBg = curSet.background || {};
+      const nextEv = Boolean(curBg.eveningDimEnabled) && isInEveningWindow(curBg.eveningDimStart, curBg.eveningDimEnd);
+      const prevEv = body.getAttribute('data-evening-dim') === '1';
+      if (app.getAttribute('data-palette') !== nextCfg.palette || nextEv !== prevEv) {
         applyTheme();
+        wallpaperCtrl.applyVisualFilters(curBg);
       }
     }, 60000);
   }
@@ -556,12 +782,17 @@ function applyTheme() {
 
 function isCurrentThemeDark(cfg) {
   if (!cfg) return false;
-  if (cfg.themeId === 'gta6' || cfg.themeId === 'liquid' || cfg.themeId === 'nothing') return true;
-  return cfg.palette === 'espresso' || cfg.effectiveStyle?.tone === 'dark';
+  if (cfg.effectiveStyle?.tone === 'dark' || cfg.effectiveStyle?.tone === 'dusk') return true;
+  if (cfg.effectiveStyle?.tone === 'light' || cfg.effectiveStyle?.tone === 'day') {
+    return cfg.themeId === 'liquid';
+  }
+  if (cfg.themeId === 'liquid' || cfg.themeId === 'gta6') return true;
+  if (cfg.themeId === 'nothing') return cfg.palette !== 'nothing-day';
+  return cfg.palette === 'espresso';
 }
 
 function syncAdaptivePaletteForBackground() {
-  const s = state?.settings || {};
+  const s = getEffectiveSettings();
   const b = s.background && typeof s.background === 'object' ? s.background : { type: 'theme' };
   const cfg = resolveThemeConfig(s);
   const hasMedia = b.type === 'media' && Boolean(b.mediaId || String(b.value || '').trim());
@@ -590,7 +821,7 @@ function syncAdaptivePaletteForBackground() {
 let bgApplySeq = 0;
 
 function applyBackground() {
-  const s = state.settings || {};
+  const s = getEffectiveSettings();
   const b = s.background && typeof s.background === 'object' ? s.background : { type: 'theme', value: '' };
   const seq = ++bgApplySeq;
 
@@ -977,6 +1208,7 @@ function render() {
   activePage = state.pages.find((p) => p.id === state.activePageId) || state.pages[0];
   if (!activePage) return;
   state.activePageId = activePage.id;
+  if (typeof boardQuickKeys !== 'undefined' && boardQuickKeys?.isFiltering()) boardQuickKeys.clearFilter();
   closeUiPopovers();
   resetDrag();
   applyTheme();
@@ -1020,10 +1252,14 @@ function renderPages() {
     btn.draggable = state.pages.length > 1;
     btn.title = idx < 9 ? `${page.name} (${idx + 1})` : page.name;
     btn.innerHTML = `<span class="page-icon">${esc(page.icon || '🏠')}</span><span class="page-name">${esc(page.name)}</span>${idx < 9 ? `<span class="page-idx">${idx + 1}</span>` : ''}`;
+    decoratePageTab(btn, page, state.settings);
     btn.addEventListener('click', () => {
       if (page.id !== state.activePageId) {
+        window.HDSfxEngine?.play('tick');
+        triggerWorkspaceThemeTransition(app);
         state.activePageId = page.id;
         commit();
+        workspacesCtrl?.onPageActivated(page.id);
       } else {
         boardWrap?.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -1089,27 +1325,30 @@ function renderBoard() {
   if (!activePage.items.length) {
     const empty = document.createElement('div');
     empty.className = 'empty-board';
-    const quickPills = STARTER_TEMPLATES.filter((t) => t.id !== 'home').map((t) =>
-      `<button type="button" class="empty-preset-pill" data-tpl="${t.id}" title="${esc(t.desc)}">${esc(t.short)}</button>`
+    const primaryTpl = STARTER_TEMPLATES.find((t) => t.id === 'daily') || STARTER_TEMPLATES[0];
+    const quickPills = STARTER_TEMPLATES.filter((t) => t.id !== primaryTpl.id).map((t) =>
+      `<button type="button" class="empty-preset-pill" data-tpl="${t.id}" title="${esc(t.desc)}"><span class="empty-pill-ico">${esc(t.icon || '◈')}</span><span>${esc(t.short)}</span></button>`
     ).join('');
     empty.innerHTML = `
       <div class="empty-card">
-        <div class="empty-glyph">${esc(activePage.icon || '🏠')}</div>
+        <div class="empty-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
+        </div>
         <h2>Пустая страница</h2>
-        <p>Добавь виджеты вручную или разверни готовый стартовый набор</p>
+        <p>Добавь виджеты вручную или разверни готовый стартовый сетап</p>
         <div class="empty-actions">
           <button type="button" class="primary" data-act="add">+ Добавить виджет</button>
-          <button type="button" class="ghost" data-act="starter">Главный стол</button>
+          <button type="button" class="ghost" data-act="starter">${esc(primaryTpl.icon || '🏠')} ${esc(primaryTpl.name)}</button>
         </div>
         <div class="empty-presets">
-          <span class="empty-presets-lbl">Или выбери набор:</span>
+          <span class="empty-presets-lbl">Или выбери другой сетап:</span>
           <div class="empty-presets-row">${quickPills}</div>
         </div>
       </div>`;
     empty.querySelector('[data-act="add"]').onclick = () => openWidgetPicker();
     empty.querySelector('[data-act="starter"]').onclick = () => {
       pushUndo();
-      activePage.items = centerItemsOnGrid(createTemplateItems('home', gridCols), gridCols);
+      activePage.items = centerItemsOnGrid(createTemplateItems(primaryTpl.id, gridCols), gridCols);
       stampPageSourceCols(activePage, gridCols);
       commit();
     };
@@ -1177,6 +1416,7 @@ function renderBoard() {
     }
     board.appendChild(card);
   }
+  if (typeof boardQuickKeys !== 'undefined') boardQuickKeys?.refresh();
 }
 
 const PIN_BADGE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
@@ -1207,7 +1447,7 @@ function injectExpandBtn(card, item) {
   expBtn.innerHTML = EXPAND_ICON;
   expBtn.addEventListener('click', (e) => { e.stopPropagation(); openExpandModal(item); });
 
-  const hdr = card.querySelector('.rss-head-actions, .yp-head-actions, .mood-nav-right, .mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
+  const hdr = card.querySelector('.rss-head-actions, .yp-head-actions, .mood-nav-right, .v7w-head-actions, .mk-head, .hb-title-row, .br-head, .cal-head, .wg-head, .kb-head');
   if (hdr) {
     hdr.appendChild(expBtn);
   } else {
@@ -1231,7 +1471,7 @@ function renderCardContent(item, expanded = false) {
   if (item.type === 'note') {
     ensureNoteInlineHtml(item);
     if (!expanded) {
-      return `<div class="wg-head">${titleOf(item)}<button type="button" class="note-mini-add-chk" title="Вставить пункт чеклиста">+ Пункт</button></div>
+      return `<div class="wg-head">${titleOf(item)}<select class="hd-note-sel" title="Выбрать заметку из базы"></select><button type="button" class="note-mini-add-chk" title="Вставить пункт чеклиста">+ Пункт</button></div>
         <div class="note-mini-editor" contenteditable="true" spellcheck="true" data-placeholder="Запиши мысль…"></div>`;
     }
     const chkIco = '<svg class="note-tb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m9 12 2 2 4-4"/></svg>';
@@ -1266,7 +1506,7 @@ function renderCardContent(item, expanded = false) {
     const color = safeColor(item.color, '#60a5fa');
     const href = safeUrl(item.url);
     return `<a class="shortcut" href="${esc(href || '#')}" target="_blank" rel="noopener" style="--sc:${esc(color)}">
-      <span class="fav">${serviceIconSvg(item)}</span><span class="lbl">${esc(item.label || 'Ярлык')}</span></a>`;
+      <span class="fav">${renderShortcutIcon(item)}</span><span class="lbl">${esc(item.label || 'Ярлык')}</span></a>`;
   }
   if (item.type === 'clock') {
     const now = new Date();
@@ -1317,6 +1557,13 @@ function renderCardContent(item, expanded = false) {
   if (item.type === 'converter') return renderConverter(item);
   if (item.type === 'photo') return renderPhoto(item);
   if (item.type === 'rss') return renderRss(item, expanded);
+  if (item.type === 'sketchpad') {
+    return _sketchpadMod
+      ? _sketchpadMod.renderSketchpad(item, expanded)
+      : '<div class="sketchpad-loading" style="display:grid;place-items:center;height:100%;font-size:12px;opacity:.6;">Загрузка холста…</div>';
+  }
+  const v7Html = renderV7Widget(item, expanded);
+  if (v7Html !== null) return v7Html;
   return titleOf(item);
 }
 
@@ -2038,6 +2285,15 @@ function noteToMarkdown(editorEl) {
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (node.classList.contains('hd-note-img')) {
+      const id = node.dataset.mediaId || '';
+      lines.push(`![image](hd-media://${id})`);
+      return;
+    }
+    if (node.classList.contains('hd-note-img-grid')) {
+      node.querySelectorAll('.hd-note-img').forEach(walk);
+      return;
+    }
     if (node.classList.contains('note-inline-chk')) {
       const done = node.dataset.done === '1' || node.classList.contains('is-done');
       const txt = (node.querySelector('.note-ichk-txt')?.textContent || '').trim();
@@ -2390,21 +2646,23 @@ function extractDomain(rawUrl) {
 }
 
 function faviconUrlFor(rawUrl) {
-  const host = extractDomain(rawUrl);
+  const host = extractHost(rawUrl);
   if (!host) return '';
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`;
 }
 
-const BOOKMARK_GLOBE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
-
-function bookmarkFallbackHtml(b) {
-  if (b?.iconId || resolveBrandId(b)) return serviceIconSvg(b);
-  const raw = String(b?.label || extractDomain(b?.url) || '').trim();
-  const match = raw.match(/[\p{L}\p{N}]/u);
-  if (match) {
-    return `<span class="mf-fallback-letter" aria-hidden="true">${esc(match[0].toUpperCase())}</span>`;
+function renderShortcutIcon(item) {
+  const customGlyph = sliceGraphemes(item?.icon, 2);
+  if (item?.iconMode === 'custom' && customGlyph) {
+    return `<span class="mf-glyph" aria-hidden="true">${esc(customGlyph)}</span>`;
   }
-  return BOOKMARK_GLOBE_SVG;
+  if (item?.url || item?.domain || item?.faviconDomain) {
+    return renderSiteFaviconHtml(item, { eager: true });
+  }
+  if (customGlyph) {
+    return `<span class="mf-glyph" aria-hidden="true">${esc(customGlyph)}</span>`;
+  }
+  return renderSiteFaviconHtml(item, { eager: true });
 }
 
 function renderBookmarkIcon(b) {
@@ -2412,40 +2670,17 @@ function renderBookmarkIcon(b) {
   if (b?.iconMode === 'custom' && customGlyph) {
     return `<span class="mf-glyph" aria-hidden="true">${esc(customGlyph)}</span>`;
   }
-  if (b?.iconMode === 'auto') {
-    const fav = faviconUrlFor(b.url);
-    if (fav) {
-      return `<img class="mf-fav-img" src="${esc(fav)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="mf-fav-fallback" hidden>${bookmarkFallbackHtml(b)}</span>`;
-    }
-    return `<span class="mf-fav-fallback">${bookmarkFallbackHtml(b)}</span>`;
+  if (b?.url || b?.domain || b?.faviconDomain) {
+    return renderSiteFaviconHtml(b, { eager: true });
   }
-  // Catalog presets with built-in monochrome SVG brand icons
-  if (b?.iconId || resolveBrandId(b)) return serviceIconSvg(b);
-  // Legacy custom glyph
   if (customGlyph) {
     return `<span class="mf-glyph" aria-hidden="true">${esc(customGlyph)}</span>`;
   }
-  // Any other site without explicit iconMode: auto-load favicon with clean theme fallback
-  const fav = faviconUrlFor(b?.url);
-  if (fav) {
-    return `<img class="mf-fav-img" src="${esc(fav)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="mf-fav-fallback" hidden>${bookmarkFallbackHtml(b)}</span>`;
-  }
-  return `<span class="mf-fav-fallback">${bookmarkFallbackHtml(b)}</span>`;
+  return renderSiteFaviconHtml(b, { eager: true });
 }
 
 function wireFaviconFallbacks(root) {
-  root.querySelectorAll('.mf-fav-img').forEach((img) => {
-    const showFallback = () => {
-      img.hidden = true;
-      const fb = img.nextElementSibling;
-      if (fb && fb.classList.contains('mf-fav-fallback')) fb.hidden = false;
-    };
-    img.addEventListener('error', showFallback, { once: true });
-    img.addEventListener('load', () => {
-      if (img.naturalWidth <= 1 || img.naturalHeight <= 1) showFallback();
-    }, { once: true });
-    if (img.complete && (img.naturalWidth <= 1 || img.naturalHeight <= 1)) showFallback();
-  });
+  wireFaviconImages(root);
 }
 
 function minifolderContent(item) {
@@ -2985,10 +3220,31 @@ function attachWidgets(card, item, expanded = false) {
   if (item.type === 'pomodoro') { attachPomodoro(card, item, widgetCtx, expanded); return; }
   if (item.type === 'snippets') { attachSnippets(card, item, widgetCtx, expanded); return; }
   if (item.type === 'ambient') { attachAmbient(card, item, widgetCtx, expanded); return; }
-  if (item.type === 'sessions') { attachSessions(card, item, widgetCtx, expanded); return; }
+  if (item.type === 'sessions') {
+    attachSessions(card, item, widgetCtx, expanded);
+    attachSessionsDevicesAddon(card, item, widgetCtx, expanded);
+    return;
+  }
   if (item.type === 'converter') { attachConverter(card, item, widgetCtx); return; }
   if (item.type === 'photo') { attachPhoto(card, item, widgetCtx); return; }
   if (item.type === 'rss') { attachRss(card, item, widgetCtx, expanded); return; }
+  if (item.type === 'sketchpad') {
+    if (_sketchpadMod) {
+      _sketchpadMod.attachSketchpad(card, item, widgetCtx, expanded);
+    } else {
+      loadSketchpadMod().then((mod) => {
+        if (!card.isConnected) return;
+        const bodyEl = card.querySelector('.card-body');
+        if (bodyEl) {
+          bodyEl.innerHTML = mod.renderSketchpad(item, expanded);
+          mod.attachSketchpad(card, item, widgetCtx, expanded);
+          if (!expanded && EXPANDABLE_TYPES.has(item.type)) injectExpandBtn(card, item);
+        }
+      }).catch(() => {});
+    }
+    return;
+  }
+  if (attachV7Widget(card, item, widgetCtx, expanded)) return;
 
   if (item.type === 'note') {
     ensureNoteInlineHtml(item);
@@ -3028,16 +3284,101 @@ function attachWidgets(card, item, expanded = false) {
     };
 
     const syncNote = () => {
-      // Normalize empty editor so CSS :empty placeholder displays cleanly
-      if (!editor.querySelector('.note-inline-chk') && (editor.innerText || '').trim() === '') {
+      if (!editor.querySelector('.note-inline-chk, .hd-note-img') && (editor.innerText || '').trim() === '') {
         editor.innerHTML = '';
       }
-      item.html = editor.innerHTML;
+      item.html = serializeRichNoteHtml(editor);
       item.text = noteToMarkdown(editor);
       updateCounts();
       if (savedLbl) savedLbl.textContent = 'Сохранено';
       saveOnly();
+      if (item.vaultNoteId) {
+        saveVaultNote({
+          id: item.vaultNoteId,
+          title: item.label || 'Заметка',
+          html: item.html,
+          markdown: item.text,
+          setActive: false,
+        }).catch(() => {});
+      }
     };
+    attachRichNoteMedia({ card, editor, item, expanded, onSync: () => syncNote(), toast });
+
+    if (!expanded) {
+      const selEl = card.querySelector('.hd-note-sel');
+      const hydrateVaultImages = async () => {
+        const els = Array.from(editor.querySelectorAll('figure.hd-note-img, figure[data-media-id], figure[data-hd-media-id], img[data-hd-media-id], img[data-media-id]'));
+        for (const el of els) {
+          const fig = el.tagName === 'FIGURE' ? el : el.closest('figure');
+          const img = el.tagName === 'IMG' ? el : (el.querySelector('img') || (() => {
+            const i = document.createElement('img');
+            el.prepend(i);
+            return i;
+          })());
+          const mid = img?.dataset?.hdMediaId || img?.dataset?.mediaId || fig?.dataset?.hdMediaId || fig?.dataset?.mediaId;
+          if (!mid) continue;
+          const curSrc = img.getAttribute('src') || '';
+          if (img.dataset.hydrated === mid && (curSrc.startsWith('blob:') || curSrc.startsWith('data:'))) continue;
+          const url = await resolveVaultAssetUrl(mid);
+          if (url && editor.isConnected) {
+            img.src = url;
+            img.dataset.hydrated = mid;
+            img.dataset.hdMediaId = mid;
+            img.dataset.mediaId = mid;
+            if (fig) {
+              fig.dataset.hdMediaId = mid;
+              fig.dataset.mediaId = mid;
+              fig.classList.remove('is-loading');
+            }
+          }
+        }
+      };
+      const syncFromVault = async () => {
+        try {
+          const v = await listVault();
+          if (!editor.isConnected) return;
+          if (!item.vaultNoteId && v.notes.length) item.vaultNoteId = v.notes[0].id;
+          if (selEl) {
+            selEl.innerHTML = v.notes.map((n) => `<option value="${esc(n.id)}"${n.id === item.vaultNoteId ? ' selected' : ''}>${esc(n.title || 'Заметка')}</option>`).join('');
+          }
+          const matched = v.notes.find((n) => n.id === item.vaultNoteId);
+          if (matched && document.activeElement !== editor && !editor.contains(document.activeElement)) {
+            if ((matched.html || '') !== item.html) {
+              item.html = matched.html || '';
+              item.text = matched.markdown || '';
+              editor.innerHTML = item.html;
+              updateCounts();
+              await hydrateVaultImages();
+            }
+          }
+        } catch (_) {}
+      };
+      selEl?.addEventListener('change', async () => {
+        item.vaultNoteId = selEl.value;
+        const n = await getVaultNote(item.vaultNoteId);
+        if (n && editor.isConnected) {
+          item.label = n.title || item.label;
+          item.html = n.html || '';
+          item.text = n.markdown || '';
+          editor.innerHTML = item.html;
+          updateCounts();
+          await hydrateVaultImages();
+          saveOnly();
+        }
+      });
+      syncFromVault();
+      const onVaultChange = (changes, area) => {
+        if (area === 'local' && changes[NOTES_VAULT_REV_KEY] && editor.isConnected) syncFromVault();
+      };
+      if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+        chrome.storage.onChanged.addListener(onVaultChange);
+        const prevCl = card._cleanup;
+        card._cleanup = () => {
+          try { chrome.storage.onChanged.removeListener(onVaultChange); } catch (_) {}
+          if (typeof prevCl === 'function') prevCl();
+        };
+      }
+    }
 
     const insertCheckAtCaret = () => {
       const row = createInlineCheckRow('', false);
@@ -3170,6 +3511,7 @@ function attachWidgets(card, item, expanded = false) {
   }
 
   if (item.type === 'shortcut') {
+    wireFaviconImages(card);
     const link = card.querySelector('.shortcut');
     if (link) link.addEventListener('click', (e) => {
       if (editing) { e.preventDefault(); return; }
@@ -3177,7 +3519,16 @@ function attachWidgets(card, item, expanded = false) {
         e.preventDefault();
         openShortcutPresets((preset) => {
           pushUndo();
-          Object.assign(item, { label: preset.label, url: preset.url, icon: preset.icon, iconId: preset.id, color: preset.color });
+          Object.assign(item, {
+            label: preset.label,
+            url: preset.url,
+            icon: '',
+            iconMode: 'auto',
+            faviconDomain: preset.faviconDomain || '',
+            darkIcon: Boolean(preset.darkIcon),
+            color: preset.color,
+          });
+          delete item.iconId;
           commit();
         });
       }
@@ -3214,10 +3565,22 @@ function attachWidgets(card, item, expanded = false) {
       e.stopPropagation();
       const row = btn.closest('.todo-row');
       if (!row) return;
+      const idx = +row.dataset.i;
+      if (!item.todos[idx]) return;
+      const wasAllDone = item.todos.length > 0 && item.todos.every((x) => x.done);
+      const nextDone = !item.todos[idx].done;
       pushUndo();
-      item.todos[+row.dataset.i].done = !item.todos[+row.dataset.i].done;
+      item.todos[idx].done = nextDone;
+      window.HDSfxEngine?.play(nextDone ? 'pop' : 'tick');
       saveOnly();
       rerenderCard(item);
+      if (nextDone && !wasAllDone && item.todos.length > 0 && item.todos.every((x) => x.done)) {
+        const freshCard = board?.querySelector(`.card[data-id="${item.id}"]`) || card;
+        if (app.getAttribute('data-perf') !== 'lite') {
+          import('./delight_confetti.js').then((m) => m.launchConfetti({ originEl: freshCard })).catch(() => {});
+        }
+        toast('Все задачи выполнены!');
+      }
     }));
     card.querySelectorAll('.todo-row > span').forEach((sp) => sp.addEventListener('dblclick', (e) => {
       e.stopPropagation();
@@ -3787,11 +4150,12 @@ function attachWidgets(card, item, expanded = false) {
             gap = best.gap;
             forceScroll = best.scroll;
           }
+          const textS = Math.max(uiS, currentContentScale || 1);
           const cellWFinal = (iw - gap * (cols - 1)) / cols;
           const baseIcoUnscaled = ico / Math.max(0.5, uiS);
-          const lblByIco = baseIcoUnscaled >= 46 ? 12 : (baseIcoUnscaled >= 36 ? 11 : 10);
-          const lblByWidth = cellWFinal < 66 * uiS ? 9.5 : (cellWFinal < 76 * uiS ? 10 : (cellWFinal < 86 * uiS ? 10.5 : 11.5));
-          lbl = Math.round(Math.min(lblByIco, lblByWidth) * uiS * 10) / 10;
+          const lblByIco = baseIcoUnscaled >= 46 ? 12.5 : (baseIcoUnscaled >= 36 ? 11.5 : 10.5);
+          const lblByWidth = cellWFinal < 66 * uiS ? 9.5 : (cellWFinal < 76 * uiS ? 10.5 : (cellWFinal < 86 * uiS ? 11 : 12));
+          lbl = Math.round(Math.min(lblByIco, lblByWidth) * textS * 10) / 10;
           // Give tiles full room for labels up to column width
           idealTileW = hideLabels ? (ico + Math.round(14 * uiS)) : Math.max(ico + Math.round(38 * uiS), Math.round(86 * uiS));
 
@@ -4512,10 +4876,14 @@ function closeDialog(immediate = false) {
   if (!immediate && !reduceMotion && el.classList.contains('wg-gallery-back')) {
     el.classList.remove('open');
     el.classList.add('closing');
-    setTimeout(() => el.remove(), 170);
+    setTimeout(() => {
+      el.remove();
+      if (isExpandHostMode && !expandEl && !document.querySelector('.dialog-back')) notifyExpandHostClose();
+    }, 170);
     return true;
   }
   el.remove();
+  if (isExpandHostMode && !expandEl && !document.querySelector('.dialog-back')) notifyExpandHostClose();
   return true;
 }
 
@@ -4625,7 +4993,7 @@ function openShortcutPresets(onPick) {
     <div class="mp-controls">
       <div class="mp-search-wrap">
         <svg class="mp-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="mp-search" placeholder="Поиск: YouTube, GitHub, Reddit, Pinterest…">
+        <input type="text" class="mp-search" placeholder="Поиск среди ${SHORTCUT_PRESETS.length} сайтов: YouTube, GitHub, DeepSeek, Ozon…">
       </div>
       <div class="mp-cats">${SHORTCUT_CATEGORIES.map((c, i) => `<button type="button" class="mp-cat${i === 0 ? ' active' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}</div>
     </div>
@@ -4641,9 +5009,10 @@ function openShortcutPresets(onPick) {
     const q = search.value.trim().toLowerCase();
     const list = SHORTCUT_PRESETS.filter((p) => (curCat === 'all' || p.cat === curCat) && (!q || p.label.toLowerCase().includes(q) || p.domain.toLowerCase().includes(q)));
     grid.innerHTML = list.map((p) => `<button type="button" class="preset-tile" data-pid="${p.id}" style="--sc:${p.color}">
-      <span class="preset-ico">${serviceIconSvg(p)}</span>
+      <span class="preset-ico">${renderSiteFaviconHtml(p, { eager: false })}</span>
       <span class="preset-info"><b>${esc(p.label)}</b><small>${esc(p.domain)}</small></span>
     </button>`).join('') || '<div class="mp-empty">Ничего не найдено</div>';
+    wireFaviconImages(grid);
   };
   draw();
   grid.addEventListener('click', (e) => {
@@ -4684,7 +5053,7 @@ function openWidgetPicker(targetCell = null) {
       <div class="wg-gal-brand">
         <div class="wg-gal-brand-text">
           <h2>Галерея виджетов</h2>
-          <p>Клик по карточке добавит виджет на сетку</p>
+          <p>Клик добавит виджет на сетку</p>
         </div>
         <button type="button" class="wg-gal-close-mob" aria-label="Закрыть галерею" title="Закрыть (Esc)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -4807,7 +5176,7 @@ function openWidgetPicker(targetCell = null) {
         <button type="button" class="wg-gal-card" data-type="${esc(w.type)}">
           <div class="wg-gal-preview">
             <div class="widget-preview-stage" data-widget-id="${esc(w.type)}">
-              ${getWidgetPreviewMarkup(w.type)}
+              ${_widgetPreviewsMod ? _widgetPreviewsMod.getWidgetPreviewMarkup(w.type) : ''}
             </div>
           </div>
           <div class="wg-gal-meta">
@@ -4828,7 +5197,16 @@ function openWidgetPicker(targetCell = null) {
     }).join('');
   };
 
-  draw();
+  if (_widgetPreviewsMod) {
+    draw();
+  } else {
+    grid.innerHTML = '<div style="padding:24px;text-align:center;opacity:.65;font-size:13px;">Загрузка превью…</div>';
+    loadWidgetPreviewsMod().then(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    }).catch(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    });
+  }
 
   const resetFilters = () => {
     search.value = '';
@@ -4840,7 +5218,16 @@ function openWidgetPicker(targetCell = null) {
       b.classList.toggle('active', active);
       b.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (_widgetPreviewsMod) {
     draw();
+  } else {
+    grid.innerHTML = '<div style="padding:24px;text-align:center;opacity:.65;font-size:13px;">Загрузка превью…</div>';
+    loadWidgetPreviewsMod().then(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    }).catch(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    });
+  }
   };
 
   grid.addEventListener('click', (e) => {
@@ -4866,12 +5253,30 @@ function openWidgetPicker(targetCell = null) {
       x.classList.toggle('active', active);
       x.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (_widgetPreviewsMod) {
     draw();
+  } else {
+    grid.innerHTML = '<div style="padding:24px;text-align:center;opacity:.65;font-size:13px;">Загрузка превью…</div>';
+    loadWidgetPreviewsMod().then(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    }).catch(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    });
+  }
   }));
 
   fsCb.addEventListener('change', () => {
     onlyFullscreen = fsCb.checked;
+    if (_widgetPreviewsMod) {
     draw();
+  } else {
+    grid.innerHTML = '<div style="padding:24px;text-align:center;opacity:.65;font-size:13px;">Загрузка превью…</div>';
+    loadWidgetPreviewsMod().then(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    }).catch(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    });
+  }
   });
 
   search.addEventListener('input', draw);
@@ -4879,7 +5284,16 @@ function openWidgetPicker(targetCell = null) {
   search.addEventListener('blur', syncSearchChrome);
   clearBtn.addEventListener('click', () => {
     search.value = '';
+    if (_widgetPreviewsMod) {
     draw();
+  } else {
+    grid.innerHTML = '<div style="padding:24px;text-align:center;opacity:.65;font-size:13px;">Загрузка превью…</div>';
+    loadWidgetPreviewsMod().then(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    }).catch(() => {
+      if (dialogEl === back && grid.isConnected) draw();
+    });
+  }
     search.focus();
   });
 
@@ -5103,9 +5517,7 @@ function openBookmarkModal(item, editIndex = -1) {
   let url = existing?.url || '';
   let color = safeColor(existing?.color, '#60a5fa');
   const existingGlyph = sliceGraphemes(existing?.icon, 2);
-  const initialIsCustom = existing
-    ? (existing.iconMode === 'custom' || (existing.iconMode !== 'auto' && !existing.iconId && !resolveBrandId(existing) && Boolean(existingGlyph)))
-    : false;
+  const initialIsCustom = Boolean(existing && existing.iconMode === 'custom' && existingGlyph);
   let iconMode = initialIsCustom ? 'custom' : 'auto';
   let customGlyph = initialIsCustom ? existingGlyph : '';
 
@@ -5391,7 +5803,7 @@ function itemFields(item) {
   return [{ key: 'label', label: 'Заголовок', type: 'text' }];
 }
 
-function closeExpandModal() {
+function closeExpandModal(opts = {}) {
   if (!expandEl) return;
   expandEl.querySelectorAll('.card').forEach((c) => {
     if (typeof c._cleanup === 'function') {
@@ -5404,11 +5816,54 @@ function closeExpandModal() {
   expandedItemId = null;
   render();
   saveOnly();
+  if (isExpandHostMode && !opts.keepHost) notifyExpandHostClose();
 }
 
-function openExpandModal(item) {
+function openNotesStudioById(noteId = '') {
+  import('./notes_studio.js').then((mod) => {
+    const prevChildCount = document.body.children.length;
+    mod.openNotesStudio({
+      noteId,
+      toast,
+      onSaved: (savedNote) => {
+        for (const p of state?.pages || []) {
+          for (const it of p.items || []) {
+            if (it.type === 'note' && it.vaultNoteId === savedNote.id) {
+              it.label = savedNote.title || it.label;
+              it.html = savedNote.html || '';
+              it.text = savedNote.markdown || '';
+              rerenderCard(it);
+            }
+          }
+        }
+        saveOnly();
+      },
+    });
+    if (isExpandHostMode) {
+      const studioEl = document.body.children[prevChildCount] || document.body.lastElementChild;
+      if (studioEl) {
+        const mo = new MutationObserver(() => {
+          if (!studioEl.isConnected) {
+            mo.disconnect();
+            notifyExpandHostClose();
+          }
+        });
+        mo.observe(document.body, { childList: true });
+      }
+    }
+  }).catch(() => {
+    toast('Не удалось открыть Notes Studio');
+    if (isExpandHostMode) notifyExpandHostClose();
+  });
+}
+
+function openExpandModalInline(item) {
   if (!item || !EXPANDABLE_TYPES.has(item.type)) return;
-  closeExpandModal();
+  if (item.type === 'note') {
+    openNotesStudioById(item.vaultNoteId || '');
+    return;
+  }
+  closeExpandModal({ keepHost: true });
   closeMenu();
   closeSettings();
 
@@ -5532,9 +5987,9 @@ function openExpandModal(item) {
     });
   }
 
-  head.querySelector('.expand-close-btn').onclick = closeExpandModal;
+  head.querySelector('.expand-close-btn').onclick = () => closeExpandModal();
   head.querySelector('.expand-edit-btn').onclick = () => {
-    closeExpandModal();
+    closeExpandModal({ keepHost: true });
     openItemEditor(item);
   };
   back.addEventListener('pointerdown', (e) => { if (e.target === back) closeExpandModal(); });
@@ -5543,6 +5998,24 @@ function openExpandModal(item) {
   expandedItemId = item.id;
   modal.tabIndex = -1;
   requestAnimationFrame(() => { back.classList.add('show'); modal.focus({ preventScroll: true }); });
+}
+
+function openExpandModal(item) {
+  if (!item || !EXPANDABLE_TYPES.has(item.type)) return;
+  if (isSidePanel && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'HD_SIDEPANEL_EXPAND_WIDGET', pageId: activePage?.id || '', itemId: item.id },
+        (res) => {
+          if (chrome.runtime?.lastError || !res || !res.ok) {
+            openExpandModalInline(item);
+          }
+        }
+      );
+      return;
+    } catch (_) {}
+  }
+  openExpandModalInline(item);
 }
 
 function openItemEditor(item) {
@@ -5585,6 +6058,12 @@ function openItemEditor(item) {
   openDialog(`Настройка: ${def.name}`, fields, values, (out) => {
     pushUndo();
     Object.assign(item, out);
+    if (item.type === 'shortcut') {
+      const glyph = sliceGraphemes(out.icon, 2);
+      item.icon = glyph;
+      item.iconMode = glyph ? 'custom' : 'auto';
+      delete item.iconId;
+    }
     if (item.type === 'clock' && Array.isArray(draftWorldClocks)) {
       item.worldClocks = draftWorldClocks.slice(0, 6);
     }
@@ -5958,8 +6437,11 @@ function openItemEditor(item) {
 }
 
 // ---------- Premium Glass Settings Drawer (100% custom controls) ----------
+let gistSyncCtrl = null;
 function closeSettings() {
   closeUiPopovers();
+  gistSyncCtrl?.destroy();
+  gistSyncCtrl = null;
   if (!settingsEl) return;
   settingsEl._cleanupHotkeyRecorder?.();
   settingsEl.remove();
@@ -5969,14 +6451,16 @@ function closeSettings() {
 
 function openSettings(initialPane = 'pane-appearance') {
   closeSettings(); closeMenu(); closeExpandModal();
+  ensureStylesheet('css/theme_gallery.css', 'hd-css-theme-gallery');
   const PANE_ALIAS = {
     'pane-palette': 'pane-appearance',
     'pane-surface': 'pane-appearance',
+    'pane-gist': 'pane-sync',
     'pane-backup': 'pane-system',
     'pane-updates': 'pane-system',
   };
   initialPane = PANE_ALIAS[initialPane] || initialPane;
-  if (!['pane-appearance', 'pane-modules', 'pane-hotkeys', 'pane-system'].includes(initialPane)) {
+  if (!['pane-appearance', 'pane-modules', 'pane-hotkeys', 'pane-sync', 'pane-system'].includes(initialPane)) {
     initialPane = 'pane-appearance';
   }
   const s = state.settings;
@@ -6040,7 +6524,7 @@ function openSettings(initialPane = 'pane-appearance') {
       </button>
       <button type="button" class="theme-card${curTheme === 'gta6' ? ' active' : ''}" data-theme-id="gta6">
         <div class="tc-stage stage-gta6" style="--tc-accent:${gtaEffStyle.accent}">
-          <div class="tc-stage-bg" style="background-image:url('${esc(gtaEffStyle.bgImage || 'assets/gta6/bg_day.jpg')}')"></div>
+          <div class="tc-stage-bg" style="background-image:url('${esc(gtaEffStyle.bgImage || 'assets/gta6/bg_day.webp')}')"></div>
           <div class="tc-stage-scrim"></div>
           <div class="tc-mini-bar">
             <div class="tc-mini-tabs"><span class="tc-mini-tab on"></span><span class="tc-mini-tab"></span></div>
@@ -6106,8 +6590,8 @@ function openSettings(initialPane = 'pane-appearance') {
     const cur = resolveThemeConfig(s);
     const styles = cur.theme.styles;
     if (!styles || styles.length <= 1) return '';
-    const cols = styles.length === 4 ? 4 : 3;
-    const liveBadge = cur.themeId === 'gta6' && cur.styleId === 'auto'
+    const cols = styles.length === 4 ? 4 : (styles.length <= 2 ? 2 : 3);
+    const liveBadge = cur.styleId === 'auto'
       ? `<span class="style-studio-live">Сейчас: ${esc(cur.effectiveStyle.label)}</span>`
       : `<span class="style-studio-live">${esc(cur.selectedStyle.toneLabel || cur.selectedStyle.label)}</span>`;
 
@@ -6169,11 +6653,15 @@ function openSettings(initialPane = 'pane-appearance') {
         </button>
         <button type="button" class="set-nav-btn${initialPane === 'pane-modules' ? ' active' : ''}" data-pane="pane-modules">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span>Поиск и сеть</span>
+          <span>Модули и исключения</span>
         </button>
         <button type="button" class="set-nav-btn${initialPane === 'pane-hotkeys' ? ' active' : ''}" data-pane="pane-hotkeys">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M8 14.5h8"/></svg>
           <span>Клавиши</span>
+        </button>
+        <button type="button" class="set-nav-btn${initialPane === 'pane-sync' ? ' active' : ''}" data-pane="pane-sync">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+          <span>Синхронизация</span>
         </button>
         <button type="button" class="set-nav-btn${initialPane === 'pane-system' ? ' active' : ''}" data-pane="pane-system">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
@@ -6203,9 +6691,20 @@ function openSettings(initialPane = 'pane-appearance') {
           <div class="set-section">Обои и материалы</div>
           <div class="host-wallpaper-studio"></div>
           <div class="host-theme-surface-opts"></div>
+          <div class="set-section">Звук и микро-анимации</div>
+          <div class="host-sfx-studio"></div>
+          <div class="set-section">Производительность (GPU)</div>
+          <div class="settings-row">
+            <span>Режим производительности</span>
+            <div class="host-perf-mode"></div>
+          </div>
         </div>
 
         <div class="set-pane${initialPane === 'pane-modules' ? ' active' : ''}" id="pane-modules">
+          <div class="set-section">Активные модули и оверлеи</div>
+          <div class="host-modules-toggles"></div>
+          <div class="set-section">Чёрный список доменов (отключение всех оверлеев и хоткеев)</div>
+          <div class="host-excluded-domains"></div>
           <div class="set-section">Плавающий поиск Home Desk</div>
           <div class="settings-row"><span>Тема окна поиска (Alt+T)</span><div class="host-launcher-theme"></div></div>
           <div class="settings-row"><span>Открывать по Enter</span><div class="host-launcher-open"></div></div>
@@ -6219,6 +6718,11 @@ function openSettings(initialPane = 'pane-appearance') {
 
         <div class="set-pane${initialPane === 'pane-hotkeys' ? ' active' : ''}" id="pane-hotkeys">
           <div class="host-hotkeys-manager"></div>
+        </div>
+
+        <div class="set-pane${initialPane === 'pane-sync' ? ' active' : ''}" id="pane-sync">
+          <div class="set-section">Облачная синхронизация (GitHub Gist)</div>
+          <div class="host-gist-sync"></div>
         </div>
 
         <div class="set-pane${initialPane === 'pane-system' ? ' active' : ''}" id="pane-system">
@@ -6247,10 +6751,27 @@ function openSettings(initialPane = 'pane-appearance') {
   // Tab switching
   el.querySelectorAll('.set-nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (!btn.classList.contains('active')) {
+        window.HDSfxEngine?.play('tick');
+      }
       el.querySelectorAll('.set-nav-btn').forEach((x) => x.classList.toggle('active', x === btn));
       el.querySelectorAll('.set-pane').forEach((p) => p.classList.toggle('active', p.id === btn.dataset.pane));
     });
   });
+
+  const syncHost = el.querySelector('.host-gist-sync');
+  if (syncHost) {
+    import('./gist_sync_ui.js').then((m) => {
+      if (settingsEl !== back || !syncHost.isConnected) return;
+      gistSyncCtrl = m.mountGistSyncUI(syncHost, {
+        createSwitch: createGlassSwitch,
+        onToast: (msg) => toast(msg),
+        onApplied: () => {
+          if (typeof syncFromExternalStorage === 'function') syncFromExternalStorage();
+        },
+      });
+    }).catch(() => {});
+  }
 
   const wpHost = el.querySelector('.host-wallpaper-studio');
   let wpUrlBarOpen = Boolean(bg.type === 'media' && !bg.mediaId && bg.value);
@@ -6369,8 +6890,107 @@ function openSettings(initialPane = 'pane-appearance') {
       return;
     }
 
-    // 3. Theme Native Background (nothing extra)
+    const appendEveningDimPanel = () => {
+      const evPanel = document.createElement('div');
+      evPanel.className = 'wp-adaptive-panel wp-evening-panel';
+      const evOn = bg.eveningDimEnabled === true;
+      const startH = Math.max(0, Math.min(23, Number(bg.eveningDimStart ?? 21)));
+      const endH = Math.max(0, Math.min(23, Number(bg.eveningDimEnd ?? 7)));
+      const extraPct = Math.max(5, Math.min(55, Number(bg.eveningDimExtra ?? 28)));
+      const isNowActive = evOn && isInEveningWindow(startH, endH);
+      const padH = (h) => `${String(h).padStart(2, '0')}:00`;
+
+      const evHead = document.createElement('div');
+      evHead.className = 'wp-adaptive-head';
+      evHead.innerHTML = `
+        <div class="wp-adaptive-title">
+          <strong>Вечернее затемнение обоев</strong>
+          <span>Мягко приглушает яркие обои (${padH(startH)}–${padH(endH)})</span>
+        </div>
+        <div class="wp-evening-right">
+          ${evOn ? `<span class="wp-evening-badge${isNowActive ? ' is-live' : ''}">${isNowActive ? 'Активно' : 'По часам'}</span>` : ''}
+        </div>`;
+      evHead.querySelector('.wp-evening-right').appendChild(createGlassSwitch({
+        checked: evOn,
+        onChange: (v) => {
+          bg.eveningDimEnabled = v;
+          applyTheme();
+          wallpaperCtrl.applyVisualFilters(bg);
+          saveOnly();
+          renderWallpaperStudio();
+        },
+      }));
+      evPanel.appendChild(evHead);
+
+      if (evOn) {
+        const evBody = document.createElement('div');
+        evBody.className = 'wp-adaptive-body';
+
+        const timeRow = document.createElement('div');
+        timeRow.className = 'wp-swatch-row';
+        timeRow.innerHTML = `<span>Расписание</span>`;
+        const pair = document.createElement('div');
+        pair.className = 'wp-time-pair';
+        const mkHourSel = (curVal, optsHours, onPick) => {
+          const sel = document.createElement('select');
+          sel.className = 'wp-hour-select';
+          for (const h of optsHours) {
+            const opt = document.createElement('option');
+            opt.value = String(h);
+            opt.textContent = padH(h);
+            if (h === curVal) opt.selected = true;
+            sel.appendChild(opt);
+          }
+          sel.addEventListener('change', () => onPick(Number(sel.value)));
+          return sel;
+        };
+        const sep = document.createElement('span');
+        sep.className = 'wp-time-sep';
+        sep.textContent = '—';
+        pair.appendChild(mkHourSel(startH, [17, 18, 19, 20, 21, 22, 23], (v) => {
+          bg.eveningDimStart = v;
+          applyTheme();
+          wallpaperCtrl.applyVisualFilters(bg);
+          saveOnly();
+          renderWallpaperStudio();
+        }));
+        pair.appendChild(sep);
+        pair.appendChild(mkHourSel(endH, [5, 6, 7, 8, 9, 10], (v) => {
+          bg.eveningDimEnd = v;
+          applyTheme();
+          wallpaperCtrl.applyVisualFilters(bg);
+          saveOnly();
+          renderWallpaperStudio();
+        }));
+        timeRow.appendChild(pair);
+        evBody.appendChild(timeRow);
+
+        const extraWrap = document.createElement('div');
+        extraWrap.className = 'wp-evening-slider';
+        extraWrap.innerHTML = `<div class="wp-slider-head"><span>Доп. затемнение вечером</span><b class="val-wp-evdim">+${extraPct}%</b></div>`;
+        const evDimVal = extraWrap.querySelector('.val-wp-evdim');
+        extraWrap.appendChild(createGlassSlider({
+          min: 5,
+          max: 55,
+          value: extraPct,
+          onInput: (v) => {
+            bg.eveningDimExtra = v;
+            if (evDimVal) evDimVal.textContent = `+${v}%`;
+            applyTheme();
+            wallpaperCtrl.applyVisualFilters(bg);
+            saveOnly();
+          },
+        }));
+        evBody.appendChild(extraWrap);
+        evPanel.appendChild(evBody);
+      }
+
+      wrap.appendChild(evPanel);
+    };
+
+    // 3. Theme Native Background
     if (bg.type === 'theme') {
+      appendEveningDimPanel();
       wpHost.appendChild(wrap);
       return;
     }
@@ -6727,6 +7347,7 @@ function openSettings(initialPane = 'pane-appearance') {
     }
 
     wrap.appendChild(foot);
+    appendEveningDimPanel();
     wpHost.appendChild(wrap);
   };
 
@@ -7021,7 +7642,7 @@ function openSettings(initialPane = 'pane-appearance') {
         ...uiScalePrefs,
         interfaceScale: nextVal,
       });
-      applyInterfaceScale(app, uiScalePrefs.interfaceScale);
+      applyInterfaceScale(app, uiScalePrefs.interfaceScale, uiScalePrefs.auto ? currentAutoInterfaceScale : 1);
       measure();
       sync();
     };
@@ -7280,6 +7901,113 @@ function openSettings(initialPane = 'pane-appearance') {
     applyCss: applyTextScale,
   });
 
+  // Modules & Excluded Domains controls
+  if (!s.modules || typeof s.modules !== 'object') s.modules = { ...DEFAULT_MODULES };
+  if (!Array.isArray(s.excludedDomains)) s.excludedDomains = [];
+
+  const modTogglesHost = el.querySelector('.host-modules-toggles');
+  const buildModulesList = () => {
+    const k = (id) => {
+      const lbl = getGlobalHotkeyLabel(id);
+      return lbl ? ` (${lbl})` : '';
+    };
+    return [
+      { key: 'launcher', title: `Быстрый поиск и команды${k('launcher')}`, desc: 'Поиск по вкладкам, конвертер, /команды' },
+      { key: 'clipboard', title: `История буфера обмена${k('clipboard')}`, desc: 'Захват текста и картинок при копировании' },
+      { key: 'note', title: `Быстрая плавающая заметка${k('note')}`, desc: 'Мини-окно заметок с фото поверх любых сайтов' },
+      { key: 'forceDark', title: 'Force Dark (автотёмная тема сайтов)', desc: 'Автоматическое затемнение светлых веб-страниц' },
+      { key: 'boosts', title: `Site Boosts${k('boosts')}`, desc: 'Панель сайта, Element Zapper (скрытие блоков) и шрифты' },
+      { key: 'reader', title: `Режим чтения · Reader Mode${k('reader')}`, desc: 'Чистое чтение статей без рекламы и боковых панелей' },
+      { key: 'screenshot', title: `Pin Screenshot${k('screenshot')}`, desc: 'Скриншот области с закреплением и аннотациями' },
+      { key: 'peek', title: `Peek и откреплённое видео PiP${k('pip')}`, desc: 'Alt+Click предпросмотр ссылок и отдельное видео-окно' },
+      { key: 'hoverZoom', title: 'Просмотрщик картинок (ПКМ по фото)', desc: 'Пункт «Приблизить» в меню ПКМ: зум до 1000%, панорама и поворот' },
+      { key: 'vinyl', title: `Виниловый плеер и микшер${k('vinyl')}`, desc: 'Плавающий диск управления звуком, бустом до 250% и скоростью' },
+      { key: 'selectionSquare', title: 'Панель выделения текста', desc: 'Перевод, сниппет и Read Later при выделении на страницах' },
+      { key: 'liveSidebar', title: 'Live Sidebar (YouTube / Twitch)', desc: 'Боковая лента подписок на новой вкладке' },
+    ];
+  };
+  const renderModulesList = () => {
+    if (!modTogglesHost) return;
+    modTogglesHost.innerHTML = '';
+    for (const m of buildModulesList()) {
+      const row = document.createElement('div');
+      row.className = 'settings-row';
+      row.innerHTML = `<div class="mod-row-copy"><strong>${esc(m.title)}</strong><span>${esc(m.desc)}</span></div><div class="mod-row-sw"></div>`;
+      row.querySelector('.mod-row-sw').appendChild(createGlassSwitch({
+        checked: s.modules[m.key] !== false,
+        onChange: (v) => {
+          s.modules[m.key] = Boolean(v);
+          syncModulesCfgToStorage();
+          if (m.key === 'liveSidebar') syncLiveSidebarState();
+          if (m.key === 'vinyl' && v && typeof chrome !== 'undefined' && chrome.storage?.local) {
+            try {
+              chrome.storage.local.get('hd:v7:media_prefs', (res) => {
+                if (chrome.runtime?.lastError) return;
+                const cur = res && res['hd:v7:media_prefs'] && typeof res['hd:v7:media_prefs'] === 'object'
+                  ? res['hd:v7:media_prefs']
+                  : {};
+                if (cur.enabled === false) {
+                  chrome.storage.local.set({ 'hd:v7:media_prefs': { ...cur, enabled: true } });
+                }
+              });
+            } catch (_) {}
+          }
+          saveOnly();
+        },
+      }));
+      modTogglesHost.appendChild(row);
+    }
+  };
+  renderModulesList();
+
+  const exclHost = el.querySelector('.host-excluded-domains');
+  const DOMAIN_PRESETS = ['figma.com', 'miro.com', 'codesandbox.io', 'stackblitz.com', 'photopea.com', 'chess.com'];
+  const renderExcludedDomains = () => {
+    if (!exclHost) return;
+    const list = Array.isArray(s.excludedDomains) ? s.excludedDomains : [];
+    const availPresets = DOMAIN_PRESETS.filter((d) => !list.includes(d));
+    exclHost.innerHTML = `
+      <div class="mod-exclude-row">
+        <input type="text" class="mod-exclude-inp" placeholder="Например: figma.com или bank.example.ru" spellcheck="false" autocomplete="off">
+        <button type="button" class="ghost mod-exclude-add">Добавить</button>
+      </div>
+      ${availPresets.length ? `
+        <div class="mod-preset-chips">
+          ${availPresets.map((d) => `<button type="button" class="mod-preset-btn" data-add-domain="${esc(d)}">+ ${esc(d)}</button>`).join('')}
+        </div>` : ''}
+      <div class="mod-domain-chips">
+        ${list.length
+          ? list.map((d) => `<span class="mod-domain-chip"><span>${esc(d)}</span><button type="button" data-del-domain="${esc(d)}" title="Удалить из исключений" aria-label="Удалить ${esc(d)}">✕</button></span>`).join('')
+          : '<span class="mod-empty-hint">Список исключений пуст</span>'}
+      </div>`;
+
+    const inp = exclHost.querySelector('.mod-exclude-inp');
+    const addDomain = (raw) => {
+      const clean = normalizeExcludedDomain(raw);
+      if (!clean) { toast('Укажи корректный домен, например figma.com'); return; }
+      if (s.excludedDomains.includes(clean)) { toast(`${clean} уже в списке`); return; }
+      s.excludedDomains.push(clean);
+      syncModulesCfgToStorage();
+      saveOnly();
+      renderExcludedDomains();
+    };
+    exclHost.querySelector('.mod-exclude-add')?.addEventListener('click', () => addDomain(inp?.value));
+    inp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addDomain(inp.value); } });
+    exclHost.querySelectorAll('[data-add-domain]').forEach((b) => {
+      b.addEventListener('click', () => addDomain(b.dataset.addDomain));
+    });
+    exclHost.querySelectorAll('[data-del-domain]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const dom = b.dataset.delDomain;
+        s.excludedDomains = s.excludedDomains.filter((x) => x !== dom);
+        syncModulesCfgToStorage();
+        saveOnly();
+        renderExcludedDomains();
+      });
+    });
+  };
+  renderExcludedDomains();
+
   // Home Desk Quick Search settings controls
   el.querySelector('.host-launcher-theme')?.appendChild(createGlassSelect({
     value: isValidLauncherTheme(s.launcherTheme) ? s.launcherTheme : 'sync',
@@ -7374,24 +8102,30 @@ function openSettings(initialPane = 'pane-appearance') {
         onChange: (v) => { s.gtaDock = v; renderGtaTimeDock(); saveOnly(); },
       }));
     } else {
+      const defRadius = THEME_DEFAULT_RADIUS[curCfg.themeId] ?? 12;
+      const curRadius = (s.radius !== null && s.radius !== undefined && Number.isFinite(Number(s.radius)))
+        ? Number(s.radius)
+        : defRadius;
       palHost.innerHTML = `
         <div class="settings-row slider-row">
-          <div class="slider-head"><span>Скругление карточек</span><b class="val-radius">${Number(s.radius) || 20}px</b></div>
+          <div class="slider-head"><span>Скругление карточек</span><b class="val-radius">${curRadius}px</b></div>
           <div class="host-radius"></div>
         </div>`;
       const radiusVal = palHost.querySelector('.val-radius');
       palHost.querySelector('.host-radius')?.appendChild(createGlassSlider({
-        min: 10, max: 28, value: Number(s.radius) || 20,
+        min: 2, max: 28, value: curRadius,
         onInput: (v) => { s.radius = v; if (radiusVal) radiusVal.textContent = `${v}px`; applyTheme(); saveOnly(); },
       }));
 
-      if (curIsLiquid) {
-        surfHost.innerHTML = `<p class="set-note">Liquid Glass управляет глубиной автоматически</p>`;
+      if (curIsLiquid || curCfg.themeId === 'nothing') {
+        surfHost.innerHTML = `<p class="set-note">${curIsLiquid
+          ? 'Liquid Glass управляет глубиной автоматически. В режиме «Авто» переключает Midsummer днём и Noir вечером.'
+          : 'Studio Matte использует строгую точечную фактуру и авто-переключение Chalk Matte ↔ Obsidian Dot.'}</p>`;
       } else {
         surfHost.innerHTML = `
           <div class="set-section">Тактильность и текстура</div>
           <div class="settings-row"><span>Объёмный рельеф</span><div class="host-relief"></div></div>
-          <div class="settings-row"><span>Текстура матовой бумаги</span><div class="host-grain"></div></div>
+          <div class="settings-row"><span>Текстура архивной бумаги</span><div class="host-grain"></div></div>
           <div class="settings-row"><span>Тактильное нажатие</span><div class="host-press"></div></div>`;
         surfHost.querySelector('.host-relief')?.appendChild(createGlassSwitch({
           checked: s.relief !== 'flat',
@@ -7410,13 +8144,116 @@ function openSettings(initialPane = 'pane-appearance') {
   };
   mountThemeSpecificControls(cfg);
 
+  const perfHost = el.querySelector('.host-perf-mode');
+  if (perfHost) {
+    const hwHint = isLowEndHardware() ? 'Lite' : 'Полный';
+    perfHost.appendChild(createGlassSelect({
+      value: s.perfMode || 'auto',
+      options: [
+        { value: 'auto', label: `Авто (сейчас: ${hwHint})` },
+        { value: 'lite', label: 'Lite (слабый ПК · без blur/теней)' },
+        { value: 'full', label: 'Полный (все эффекты)' },
+      ],
+      onChange: (v) => {
+        s.perfMode = v;
+        applyTheme();
+        saveOnly();
+        const effPerf = resolvePerfMode(s);
+        toast(effPerf === 'lite' ? 'Включён режим Lite (минимум нагрузки на GPU)' : 'Включён полный режим графики');
+      },
+    }));
+  }
+
+  const sfxHost = el.querySelector('.host-sfx-studio');
+  if (sfxHost) {
+    const sfxPrefs = window.HDSfxEngine?.getPrefs() || { enabled: true, volume: 40, celebrations: true };
+    const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const previewItems = [
+      { id: 'tick', label: 'Тик' },
+      { id: 'pop', label: 'Поп' },
+      { id: 'whoosh', label: 'Свуш' },
+      { id: 'shutter', label: 'Затвор' },
+      { id: 'chord', label: 'Аккорд' },
+    ];
+    sfxHost.innerHTML = `
+      <div class="surface-alpha-card sfx-studio-card">
+        <div class="settings-row">
+          <span>Звуковые эффекты (SFX)</span>
+          <div class="host-sfx-enabled"></div>
+        </div>
+        <div class="settings-row slider-row sfx-vol-row${sfxPrefs.enabled ? '' : ' is-sfx-off'}">
+          <div class="slider-head"><span>Громкость SFX</span><b class="val-sfx-vol">${sfxPrefs.volume}%</b></div>
+          <div class="host-sfx-volume"></div>
+        </div>
+        <div class="sfx-preview-row${sfxPrefs.enabled ? '' : ' is-sfx-off'}">
+          <span class="sfx-preview-lbl">Предпрослушивание</span>
+          <div class="sfx-preview-btns">
+            ${previewItems.map((p) => `<button type="button" class="sfx-preview-btn" data-sfx="${p.id}"${sfxPrefs.enabled ? '' : ' disabled'}>${p.label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="scale-divider"></div>
+        <div class="settings-row">
+          <span>Микро-анимации и празднования</span>
+          <div class="host-sfx-celebrations"></div>
+        </div>
+        ${reducedMotion ? '<p class="sfx-sub-muted">Отключено системной настройкой уменьшения движения</p>' : ''}
+      </div>`;
+
+    const volRow = sfxHost.querySelector('.sfx-vol-row');
+    const volValEl = sfxHost.querySelector('.val-sfx-vol');
+    const prevRow = sfxHost.querySelector('.sfx-preview-row');
+    const prevBtns = Array.from(sfxHost.querySelectorAll('.sfx-preview-btn'));
+
+    const syncSfxDisabled = (enabled) => {
+      volRow?.classList.toggle('is-sfx-off', !enabled);
+      prevRow?.classList.toggle('is-sfx-off', !enabled);
+      prevBtns.forEach((b) => { b.disabled = !enabled; });
+    };
+
+    sfxHost.querySelector('.host-sfx-enabled')?.appendChild(createGlassSwitch({
+      checked: sfxPrefs.enabled,
+      silent: true,
+      onChange: (v) => {
+        window.HDSfxEngine?.setPrefs({ enabled: v });
+        syncSfxDisabled(v);
+        if (v) window.HDSfxEngine?.play('tick');
+      },
+    }));
+
+    sfxHost.querySelector('.host-sfx-volume')?.appendChild(createGlassSlider({
+      min: 0,
+      max: 100,
+      value: sfxPrefs.volume,
+      onInput: (v) => {
+        if (volValEl) volValEl.textContent = `${v}%`;
+        window.HDSfxEngine?.setPrefs({ volume: v });
+      },
+    }));
+
+    prevBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        window.HDSfxEngine?.play(btn.dataset.sfx);
+        btn.classList.add('is-playing');
+        setTimeout(() => btn.classList.remove('is-playing'), 220);
+      });
+    });
+
+    sfxHost.querySelector('.host-sfx-celebrations')?.appendChild(createGlassSwitch({
+      checked: sfxPrefs.celebrations,
+      onChange: (v) => {
+        window.HDSfxEngine?.setPrefs({ celebrations: v });
+      },
+    }));
+  }
+
   const styleStudioHost = el.querySelector('.host-style-studio');
   const titleTextEl = el.querySelector('.settings-title-text');
 
   // Update open settings modal in-place without tearing down DOM or replaying open animation
   const syncThemeUI = () => {
     const curCfg = resolveThemeConfig(s);
-    const { clayStyle, gtaEffStyle, liquidEffStyle } = getPreviewStyles();
+    const { clayStyle, gtaEffStyle, liquidEffStyle, nothingEffStyle } = getPreviewStyles();
 
     el.classList.toggle('modal-pause-editorial', curCfg.themeId === 'gta6');
     if (titleTextEl) titleTextEl.textContent = `Настройки · ${curCfg.theme.name}`;
@@ -7437,7 +8274,7 @@ function openSettings(initialPane = 'pane-appearance') {
     if (gtaStage) {
       gtaStage.style.setProperty('--tc-accent', gtaEffStyle.accent);
       const gtaBg = gtaStage.querySelector('.tc-stage-bg');
-      const nextImg = `url("${gtaEffStyle.bgImage || 'assets/gta6/bg_day.jpg'}")`;
+      const nextImg = `url("${gtaEffStyle.bgImage || 'assets/gta6/bg_day.webp'}")`;
       if (gtaBg && gtaBg.style.backgroundImage !== nextImg) {
         gtaBg.style.backgroundImage = nextImg;
       }
@@ -7446,6 +8283,10 @@ function openSettings(initialPane = 'pane-appearance') {
     if (liquidStage) {
       liquidStage.style.setProperty('--tc-desk', liquidEffStyle.preview.desk);
       liquidStage.style.setProperty('--tc-accent', liquidEffStyle.accent);
+    }
+    const nothingStage = el.querySelector('.stage-nothing');
+    if (nothingStage) {
+      nothingStage.style.setProperty('--tc-accent', nothingEffStyle.accent);
     }
 
     if (styleStudioHost) {
@@ -7476,8 +8317,11 @@ function openSettings(initialPane = 'pane-appearance') {
     btn.addEventListener('click', () => {
       const nextTheme = btn.dataset.themeId;
       if (!THEMES[nextTheme] || resolveThemeConfig(s).themeId === nextTheme) return;
+      window.HDSfxEngine?.play('tick');
       withInstantThemeSwitch(() => {
         s.theme = nextTheme;
+        s.radius = null;
+        renderedThemeId = null;
         applyTheme();
         applyBackground();
         syncThemeUI();
@@ -7493,6 +8337,7 @@ function openSettings(initialPane = 'pane-appearance') {
     const curCfg = resolveThemeConfig(s);
     const nextStyle = btn.dataset.styleId;
     if (!nextStyle || s.themeStyles[curCfg.themeId] === nextStyle) return;
+    window.HDSfxEngine?.play('tick');
     withInstantThemeSwitch(() => {
       s.themeStyles[curCfg.themeId] = nextStyle;
       applyTheme();
@@ -7504,26 +8349,30 @@ function openSettings(initialPane = 'pane-appearance') {
 
   renderWallpaperStudio();
 
-  // ---------- Full Hotkey Manager (2.2) ----------
+  // ---------- Full Hotkey Manager (2.2 + Global Overlay Shortcuts) ----------
   const hkHost = el.querySelector('.host-hotkeys-manager');
   if (typeof s.hotkeysEnabled !== 'boolean') s.hotkeysEnabled = true;
   if (!s.hotkeys || typeof s.hotkeys !== 'object') s.hotkeys = normalizeHotkeys(null);
+  s.globalHotkeys = normalizeGlobalHotkeys(s.globalHotkeys);
 
+  let recordingScope = null; // 'board' | 'global' | null
   let recordingActionId = null;
-  let pendingConflict = null; // { targetId, combo, conflict }
+  let pendingConflict = null; // { scope, targetId, combo, conflict }
   let chromeShortcutVal = cachedChromeLauncherShortcut || 'Alt+T';
 
   const stopRecording = () => {
     if (recordingActionId !== null) {
+      recordingScope = null;
       recordingActionId = null;
       isRecordingHotkey = false;
+      window.__HD_IS_RECORDING_HOTKEY = false;
       document.removeEventListener('keydown', onRecordKeyDown, true);
     }
   };
   back._cleanupHotkeyRecorder = stopRecording;
 
   const onRecordKeyDown = (e) => {
-    if (!recordingActionId) return;
+    if (!recordingActionId || !recordingScope) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
@@ -7541,12 +8390,29 @@ function openSettings(initialPane = 'pane-appearance') {
       return;
     }
 
+    const scope = recordingScope;
     const targetId = recordingActionId;
     stopRecording();
 
+    if (scope === 'global') {
+      const conflict = findGlobalHotkeyConflict(res, targetId, s.globalHotkeys, s.hotkeys);
+      if (conflict) {
+        pendingConflict = { scope: 'global', targetId, combo: res, conflict };
+        renderHotkeysPane();
+        return;
+      }
+      pendingConflict = null;
+      s.globalHotkeys[targetId] = res;
+      syncModulesCfgToStorage();
+      saveOnly();
+      renderModulesList();
+      renderHotkeysPane();
+      return;
+    }
+
     const conflict = findHotkeyConflict(res, targetId, s.hotkeys, chromeShortcutVal);
     if (conflict) {
-      pendingConflict = { targetId, combo: res, conflict };
+      pendingConflict = { scope: 'board', targetId, combo: res, conflict };
       renderHotkeysPane();
       return;
     }
@@ -7558,16 +8424,18 @@ function openSettings(initialPane = 'pane-appearance') {
     renderHotkeysPane();
   };
 
-  const startRecording = (actionId) => {
-    if (recordingActionId === actionId) {
+  const startRecording = (actionId, scope = 'board') => {
+    if (recordingActionId === actionId && recordingScope === scope) {
       stopRecording();
       renderHotkeysPane();
       return;
     }
     stopRecording();
     pendingConflict = null;
+    recordingScope = scope;
     recordingActionId = actionId;
     isRecordingHotkey = true;
+    window.__HD_IS_RECORDING_HOTKEY = true;
     document.addEventListener('keydown', onRecordKeyDown, true);
     renderHotkeysPane();
   };
@@ -7578,6 +8446,7 @@ function openSettings(initialPane = 'pane-appearance') {
     if (!hkHost) return;
     const enabled = s.hotkeysEnabled !== false;
     const customized = hasCustomHotkeys(s.hotkeys);
+    const customizedGlobal = hasCustomGlobalHotkeys(s.globalHotkeys);
 
     hkHost.innerHTML = `
       <div class="settings-row hk-master-row">
@@ -7589,15 +8458,57 @@ function openSettings(initialPane = 'pane-appearance') {
       </div>
 
       <div class="hk-section-head">
+        <div class="set-section">Поверх любых сайтов (глобальные функции)</div>
+        <button type="button" class="ghost hk-reset-all hk-reset-global"${customizedGlobal ? '' : ' disabled'}>Сбросить по умолчанию</button>
+      </div>
+
+      <div class="hk-list${enabled ? '' : ' is-disabled'}">
+        ${GLOBAL_HOTKEY_ACTIONS.map((act) => {
+          const combo = s.globalHotkeys[act.id] || '';
+          const isRec = recordingScope === 'global' && recordingActionId === act.id;
+          const isConf = pendingConflict && pendingConflict.scope === 'global' && pendingConflict.targetId === act.id;
+          const formatted = combo ? formatCombo(combo) : '';
+          const btnText = isRec ? 'Нажмите клавишу…' : (formatted || 'Не назначено');
+          return `
+            <div class="hk-item${isRec ? ' is-recording' : ''}${isConf ? ' has-conflict' : ''}" data-global-id="${esc(act.id)}">
+              <div class="hk-row-main">
+                <div class="hk-chrome-copy">
+                  <span class="hk-label">${esc(act.label)}</span>
+                  <span class="hk-sub">${esc(act.sub)}</span>
+                </div>
+                <div class="hk-controls">
+                  <button type="button" class="hk-bind-btn${isRec ? ' is-recording' : ''}${!combo && !isRec ? ' is-empty' : ''}" data-record-global="${esc(act.id)}" title="${isRec ? 'Нажмите Esc для отмены' : 'Нажмите, чтобы задать клавишу'}">
+                    <span>${esc(btnText)}</span>
+                    ${isRec ? '<span class="hk-esc-hint">Esc</span>' : ''}
+                  </button>
+                  <button type="button" class="hk-clear-btn" data-clear-global="${esc(act.id)}" title="Очистить клавишу" aria-label="Очистить клавишу"${combo ? '' : ' hidden'}>${clearSvg}</button>
+                </div>
+              </div>
+              ${isConf ? `
+                <div class="hk-conflict-bar" role="alert">
+                  <span class="hk-conflict-msg">
+                    <strong>${esc(formatCombo(pendingConflict.combo))}</strong> уже занято: «${esc(pendingConflict.conflict.label)}»
+                  </span>
+                  <div class="hk-conflict-actions">
+                    <button type="button" class="hk-conf-btn primary" data-conflict-replace>Заменить</button>
+                    <button type="button" class="hk-conf-btn" data-conflict-cancel>Отмена</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div class="hk-section-head">
         <div class="set-section">Действия на доске</div>
-        <button type="button" class="ghost hk-reset-all"${customized ? '' : ' disabled'}>Сбросить по умолчанию</button>
+        <button type="button" class="ghost hk-reset-all hk-reset-board"${customized ? '' : ' disabled'}>Сбросить по умолчанию</button>
       </div>
 
       <div class="hk-list${enabled ? '' : ' is-disabled'}">
         ${HOTKEY_ACTIONS.map((act) => {
           const combo = s.hotkeys[act.id] || '';
-          const isRec = recordingActionId === act.id;
-          const isConf = pendingConflict && pendingConflict.targetId === act.id;
+          const isRec = recordingScope === 'board' && recordingActionId === act.id;
+          const isConf = pendingConflict && pendingConflict.scope === 'board' && pendingConflict.targetId === act.id;
           const formatted = combo ? formatCombo(combo) : '';
           const btnText = isRec ? 'Нажмите клавишу…' : (formatted || 'Не назначено');
           return `
@@ -7627,13 +8538,13 @@ function openSettings(initialPane = 'pane-appearance') {
         }).join('')}
       </div>
 
-      <div class="set-section">Поверх любых сайтов (Chrome)</div>
+      <div class="set-section">Системное сочетание Chrome</div>
       <div class="hk-list${enabled ? '' : ' is-disabled'}">
         <div class="hk-item">
           <div class="hk-row-main">
             <div class="hk-chrome-copy">
-              <span class="hk-label">Быстрый поиск поверх сайтов</span>
-              <span class="hk-sub">Назначается в браузере${enabled ? '' : ' · сейчас заглушён тумблером'}</span>
+              <span class="hk-label">Быстрый поиск Chrome (работает и на пустых вкладках)</span>
+              <span class="hk-sub">Назначается в настройках расширений Chrome${enabled ? '' : ' · сейчас заглушён тумблером'}</span>
             </div>
             <div class="hk-controls">
               <kbd class="hk-static-kbd">${esc(chromeShortcutVal)}</kbd>
@@ -7655,32 +8566,62 @@ function openSettings(initialPane = 'pane-appearance') {
         stopRecording();
         pendingConflict = null;
         syncHotkeyTooltips();
+        syncModulesCfgToStorage();
         saveOnly();
         renderHotkeysPane();
         toast(v ? 'Горячие клавиши включены' : 'Горячие клавиши отключены');
       },
     }));
 
-    hkHost.querySelector('.hk-reset-all')?.addEventListener('click', () => {
+    hkHost.querySelector('.hk-reset-global')?.addEventListener('click', () => {
+      stopRecording();
+      pendingConflict = null;
+      s.globalHotkeys = { ...DEFAULT_GLOBAL_HOTKEYS };
+      syncModulesCfgToStorage();
+      saveOnly();
+      renderModulesList();
+      renderHotkeysPane();
+      toast('Глобальные горячие клавиши сброшены по умолчанию');
+    });
+
+    hkHost.querySelector('.hk-reset-board')?.addEventListener('click', () => {
       stopRecording();
       pendingConflict = null;
       s.hotkeys = { ...DEFAULT_HOTKEYS };
       syncHotkeyTooltips();
       saveOnly();
       renderHotkeysPane();
-      toast('Горячие клавиши сброшены по умолчанию');
+      toast('Горячие клавиши доски сброшены по умолчанию');
+    });
+
+    hkHost.querySelectorAll('[data-record-global]').forEach((btn) => {
+      btn.addEventListener('click', () => startRecording(btn.dataset.recordGlobal, 'global'));
+    });
+
+    hkHost.querySelectorAll('[data-clear-global]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.clearGlobal;
+        if (recordingScope === 'global' && recordingActionId === id) stopRecording();
+        if (pendingConflict?.scope === 'global' && pendingConflict?.targetId === id) pendingConflict = null;
+        s.globalHotkeys[id] = '';
+        syncModulesCfgToStorage();
+        saveOnly();
+        renderModulesList();
+        renderHotkeysPane();
+      });
     });
 
     hkHost.querySelectorAll('[data-record]').forEach((btn) => {
-      btn.addEventListener('click', () => startRecording(btn.dataset.record));
+      btn.addEventListener('click', () => startRecording(btn.dataset.record, 'board'));
     });
 
     hkHost.querySelectorAll('[data-clear]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const id = btn.dataset.clear;
-        if (recordingActionId === id) stopRecording();
-        if (pendingConflict?.targetId === id) pendingConflict = null;
+        if (recordingScope === 'board' && recordingActionId === id) stopRecording();
+        if (pendingConflict?.scope === 'board' && pendingConflict?.targetId === id) pendingConflict = null;
         s.hotkeys[id] = '';
         syncHotkeyTooltips();
         saveOnly();
@@ -7689,8 +8630,22 @@ function openSettings(initialPane = 'pane-appearance') {
     });
 
     hkHost.querySelector('[data-conflict-replace]')?.addEventListener('click', () => {
-      if (!pendingConflict || pendingConflict.conflict.type !== 'action') return;
-      const { targetId, combo, conflict } = pendingConflict;
+      if (!pendingConflict) return;
+      const { scope, targetId, combo, conflict } = pendingConflict;
+      if (scope === 'global') {
+        if (conflict.type === 'global') s.globalHotkeys[conflict.id] = '';
+        else if (conflict.type === 'action') s.hotkeys[conflict.id] = '';
+        s.globalHotkeys[targetId] = combo;
+        pendingConflict = null;
+        syncHotkeyTooltips();
+        syncModulesCfgToStorage();
+        saveOnly();
+        renderModulesList();
+        renderHotkeysPane();
+        toast(`Назначено ${formatCombo(combo)} (прежняя привязка очищена)`);
+        return;
+      }
+      if (conflict.type !== 'action') return;
       s.hotkeys[conflict.id] = '';
       s.hotkeys[targetId] = combo;
       pendingConflict = null;
@@ -7747,6 +8702,8 @@ function openSettings(initialPane = 'pane-appearance') {
         applyBackground();
         netBadgeCtrl?.sync();
         syncHotkeyTooltips();
+        syncModulesCfgToStorage();
+        syncLiveSidebarState();
         render();
         saveOnly();
         closeSettings();
@@ -7838,7 +8795,23 @@ function openSettings(initialPane = 'pane-appearance') {
   let nativeState = { checked: false, connected: false, installDir: '' };
 
   const renderUpdatesPane = (data, checkRes = null) => {
-    if (!updHost) return;
+    if (!updHost || !_updaterMod) return;
+    const {
+      getCurrentVersion,
+      formatReleaseSize,
+      formatRelativeCheckTime,
+      formatReleaseDate,
+      renderReleaseNotesHtml,
+      saveUpdaterData,
+      loadUpdaterData,
+      checkForUpdates,
+      openExtensionsPage,
+      triggerArchiveDownload,
+      pingNativeUpdater,
+      runNativeUpdate,
+      reloadExtension,
+      parseRepoSlug,
+    } = _updaterMod;
     const curVer = getCurrentVersion();
     const repo = data?.repo || '';
     const lastRes = checkRes || (data?.lastResult ? {
@@ -8124,12 +9097,18 @@ function openSettings(initialPane = 'pane-appearance') {
     });
   };
 
-  Promise.all([loadUpdaterData(), pingNativeUpdater()]).then(([d, ping]) => {
+  if (updHost) {
+    updHost.innerHTML = '<div style="padding:12px 0;font-size:12.5px;opacity:.65;">Загрузка информации об обновлениях…</div>';
+  }
+  loadUpdaterMod().then(async (upd) => {
+    if (settingsEl !== back || !updHost?.isConnected) return;
+    const [d, ping] = await Promise.all([upd.loadUpdaterData(), upd.pingNativeUpdater()]);
+    if (settingsEl !== back || !updHost?.isConnected) return;
     updViewState = d;
     nativeState = { checked: true, ...ping };
     if (d.lastResult) syncUpdateBadge(d.lastResult);
     renderUpdatesPane(d, null);
-  });
+  }).catch(() => {});
 
   back.appendChild(el);
   document.body.appendChild(back);
@@ -8148,11 +9127,12 @@ document.addEventListener('pointerdown', (e) => {
   if (settingsEl && !settingsEl.contains(e.target) && !e.target.closest('.ui-select-menu, .ui-color-pop, .gta-time-dock, .dialog-back') && e.target !== settingsBtn && !settingsBtn?.contains(e.target)) closeSettings();
 }, true);
 
-addWidgetBtn?.addEventListener('click', (e) => { e.stopPropagation(); openWidgetPicker(); });
+addWidgetBtn?.addEventListener('click', (e) => { e.stopPropagation(); downloadsCtrl?.close(); openWidgetPicker(); });
 undoBtn?.addEventListener('click', undo);
 redoBtn?.addEventListener('click', redo);
 editBtn?.addEventListener('click', () => { editing = !editing; if (editing) ensurePositions(activePage); render(); saveOnly(); });
-settingsBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (settingsEl) closeSettings(); else openSettings(); });
+helpBtn?.addEventListener('click', (e) => { e.stopPropagation(); downloadsCtrl?.close(); openShortcutsHelpModal(); });
+settingsBtn?.addEventListener('click', (e) => { e.stopPropagation(); downloadsCtrl?.close(); if (settingsEl) closeSettings(); else openSettings(); });
 openFullTabBtn?.addEventListener('click', () => {
   if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.create === 'function') {
     chrome.tabs.create({ url: 'chrome://newtab' });
@@ -8160,6 +9140,18 @@ openFullTabBtn?.addEventListener('click', () => {
     window.open('newtab.html', '_blank', 'noopener');
   }
 });
+// Side Panel: open shortcut/bookmark links as real browser tabs
+if (isSidePanel && board && !board._spLinkBound) {
+  board._spLinkBound = true;
+  board.addEventListener('click', (e) => {
+    const a = e.target?.closest?.('a.shortcut[href], a.minifolder-mark[href]');
+    if (!a || editing || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!/^https?:/i.test(a.href)) return;
+    if (typeof chrome === 'undefined' || typeof chrome.tabs?.create !== 'function') return;
+    e.preventDefault();
+    chrome.tabs.create({ url: a.href, active: true });
+  });
+}
 function openPageModal(editPage = null) {
   closeDialog(); closeMenu(); closeSettings();
   const isEdit = Boolean(editPage);
@@ -8168,6 +9160,31 @@ function openPageModal(editPage = null) {
     '🔥', '🌙', '💎', '🧠', '📊', '✍️', '🧘', '📁',
     '☕', '🎯', '🌿', '🎧', '💼', '🛠️', '🌍', '✨',
   ];
+  const TPL_CELL_LABELS = {
+    clock: 'Часы',
+    weather: 'Погода',
+    quote: 'Цитата',
+    search: 'Поиск',
+    minifolder: 'Ссылки',
+    todo: 'Задачи',
+    note: 'Заметка',
+    pomodoro: 'Фокус',
+    sessions: 'Сессии',
+    kanban: 'Канбан',
+    ghpulse: 'GitHub',
+    snippets: 'Код',
+    calendar: 'Календарь',
+    deadlines: 'Даты',
+    readlater: 'Статьи',
+    colorpicker: 'Цвет',
+    sketchpad: 'Canvas',
+    photo: 'Фото',
+    market: 'Рынки',
+    converter: 'Валюты',
+    rss: 'RSS',
+    ambient: 'Звуки',
+  };
+  const FOCAL_TYPES = new Set(['kanban', 'sketchpad', 'market', 'note', 'pomodoro', 'calendar']);
   const renderTplMini = (tpl) => {
     if (tpl.id === 'keep') {
       return '<div class="np-tpl-mini is-keep"><span>✓</span></div>';
@@ -8175,33 +9192,31 @@ function openPageModal(editPage = null) {
     if (!tpl.build) {
       return '<div class="np-tpl-mini is-empty"><span></span></div>';
     }
-    const sample = tpl.build(24);
-    const cols = tpl.previewCols || 24;
-    const rows = tpl.previewRows || 12;
+    const cols = tpl.previewCols || 22;
+    const rows = tpl.previewRows || 11;
+    const sample = tpl.build(cols);
     const cells = sample.map((it) => {
       const [c, r] = it.pos || [0, 0];
       const [w, h] = it.span || [4, 4];
-      const hi = ['search', 'kanban', 'market', 'breathing', 'calendar'].includes(it.type) ? ' hi' : '';
-      return `<i class="np-tpl-cell${hi}" style="grid-column:${c + 1}/span ${w};grid-row:${r + 1}/span ${h}"></i>`;
+      const cls = ['np-tpl-cell'];
+      if (FOCAL_TYPES.has(it.type)) cls.push('hi');
+      if (it.type === 'search') cls.push('is-bar');
+      if (it.type === 'minifolder') cls.push('is-links');
+      const lbl = (w >= 5 && h >= 2 && TPL_CELL_LABELS[it.type]) ? `<span>${esc(TPL_CELL_LABELS[it.type])}</span>` : '';
+      return `<i class="${cls.join(' ')}" style="grid-column:${c + 1}/span ${w};grid-row:${r + 1}/span ${h}">${lbl}</i>`;
     }).join('');
     return `<div class="np-tpl-mini" style="--mc:${cols};--mr:${rows}">${cells}</div>`;
   };
 
-  const TEMPLATES = isEdit
-    ? [
-        { id: 'keep', name: 'Текущая раскладка', desc: 'Оставить виджеты как есть', items: null },
-        ...STARTER_TEMPLATES.map((t) => ({
-          ...t,
-          items: (cols) => createTemplateItems(t.id, cols),
-        })),
-      ]
-    : [
-        { id: 'empty', name: 'Пустая страница', desc: 'Чистая сетка для своих виджетов', items: () => [] },
-        ...STARTER_TEMPLATES.map((t) => ({
-          ...t,
-          items: (cols) => createTemplateItems(t.id, cols),
-        })),
-      ];
+  const baseTpl = isEdit
+    ? { id: 'keep', name: 'Текущая раскладка', desc: 'Сохранить текущие виджеты без изменений', icon: '✓', items: null }
+    : { id: 'empty', name: 'Пустая страница', desc: 'Чистая сетка для собственных виджетов', icon: '✦', items: () => [] };
+  const setupTemplates = STARTER_TEMPLATES.map((t) => ({
+    ...t,
+    count: t.build(t.previewCols || 22).length,
+    items: (cols) => createTemplateItems(t.id, cols),
+  }));
+  const TEMPLATES = [baseTpl, ...setupTemplates];
 
   let pickedIcon = isEdit
     ? ((!editPage.icon || editPage.icon === '◈') ? '🏠' : editPage.icon)
@@ -8247,13 +9262,27 @@ function openPageModal(editPage = null) {
       </div>
 
       <div class="dialog-row">
-        <span class="dialog-lbl">${isEdit ? 'Стартовый набор (заменит текущие виджеты)' : 'Стартовый шаблон'}</span>
+        <span class="dialog-lbl">${isEdit ? 'Стартовый сетап (заменит текущие виджеты)' : 'Стартовый сетап'}</span>
+        <button type="button" class="np-tpl-card np-tpl-wide${baseTpl.id === pickedTpl ? ' active' : ''}" data-tpl="${baseTpl.id}">
+          ${renderTplMini(baseTpl)}
+          <span class="np-tpl-meta">
+            <b>${esc(baseTpl.name)}</b>
+            <small>${esc(baseTpl.desc)}</small>
+          </span>
+          <span class="np-tpl-chk" aria-hidden="true">✓</span>
+        </button>
         <div class="np-tpl-grid">
-          ${TEMPLATES.map((t) => `
+          ${setupTemplates.map((t) => `
             <button type="button" class="np-tpl-card${t.id === pickedTpl ? ' active' : ''}" data-tpl="${t.id}">
+              <span class="np-tpl-head">
+                <span class="np-tpl-title"><span class="np-tpl-ico">${esc(t.icon || '◈')}</span><b>${esc(t.name)}</b></span>
+                <span class="np-tpl-right">
+                  <span class="np-tpl-count">${t.count} видж.</span>
+                  <span class="np-tpl-chk" aria-hidden="true">✓</span>
+                </span>
+              </span>
               ${renderTplMini(t)}
               <span class="np-tpl-meta">
-                <b>${esc(t.name)}</b>
                 <small>${esc(t.desc)}</small>
               </span>
             </button>`).join('')}
@@ -8365,6 +9394,8 @@ async function syncFromExternalStorage() {
     if (nextJson === lastSavedJson) return;
     state = normalized;
     lastSavedJson = nextJson;
+    syncModulesCfgToStorage();
+    syncLiveSidebarState();
     syncHotkeyTooltips();
     render();
     netBadgeCtrl?.sync();
@@ -8562,7 +9593,18 @@ window.addEventListener('beforeunload', flushSave);
     }
   }
   lastSavedJson = JSON.stringify(stateForSave());
+  syncModulesCfgToStorage();
+  syncLiveSidebarState();
   syncHotkeyTooltips();
+  const boardNotes = [];
+  for (const p of state.pages || []) {
+    for (const it of p.items || []) {
+      if (it.type === 'note') boardNotes.push(it);
+    }
+  }
+  ensureDefaultFolderAndSeed(boardNotes).then((r) => {
+    if (r?.seeded) saveOnly();
+  }).catch(() => {});
   netBadgeCtrl = initNetBadge({
     host: netBadgeHost,
     getSettings: () => state?.settings,
@@ -8571,30 +9613,94 @@ window.addEventListener('beforeunload', flushSave);
       state.settings.netBadgeMetric = metric;
       saveOnly();
     },
+    onHomeCountryChange: (cc) => {
+      if (!state?.settings) return;
+      state.settings.netHomeCountry = cc;
+      saveOnly();
+    },
     toast,
   });
+  if (!isSidePanel && downloadsBtn && downloadsTopWrap && downloadsPopover) {
+    downloadsBtn.addEventListener('click', (e) => {
+      if (downloadsCtrl) return;
+      e.stopPropagation();
+      import('./downloads_popover.js').then((m) => {
+        if (!downloadsCtrl) {
+          downloadsCtrl = m.initDownloadsPopover({
+            wrapEl: downloadsTopWrap,
+            btnEl: downloadsBtn,
+            popoverEl: downloadsPopover,
+            toast,
+          });
+        }
+        downloadsCtrl.open();
+      }).catch(() => {});
+    }, { once: true });
+  }
   render();
-  setInterval(refreshLive, 1000);
-  if (!isSidePanel && window.ResizeObserver && boardWrap) {
+  setInterval(() => {
+    if (document.hidden) return;
+    refreshLive();
+  }, 1000);
+  if (isExpandHostMode) {
+    const reqPageId = _hdUrlParams.get('pageId') || '';
+    const reqItemId = _hdUrlParams.get('itemId') || '';
+    let targetPage = (reqPageId && state.pages?.find((p) => p.id === reqPageId)) || activePage || state.pages?.[0];
+    let targetItem = targetPage?.items?.find((it) => it.id === reqItemId) || null;
+    if (!targetItem && reqItemId) {
+      for (const p of state.pages || []) {
+        const found = p.items?.find((it) => it.id === reqItemId);
+        if (found) {
+          targetPage = p;
+          targetItem = found;
+          break;
+        }
+      }
+    }
+    if (targetItem) {
+      if (targetPage && targetPage !== activePage) {
+        activePage = targetPage;
+        state.activePageId = targetPage.id;
+      }
+      openExpandModalInline(targetItem);
+    } else {
+      notifyExpandHostClose();
+    }
+  }
+  if (!isSidePanel && !isExpandHostMode && window.ResizeObserver && boardWrap) {
     new ResizeObserver(() => onViewportChange()).observe(boardWrap);
   }
-  if (!isSidePanel || !loaded) saveOnly();
-  if (!isSidePanel) {
-    isOnboardingDone().then((done) => {
+  if ((!isSidePanel && !isExpandHostMode) || !loaded) saveOnly();
+  if (!isSidePanel && !isExpandHostMode) {
+    const checkOnboardingFast = async () => {
+      try {
+        if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+          const r = await chrome.storage.local.get('nt:onboarding_v1');
+          return Boolean(r?.['nt:onboarding_v1']?.completed);
+        }
+      } catch (_) {}
+      try {
+        const raw = localStorage.getItem('nt:onboarding_v1');
+        return Boolean(raw && JSON.parse(raw)?.completed);
+      } catch (_) {
+        return false;
+      }
+    };
+    checkOnboardingFast().then((done) => {
       if (!done) setTimeout(() => launchWelcomeGuide(), 320);
     }).catch(() => {});
-    loadUpdaterData().then((d) => {
-      if (d.lastResult) syncUpdateBadge(d.lastResult);
-      if (d.autoCheck && d.repo) {
-        setTimeout(() => {
-          checkForUpdates({ force: false }).then((res) => {
-            if (res && (res.status === 'update-available' || res.status === 'up-to-date')) {
-              syncUpdateBadge(res);
-            }
-          }).catch(() => {});
-        }, 1600);
-      }
-    }).catch(() => {});
+    setTimeout(() => {
+      loadUpdaterMod().then(async (upd) => {
+        const d = await upd.loadUpdaterData();
+        if (d.lastResult) syncUpdateBadge(d.lastResult);
+        if (d.autoCheck && d.repo) {
+          const res = await upd.checkForUpdates({ force: false });
+          if (res && (res.status === 'update-available' || res.status === 'up-to-date')) {
+            syncUpdateBadge(res);
+          }
+        }
+      }).catch(() => {});
+    }, 2200);
   }
 })();
 
@@ -8681,7 +9787,7 @@ function gridCellFromClientPoint(clientX, clientY) {
   return [c, r];
 }
 
-function autoTidyBoard(mode) {
+async function autoTidyBoard(mode) {
   if (!activePage || !activePage.items.length) return;
   const resolvedMode = ['bento', 'wide', 'compact'].includes(mode)
     ? mode
@@ -8706,6 +9812,7 @@ function autoTidyBoard(mode) {
 
   pushUndo();
   const visRows = visibleGridRows();
+  const { computeAutoTidyLayout } = await import('./auto_tidy.js');
   const nextLayout = computeAutoTidyLayout(activePage.items, gridCols, maxRows, visRows, resolvedMode);
   for (const it of activePage.items) {
     if (it.gridPinned) continue;
@@ -8805,9 +9912,11 @@ function switchPageByDelta(delta) {
   const nextIdx = (idx + delta + state.pages.length) % state.pages.length;
   const target = state.pages[nextIdx];
   if (!target || target.id === state.activePageId) return;
+  triggerWorkspaceThemeTransition(app);
   state.activePageId = target.id;
   render();
   saveOnly();
+  workspacesCtrl?.onPageActivated(state.activePageId);
 }
 
 function focusSearchWidgetOrCmdk() {
@@ -8848,17 +9957,27 @@ const v6Api = {
   openSettings: () => openSettings(),
   openNewPage: () => openPageModal(null),
   openPageModal: (page) => openPageModal(page),
+  openPageThemeModal: (page) => workspacesCtrl?.openPageThemeModal(page),
   duplicatePage: (page) => duplicatePage(page),
   reorderPage: (pageId, delta) => reorderPage(pageId, delta),
   deletePage: (page) => deletePage(page),
   openShortcutsHelp: () => openShortcutsHelpModal(),
   getHotkeyLabel: (id) => (state?.settings?.hotkeysEnabled === false ? '' : getHotkeyLabel(id)),
   openCommandPalette: () => cmdkCtrl.open(),
+  pinScreenshot: () => {
+    if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+      setTimeout(() => {
+        chrome.runtime.sendMessage({ type: 'HD_PIN_TRIGGER', clientHandlesToast: false }).catch(() => {});
+      }, 120);
+    }
+  },
   switchPage: (pid) => {
     if (!state.pages.some((p) => p.id === pid)) return;
+    triggerWorkspaceThemeTransition(app);
     state.activePageId = pid;
     render();
     saveOnly();
+    workspacesCtrl?.onPageActivated(state.activePageId);
   },
   addWidget: (type) => addWidget(type),
   setThemeStyle: (themeId, styleId) => {
@@ -8897,13 +10016,30 @@ const v6Api = {
   }),
   openShortcutCatalog: (item) => openShortcutPresets((preset) => {
     pushUndo();
-    Object.assign(item, { label: preset.label, url: preset.url, icon: preset.icon, iconId: preset.id, color: preset.color });
+    Object.assign(item, {
+      label: preset.label,
+      url: preset.url,
+      icon: '',
+      iconMode: 'auto',
+      faviconDomain: preset.faviconDomain || '',
+      darkIcon: Boolean(preset.darkIcon),
+      color: preset.color,
+    });
+    delete item.iconId;
     commit();
   }),
   openFolderCatalog: (item) => openShortcutPresets((preset) => {
     if (!Array.isArray(item.bookmarks)) item.bookmarks = [];
     pushUndo();
-    item.bookmarks.push({ label: preset.label, url: preset.url, icon: preset.icon, iconId: preset.id, color: preset.color });
+    item.bookmarks.push({
+      label: preset.label,
+      url: preset.url,
+      icon: '',
+      iconMode: 'auto',
+      faviconDomain: preset.faviconDomain || '',
+      darkIcon: Boolean(preset.darkIcon),
+      color: preset.color,
+    });
     commit();
   }),
   addFolderBookmark: (item) => addBookmark(item),
@@ -8942,9 +10078,174 @@ const v6Api = {
   toast: (msg) => toast(msg),
 };
 
-const zenCtrl = createZenMode(v6Api);
-const cmdkCtrl = createCommandPalette(v6Api);
-const smartCtx = createSmartContextMenu(v6Api);
+let _zenInst = null;
+let _zenPromise = null;
+function ensureZen() {
+  if (_zenInst) return Promise.resolve(_zenInst);
+  if (!_zenPromise) {
+    _zenPromise = import('./zen_mode.js').then((m) => {
+      _zenInst = m.createZenMode(v6Api);
+      return _zenInst;
+    });
+  }
+  return _zenPromise;
+}
+const zenCtrl = {
+  isActive: () => Boolean(_zenInst && _zenInst.isActive()),
+  toggle: () => { void ensureZen().then((z) => z.toggle()).catch(() => {}); },
+  setActive: (next) => {
+    if (!next && !_zenInst) return;
+    void ensureZen().then((z) => z.setActive(next)).catch(() => {});
+  },
+};
+
+let _cmdkInst = null;
+let _cmdkPromise = null;
+function ensureCmdk() {
+  if (_cmdkInst) return Promise.resolve(_cmdkInst);
+  if (!_cmdkPromise) {
+    _cmdkPromise = import('./command_palette.js').then((m) => {
+      _cmdkInst = m.createCommandPalette(v6Api);
+      return _cmdkInst;
+    });
+  }
+  return _cmdkPromise;
+}
+const cmdkCtrl = {
+  isOpen: () => Boolean(_cmdkInst && _cmdkInst.isOpen()),
+  open: () => { void ensureCmdk().then((c) => c.open()).catch(() => {}); },
+  close: () => { if (_cmdkInst) _cmdkInst.close(); },
+};
+
+let _smartCtxInst = null;
+let _smartCtxPromise = null;
+function ensureSmartCtx() {
+  if (_smartCtxInst) return Promise.resolve(_smartCtxInst);
+  if (!_smartCtxPromise) {
+    _smartCtxPromise = loadContextMenuMod().then((m) => {
+      _smartCtxInst = m.createSmartContextMenu(v6Api);
+      return _smartCtxInst;
+    });
+  }
+  return _smartCtxPromise;
+}
+const smartCtx = {
+  openForPage: (page, x, y) => { void ensureSmartCtx().then((s) => s.openForPage(page, x, y)).catch(() => {}); },
+  openForCard: (item, x, y) => { void ensureSmartCtx().then((s) => s.openForCard(item, x, y)).catch(() => {}); },
+  openForBoard: (x, y, cellPos) => { void ensureSmartCtx().then((s) => s.openForBoard(x, y, cellPos)).catch(() => {}); },
+  close: () => { if (_smartCtxInst) _smartCtxInst.close(); },
+};
+const workspacesCtrl = createPageWorkspacesController({
+  getState: () => state,
+  applyTheme,
+  applyBackground,
+  renderPages,
+  saveOnly,
+  toast,
+});
+const boardQuickKeys = !isSidePanel
+  ? createBoardQuickKeys({
+      boardEl: board,
+      getState: () => state,
+      getHotkeysMap,
+      isBlocked: () =>
+        editing ||
+        isRecordingHotkey ||
+        zenCtrl.isActive() ||
+        cmdkCtrl.isOpen() ||
+        Boolean(settingsEl) ||
+        Boolean(expandEl) ||
+        Boolean(document.querySelector('.dialog-back')),
+      toast,
+    })
+  : null;
+let liveSidebarCtrl = null;
+let liveSidebarLoading = false;
+function syncLiveSidebarState(immediate = false) {
+  if (isSidePanel) return;
+  const enabled = state?.settings?.modules?.liveSidebar !== false;
+  if (enabled && !liveSidebarCtrl && !liveSidebarLoading) {
+    liveSidebarLoading = true;
+    const startLoad = () => {
+      if (state?.settings?.modules?.liveSidebar === false || liveSidebarCtrl) {
+        liveSidebarLoading = false;
+        return;
+      }
+      Promise.all([
+        ensureStylesheet('css/live_sidebar.css', 'hd-css-live-sidebar'),
+        import('./live_sidebar.js'),
+      ]).then(([, m]) => {
+        liveSidebarLoading = false;
+        if (state?.settings?.modules?.liveSidebar !== false && !liveSidebarCtrl) {
+          liveSidebarCtrl = m.initLiveSidebar(v6Api);
+        }
+      }).catch(() => { liveSidebarLoading = false; });
+    };
+    if (immediate) startLoad();
+    else if (typeof requestIdleCallback === 'function') requestIdleCallback(startLoad, { timeout: 1200 });
+    else setTimeout(startLoad, 600);
+  } else if (!enabled && liveSidebarCtrl) {
+    try { liveSidebarCtrl.destroy(); } catch (_) {}
+    liveSidebarCtrl = null;
+  }
+}
+initAutoSync();
+setTimeout(() => { if (state) gcNoteMediaForState(state).catch(() => {}); }, 8000);
+
+function openFirstSketchpadFullscreen() {
+  for (const page of state?.pages || []) {
+    const sk = (page.items || []).find((it) => it.type === 'sketchpad');
+    if (sk) { openExpandModal(sk); return true; }
+  }
+  return false;
+}
+if (window.location.hash === '#quick-canvas') {
+  setTimeout(() => {
+    openFirstSketchpadFullscreen();
+    history.replaceState(null, '', window.location.pathname);
+  }, 250);
+}
+if (window.location.hash.startsWith('#notes-studio')) {
+  const nid = decodeURIComponent((window.location.hash.split('=')[1] || '').trim());
+  setTimeout(() => {
+    openNotesStudioById(nid);
+    history.replaceState(null, '', window.location.pathname);
+  }, 250);
+}
+window.addEventListener('message', (e) => {
+  if (e.source === window && e.data?.type === 'HD_OPEN_NOTES_STUDIO_IN_PAGE') {
+    openNotesStudioById(e.data.noteId || '');
+  }
+});
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'HD_QUICK_CANVAS_IMPORT') openFirstSketchpadFullscreen();
+    if (msg?.type === 'HD_VAULT_OPEN_STUDIO_LOCAL') openNotesStudioById(msg.noteId || '');
+    if (msg?.type === 'HD_EXPAND_WIDGET_LOCAL') {
+      const pid = String(msg.pageId || '');
+      const iid = String(msg.itemId || '');
+      let p = (pid && state?.pages?.find((x) => x.id === pid)) || activePage;
+      let it = p?.items?.find((x) => x.id === iid) || null;
+      if (!it && iid) {
+        for (const cand of state?.pages || []) {
+          const found = cand.items?.find((x) => x.id === iid);
+          if (found) { p = cand; it = found; break; }
+        }
+      }
+      if (it) {
+        if (p && p !== activePage) {
+          activePage = p;
+          state.activePageId = p.id;
+          render();
+        }
+        openExpandModalInline(it);
+        sendResponse?.({ ok: true, handled: true });
+        return false;
+      }
+      sendResponse?.({ ok: false, handled: false });
+    }
+  });
+}
 
 document.getElementById('cmdkBtn')?.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -9001,6 +10302,13 @@ document.addEventListener('keydown', (e) => {
 
   // Strictly ignore all custom hotkeys while typing in input / textarea / contenteditable / select
   if (isTyping(e.target)) return;
+
+  // Help Mode: Ctrl+Shift+? always opens reference guide
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.code === 'Slash' || e.key === '?')) {
+    e.preventDefault();
+    openShortcutsHelpModal();
+    return;
+  }
 
   // Global master toggle silences every custom shortcut on the board
   if (state?.settings?.hotkeysEnabled === false) return;
@@ -9091,9 +10399,11 @@ document.addEventListener('keydown', (e) => {
     const targetPage = state?.pages?.[idx];
     if (targetPage && targetPage.id !== state.activePageId) {
       e.preventDefault();
+      triggerWorkspaceThemeTransition(app);
       state.activePageId = targetPage.id;
       render();
       saveOnly();
+      workspacesCtrl?.onPageActivated(state.activePageId);
     }
   }
 });

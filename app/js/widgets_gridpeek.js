@@ -15,24 +15,7 @@ const SNIP_SVG = {
 };
 
 export function playSoftChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
-    gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.75);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.78);
-    setTimeout(() => ctx.close().catch(() => {}), 900);
-  } catch (_) {}
+  window.HDSfxEngine?.play('chord');
 }
 
 // =========================================================================
@@ -277,10 +260,18 @@ export function attachPomodoro(card, item, ctx, expanded = false) {
     }
   };
 
+  let hiddenEndTimeout = 0;
+  const clearHiddenEnd = () => {
+    if (hiddenEndTimeout) {
+      clearTimeout(hiddenEndTimeout);
+      hiddenEndTimeout = 0;
+    }
+  };
   const stopTimerInterval = () => {
     running = false;
     clearInterval(timer);
     timer = 0;
+    clearHiddenEnd();
   };
 
   const stop = (resetActive = true) => {
@@ -316,6 +307,9 @@ export function attachPomodoro(card, item, ctx, expanded = false) {
         }
         ctx.saveOnly();
         ctx.toast('Фокус-сессия завершена. Время отдохнуть.');
+        if (document.documentElement?.getAttribute('data-perf') !== 'lite') {
+          import('./delight_confetti.js').then((m) => m.launchConfetti({ originEl: card })).catch(() => {});
+        }
       } else {
         ctx.toast('Перерыв окончен. Можно вернуться к задачам.');
       }
@@ -345,6 +339,17 @@ export function attachPomodoro(card, item, ctx, expanded = false) {
 
   const startLoop = () => {
     clearInterval(timer);
+    clearHiddenEnd();
+    if (document.hidden) {
+      timer = 0;
+      if (running && endAt > 0) {
+        hiddenEndTimeout = setTimeout(() => {
+          hiddenEndTimeout = 0;
+          if (running && card.isConnected) tick();
+        }, Math.max(50, endAt - Date.now() + 50));
+      }
+      return;
+    }
     timer = setInterval(tick, 500);
   };
 
@@ -673,8 +678,29 @@ export function attachPomodoro(card, item, ctx, expanded = false) {
   }
   window.addEventListener('storage', onWinStorage);
 
+  const onPomoVisChange = () => {
+    if (!running || !card.isConnected) return;
+    if (document.hidden) {
+      clearInterval(timer);
+      timer = 0;
+      clearHiddenEnd();
+      if (endAt > 0) {
+        hiddenEndTimeout = setTimeout(() => {
+          hiddenEndTimeout = 0;
+          if (running && card.isConnected) tick();
+        }, Math.max(50, endAt - Date.now() + 50));
+      }
+    } else {
+      clearHiddenEnd();
+      tick();
+      if (running && card.isConnected) startLoop();
+    }
+  };
+  document.addEventListener('visibilitychange', onPomoVisChange);
+
   card._cleanup = () => {
     stopTimerInterval();
+    document.removeEventListener('visibilitychange', onPomoVisChange);
     if (onKey) document.removeEventListener('keydown', onKey);
     if (hasChromeLocalStorage() && chrome.storage.onChanged) {
       try { chrome.storage.onChanged.removeListener(onChromeStorageChanged); } catch (_) {}

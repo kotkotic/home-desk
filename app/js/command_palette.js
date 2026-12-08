@@ -8,7 +8,16 @@
 //   • Direct URL jump or web search fallback
 // =========================================================================
 
-import { THEMES, WIDGET_DEFS, EXPANDABLE_TYPES } from './model.js';
+import { THEMES, WIDGETS, WIDGET_DEFS, EXPANDABLE_TYPES } from './model.js';
+
+function pluralWidgets(n) {
+  const m100 = n % 100;
+  const m10 = n % 10;
+  if (m100 >= 11 && m100 <= 19) return 'виджетов';
+  if (m10 === 1) return 'виджет';
+  if (m10 >= 2 && m10 <= 4) return 'виджета';
+  return 'виджетов';
+}
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -185,7 +194,7 @@ export function createCommandPalette(api) {
       {
         id: 'act-picker', cat: 'actions', group: 'Действия', icon: ICONS.widget,
         title: 'Открыть каталог виджетов',
-        sub: '26 виджетов с живым превью', meta: hk('addWidget', 'N'),
+        sub: `${WIDGETS.length} ${pluralWidgets(WIDGETS.length)} с живым превью`, meta: hk('addWidget', 'N'),
         run: () => api.openWidgetPicker(),
       },
       {
@@ -205,6 +214,18 @@ export function createCommandPalette(api) {
         title: 'Шпаргалка по горячим клавишам',
         sub: 'Все сочетания клавиш Home Desk', meta: hk('shortcutsHelp', '?'),
         run: () => api.openShortcutsHelp(),
+      },
+      {
+        id: 'act-pin-screenshot', cat: 'actions', group: 'Действия', icon: ICONS.copy,
+        title: 'Закрепить скриншот (Pin Screenshot)',
+        sub: 'Выделить область экрана и закрепить поверх страницы', meta: 'Alt+S',
+        run: () => {
+          if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+            setTimeout(() => {
+              chrome.runtime.sendMessage({ type: 'HD_PIN_TRIGGER' }).catch(() => {});
+            }, 180);
+          }
+        },
       },
     );
 

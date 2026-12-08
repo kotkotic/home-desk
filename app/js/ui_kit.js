@@ -249,7 +249,7 @@ export function createGlassSelect({
 /**
  * Custom Toggle Switch
  */
-export function createGlassSwitch({ checked = false, onChange }) {
+export function createGlassSwitch({ checked = false, onChange, silent = false }) {
   const label = document.createElement('label');
   label.className = 'ui-switch';
   const inp = document.createElement('input');
@@ -260,7 +260,10 @@ export function createGlassSwitch({ checked = false, onChange }) {
   track.innerHTML = '<span class="ui-switch-thumb"></span>';
   label.appendChild(inp);
   label.appendChild(track);
-  inp.addEventListener('change', () => { if (onChange) onChange(inp.checked); });
+  inp.addEventListener('change', () => {
+    if (!silent) window.HDSfxEngine?.play('tick');
+    if (onChange) onChange(inp.checked);
+  });
   label.getValue = () => inp.checked;
   return label;
 }

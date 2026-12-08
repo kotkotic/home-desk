@@ -18,14 +18,14 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 const SVG = {
   expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   dup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   tidy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="6" rx="1.3"/><rect x="13" y="3" width="8" height="10" rx="1.3"/><rect x="3" y="11" width="8" height="10" rx="1.3"/><rect x="13" y="15" width="8" height="6" rx="1.3"/></svg>',
-  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-  zen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+  zen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5V6a2.5 2.5 0 0 1 2.5-2.5h2.5"/><path d="M15.5 3.5H18A2.5 2.5 0 0 1 20.5 6v2.5"/><path d="M20.5 15.5V18a2.5 2.5 0 0 1-2.5 2.5h-2.5"/><path d="M8.5 20.5H6A2.5 2.5 0 0 1 3.5 18v-2.5"/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
   kbd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>',
   ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
@@ -33,6 +33,7 @@ const SVG = {
   moveRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
   moveLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9Z"/></svg>',
   unpin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
 };
 
@@ -242,6 +243,7 @@ export function createSmartContextMenu(api) {
     const hk = (id, fallback = '') => (api.getHotkeyLabel ? api.getHotkeyLabel(id) : fallback);
     html += itemRow('add-here', SVG.plus, cellPos ? 'Добавить виджет сюда' : 'Добавить виджет', hk('addWidget', 'N'));
     html += itemRow('cmdk', SVG.search, 'Командная палитра', hk('commandPalette', 'Ctrl+K'));
+    html += itemRow('pin-screenshot', SVG.copy, 'Закрепить скриншот', 'Alt+S');
     html += `<div class="hd-ctx-sep"></div>`;
     html += `<div class="hd-ctx-sublabel">Авто-выравнивание сетки</div>`;
     const activeTidy = api.getTidyMode ? api.getTidyMode() : 'bento';
@@ -287,6 +289,7 @@ export function createSmartContextMenu(api) {
       close();
       if (act === 'add-here') api.openWidgetPicker(cellPos);
       else if (act === 'cmdk') api.openCommandPalette();
+      else if (act === 'pin-screenshot') api.pinScreenshot?.();
       else if (tidyMode) api.autoTidy(tidyMode);
       else if (act === 'edit') api.toggleEdit();
       else if (act === 'zen') api.toggleZen();
@@ -314,6 +317,7 @@ export function createSmartContextMenu(api) {
       </div>`;
 
     html += itemRow('edit-page', SVG.edit, 'Настроить страницу…');
+    html += itemRow('page-theme', SVG.palette, 'Тема этой страницы…', page.themeOverride ? '●' : '');
     html += itemRow('dup-page', SVG.dup, 'Дублировать страницу');
     if (count > 0) {
       html += itemRow('tidy-page', SVG.tidy, 'Выровнять виджеты (Bento)', api.getHotkeyLabel ? api.getHotkeyLabel('autoTidy') : 'T');
@@ -336,6 +340,7 @@ export function createSmartContextMenu(api) {
       const act = btn.dataset.act;
       close();
       if (act === 'edit-page') api.openPageModal?.(page);
+      else if (act === 'page-theme') api.openPageThemeModal?.(page);
       else if (act === 'dup-page') api.duplicatePage?.(page);
       else if (act === 'tidy-page') {
         if (state.activePageId !== page.id) api.switchPage(page.id);
@@ -365,43 +370,108 @@ export function openShortcutsModal(opts = {}) {
     if (typeof opts.getLabel === 'function') return opts.getLabel(id) || '—';
     return fallback;
   };
+  const gLblOf = (id, fallback) => {
+    if (typeof opts.getGlobalLabel === 'function') return opts.getGlobalLabel(id) || '—';
+    return fallback;
+  };
+  const tryActions = opts.tryActions && typeof opts.tryActions === 'object' ? opts.tryActions : {};
   const prevNext = [lblOf('prevPage', '['), lblOf('nextPage', ']')].filter((v) => v && v !== '—').join(' / ') || '—';
   const undoRedo = [lblOf('undo', 'Ctrl+Z'), lblOf('redo', 'Ctrl+Y')].filter((v) => v && v !== '—').join(' / ') || '—';
 
-  const rows = [
-    ['Быстрый поиск поверх сайтов', opts.chromeShortcut || 'Alt+T'],
-    ['Командная палитра', lblOf('commandPalette', 'Ctrl+K')],
-    ['Авто-выравнивание сетки', lblOf('autoTidy', 'T')],
-    ['Режим фокуса', lblOf('focusMode', 'F')],
-    ['Добавить виджет', lblOf('addWidget', 'N')],
-    ['Режим правки сетки', lblOf('editGrid', 'E')],
-    ['Фокус на поиске', lblOf('focusSearch', '/')],
-    ['Страница по номеру', '1 – 9'],
-    ['Пред. / След. страница', `${prevNext} · Alt+←/→`],
-    ['Отменить / Повторить', undoRedo],
-    ['Умное меню (доска/виджет/вкладка)', 'ПКМ'],
-    ['Шпаргалка клавиш', lblOf('shortcutsHelp', '?')],
-    ['Закрыть окно / режим', 'Esc'],
+  const PREVIEWS = {
+    launcher: '<svg viewBox="0 0 84 54" fill="none"><rect x="6" y="10" width="72" height="34" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/><rect x="11" y="15" width="62" height="9" rx="3" fill="var(--well)" stroke="var(--border)"/><circle cx="16" cy="19.5" r="2" stroke="var(--accent)" stroke-width="1.3"/><line x1="21" y1="19.5" x2="46" y2="19.5" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><rect x="11" y="28" width="62" height="11" rx="3" fill="var(--accent-soft)"/><line x1="15" y1="33.5" x2="36" y2="33.5" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><rect x="52" y="30" width="17" height="7" rx="2" fill="var(--accent)"/></svg>',
+    clipboard: '<svg viewBox="0 0 84 54" fill="none"><rect x="14" y="7" width="56" height="40" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/><rect x="19" y="12" width="46" height="7" rx="2.5" fill="var(--well)"/><circle cx="24" cy="25" r="2" fill="var(--accent)"/><line x1="29" y1="25" x2="58" y2="25" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/><line x1="22" y1="33" x2="52" y2="33" stroke="var(--ink-muted)" stroke-width="1.4" stroke-linecap="round"/><line x1="22" y1="40" x2="44" y2="40" stroke="var(--ink-muted)" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    note: '<svg viewBox="0 0 84 54" fill="none"><rect x="12" y="8" width="60" height="38" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/><rect x="12" y="8" width="60" height="10" rx="5" fill="var(--well)"/><circle cx="19" cy="13" r="1.5" fill="var(--accent)"/><line x1="18" y1="24" x2="42" y2="24" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/><line x1="18" y1="30" x2="38" y2="30" stroke="var(--ink-muted)" stroke-width="1.4" stroke-linecap="round"/><rect x="47" y="22" width="19" height="17" rx="3" fill="var(--well)" stroke="var(--border)"/><path d="M50 36l4-5 3 3 4-4 3 6" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    boosts: '<svg viewBox="0 0 84 54" fill="none"><rect x="8" y="8" width="68" height="38" rx="5" fill="var(--well)" stroke="var(--border)"/><rect x="44" y="12" width="28" height="30" rx="4" fill="var(--surface)" stroke="var(--border-strong)"/><line x1="49" y1="19" x2="60" y2="19" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/><rect x="62" y="17" width="6" height="4" rx="2" fill="var(--accent)"/><line x1="49" y1="27" x2="67" y2="27" stroke="var(--ink-muted)" stroke-width="1.3" stroke-linecap="round"/><line x1="49" y1="33" x2="63" y2="33" stroke="var(--ink-muted)" stroke-width="1.3" stroke-linecap="round"/><line x1="14" y1="18" x2="36" y2="18" stroke="var(--ink-muted)" stroke-width="1.6" stroke-linecap="round"/><line x1="14" y1="25" x2="32" y2="25" stroke="var(--ink-muted)" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    pin: '<svg viewBox="0 0 84 54" fill="none"><rect x="8" y="8" width="68" height="38" rx="5" fill="var(--well)" stroke="var(--border)" stroke-dasharray="3 2"/><rect x="18" y="14" width="44" height="26" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/><path d="M26 32l14-10" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/><path d="M35 21h6v6" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pip: '<svg viewBox="0 0 84 54" fill="none"><rect x="10" y="9" width="64" height="36" rx="5" fill="var(--well)" stroke="var(--border)"/><rect x="40" y="21" width="31" height="21" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><polygon points="52,29 52,35 58,32" fill="var(--accent)"/></svg>',
+    peek: '<svg viewBox="0 0 84 54" fill="none"><rect x="8" y="8" width="68" height="38" rx="5" fill="var(--well)" stroke="var(--border)" opacity="0.65"/><rect x="16" y="12" width="52" height="30" rx="5" fill="var(--surface)" stroke="var(--border-strong)"/><rect x="16" y="12" width="52" height="8" rx="4" fill="var(--accent-soft)"/><line x1="22" y1="26" x2="54" y2="26" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/><line x1="22" y1="32" x2="46" y2="32" stroke="var(--ink-muted)" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    zoom: '<svg viewBox="0 0 84 54" fill="none"><rect x="12" y="16" width="22" height="18" rx="3" fill="var(--well)" stroke="var(--border)"/><rect x="38" y="9" width="34" height="36" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M44 37l8-11 6 7 4-5 6 9" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="62" cy="18" r="3" fill="var(--accent)"/></svg>',
+    selection: '<svg viewBox="0 0 84 54" fill="none"><line x1="14" y1="16" x2="66" y2="16" stroke="var(--ink-muted)" stroke-width="1.5" stroke-linecap="round"/><rect x="14" y="22" width="38" height="7" rx="2" fill="var(--accent-soft)"/><line x1="16" y1="25.5" x2="50" y2="25.5" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round"/><rect x="20" y="33" width="44" height="12" rx="4" fill="var(--surface)" stroke="var(--border-strong)"/><circle cx="28" cy="39" r="2.2" fill="var(--accent)"/><circle cx="38" cy="39" r="2.2" fill="var(--ink-muted)"/><circle cx="48" cy="39" r="2.2" fill="var(--ink-muted)"/><circle cx="58" cy="39" r="2.2" fill="var(--ink-muted)"/></svg>',
+    vinyl: '<svg viewBox="0 0 84 54" fill="none"><rect x="10" y="10" width="64" height="34" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/><circle cx="27" cy="27" r="11" fill="var(--well)" stroke="var(--border-strong)"/><circle cx="27" cy="27" r="3.5" fill="var(--accent)"/><line x1="44" y1="22" x2="66" y2="22" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><rect x="44" y="29" width="22" height="3" rx="1.5" fill="var(--well)"/><rect x="44" y="29" width="13" height="3" rx="1.5" fill="var(--accent)"/></svg>',
+  };
+
+  const globalCards = [
+    ['launcher', 'Быстрый поиск и конвертер', 'Поиск, команды `/` и калькулятор валют', gLblOf('launcher', opts.chromeShortcut || 'Alt+T'), 'launcher'],
+    ['clipboard', 'История буфера обмена', 'Ссылки, фрагменты кода, цвета и изображения', gLblOf('clipboard', 'Alt+V'), 'clipboard'],
+    ['note', 'Плавающая заметка', 'Быстрые заметки с фото поверх сайтов', gLblOf('note', 'Alt+N'), 'note'],
+    ['boosts', 'Настройки сайта и чтение', `Smart Dark, Element Zapper (${gLblOf('boosts', 'Alt+B')}) и Reader Mode (${gLblOf('reader', 'Alt+R')})`, gLblOf('boosts', 'Alt+B'), 'siteBoosts'],
+    ['pin', 'Pin Screenshot', 'Обрезка области и аннотации поверх окон', gLblOf('screenshot', 'Alt+S'), 'pinScreenshot'],
+    ['pip', 'Откреплённое видео (PiP)', 'Плавающий плеер вне основного окна', gLblOf('pip', 'Alt+P'), 'floatingPip'],
+    ['peek', 'Предпросмотр ссылки (Peek)', 'Быстрый просмотр без перехода во вкладку', 'Alt+Click', ''],
+    ['zoom', 'Просмотрщик картинок', 'Зум колёсиком до 1000%, перемещение мышью и поворот', 'ПКМ по фото', ''],
+    ['selection', 'Панель выделения текста', 'Перевод, сниппет и Read Later в 1 клик', 'Выделение', ''],
+    ['vinyl', 'Виниловый плеер и микшер', 'Громкость до 250% и скорость воспроизведения', gLblOf('vinyl', 'Alt+M'), ''],
   ];
+
+  const boardRows = [
+    ['Командная палитра', lblOf('commandPalette', 'Ctrl+K'), 'cmdk'],
+    ['Режим фокуса (Zen)', lblOf('focusMode', 'F'), 'focus'],
+    ['Добавить виджет', lblOf('addWidget', 'N'), 'addWidget'],
+    ['Режим правки сетки', lblOf('editGrid', 'E'), ''],
+    ['Авто-выравнивание (Bento)', lblOf('autoTidy', 'T'), ''],
+    ['Страницы и переключение', `1–9 · ${prevNext} · Alt+←/→`, ''],
+    ['Отменить / Повторить', undoRedo, ''],
+    ['Справка и горячие клавиши', `${lblOf('shortcutsHelp', '?')} · Ctrl+Shift+?`, ''],
+    ['Закрыть окно / режим', 'Esc', ''],
+  ];
+
+  const renderVisualCards = (cards) => cards.map(([prevKey, title, desc, key, tryId]) => {
+    const canTry = Boolean(tryId && typeof tryActions[tryId] === 'function');
+    return `<div class="kbd-visual-card">
+      <div class="kbd-preview-box" aria-hidden="true">${PREVIEWS[prevKey] || ''}</div>
+      <div class="kbd-vc-body">
+        <div class="kbd-vc-top">
+          <span class="kbd-vc-title">${esc(title)}</span>
+          <kbd>${esc(key)}</kbd>
+        </div>
+        <div class="kbd-vc-bottom">
+          <span class="kbd-vc-desc">${esc(desc)}</span>
+          ${canTry ? `<button type="button" class="kbd-try-btn" data-try="${esc(tryId)}">Попробовать</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const renderRows = (rows) => rows.map(([lbl, key, tryId]) => {
+    const canTry = Boolean(tryId && typeof tryActions[tryId] === 'function');
+    return `<div class="kbd-modal-row">
+      <span class="kbd-row-lbl">${esc(lbl)}</span>
+      <span class="kbd-row-right">
+        ${canTry ? `<button type="button" class="kbd-try-btn" data-try="${esc(tryId)}">Попробовать</button>` : ''}
+        <kbd>${esc(key)}</kbd>
+      </span>
+    </div>`;
+  }).join('');
 
   const back = document.createElement('div');
   back.className = 'dialog-back hd-shortcuts-back';
   back.innerHTML = `
-    <div class="dialog" style="width:min(560px,92vw)" role="dialog" aria-modal="true" aria-label="Горячие клавиши">
+    <div class="dialog hd-shortcuts-dialog" style="width:min(900px,94vw)" role="dialog" aria-modal="true" aria-label="Справка Home Desk">
       <div class="dialog-head">
         <div class="dialog-head-left">
-          <h3>Горячие клавиши Home Desk</h3>
+          <h3>Справка и горячие клавиши Home Desk</h3>
           ${!enabled ? '<span class="hk-disabled-pill">Отключены</span>' : ''}
         </div>
         <button type="button" class="mp-close dialog-x" aria-label="Закрыть">✕</button>
       </div>
-      <div class="dialog-body">
-        <div class="kbd-modal-grid${!enabled ? ' is-disabled' : ''}">
-          ${rows.map(([lbl, key]) => `<div class="kbd-modal-row"><span>${esc(lbl)}</span><kbd>${esc(key)}</kbd></div>`).join('')}
+      <div class="dialog-body kbd-help-body">
+        <div class="kbd-help-section">
+          <div class="kbd-help-heading">Глобальные оверлеи и окна (на любом сайте)</div>
+          <div class="kbd-visual-grid${!enabled ? ' is-disabled' : ''}">
+            ${renderVisualCards(globalCards)}
+          </div>
         </div>
-        ${typeof opts.openSettings === 'function' ? `
+        <div class="kbd-help-section">
+          <div class="kbd-help-heading">Рабочий стол Home Desk</div>
+          <div class="kbd-modal-grid${!enabled ? ' is-disabled' : ''}">
+            ${renderRows(boardRows)}
+          </div>
+        </div>
+        ${(typeof opts.openModules === 'function' || typeof opts.openSettings === 'function') ? `
           <div class="kbd-modal-foot">
-            <button type="button" class="ghost kbd-modal-config">Настроить клавиши…</button>
+            ${typeof opts.openModules === 'function' ? '<button type="button" class="ghost kbd-modal-modules">Модули и исключения…</button>' : ''}
+            ${typeof opts.openSettings === 'function' ? '<button type="button" class="ghost kbd-modal-config">Настроить клавиши…</button>' : ''}
           </div>` : ''}
       </div>
     </div>`;
@@ -415,6 +485,19 @@ export function openShortcutsModal(opts = {}) {
   };
   document.addEventListener('keydown', onEsc, true);
   back.querySelector('.dialog-x').addEventListener('click', closeModal);
+  back.querySelectorAll('.kbd-try-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.try;
+      closeModal();
+      if (id && typeof tryActions[id] === 'function') {
+        tryActions[id]();
+      }
+    });
+  });
+  back.querySelector('.kbd-modal-modules')?.addEventListener('click', () => {
+    closeModal();
+    opts.openModules();
+  });
   back.querySelector('.kbd-modal-config')?.addEventListener('click', () => {
     closeModal();
     opts.openSettings();

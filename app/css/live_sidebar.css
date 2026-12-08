@@ -1,0 +1,1341 @@
+/* =========================================================================
+   Home Desk v7.0 — Module 10: Left Live Sidebar (YouTube / Twitch Tracker)
+   - Fixed left-edge overlay rail: never alters #app / #board 100% width or
+     sourceCols/relX responsive grid projection.
+   - Styled natively across all 4 Home Desk themes (Clay Studio, GTA VI Vice HUD,
+     Liquid Glass, Studio Matte Nothing) + custom panel alpha override.
+   - Compositor-only transitions (transform, opacity), concentric radii,
+     inline flex headers, zero double-nested inputs, prefers-reduced-motion.
+   ========================================================================= */
+
+:root {
+  --ls-width: 328px;
+  --ls-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ls-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ls-z: 92;
+  --ls-z-peek: 1400;
+  --ls-live-dot: #22c55e;
+  --ls-yt-dot: #ef4444;
+  --ls-tw-dot: #9146ff;
+}
+
+/* Hide inside narrow Chrome Side Panel and Zen/Focus Mode */
+body.is-sidepanel .ls-root,
+body.zen-active .ls-root {
+  display: none !important;
+}
+
+/* ---------- Root Fixed Container ---------- */
+.ls-root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: var(--ls-z);
+  pointer-events: none;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Collapsed Edge Handle (Язычок) ---------- */
+.ls-handle {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  transform: translate3d(0, -50%, 0);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 28px;
+  min-height: 76px;
+  padding: 10px 0;
+  border-radius: 0 12px 12px 0;
+  background: var(--board);
+  border: 1px solid var(--border);
+  border-left: none;
+  box-shadow: var(--clay-hi), var(--clay-shadow-sm);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 180ms var(--ls-ease-out),
+    opacity 160ms var(--ls-ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-handle:hover {
+    color: var(--ink);
+    background: var(--surface-elev);
+    border-color: var(--border-strong);
+    transform: translate3d(2px, -50%, 0);
+  }
+}
+
+.ls-handle:active {
+  transform: translate3d(1px, -50%, 0) scale(0.97);
+}
+
+.ls-handle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring), var(--clay-shadow-sm);
+}
+
+.ls-root.is-open .ls-handle {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-100%, -50%, 0);
+}
+
+.ls-handle-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.ls-handle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ls-live-dot);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ls-live-dot) 24%, transparent);
+  flex-shrink: 0;
+}
+
+.ls-handle-dot[hidden] {
+  display: none;
+}
+
+.ls-handle-count {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.ls-handle-count[hidden] {
+  display: none;
+}
+
+/* ---------- Sliding Drawer Panel ---------- */
+.ls-panel {
+  position: fixed;
+  top: 12px;
+  left: 0;
+  bottom: 12px;
+  width: min(var(--ls-width), calc(100vw - 24px));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 20px 20px 0;
+  background: var(--board);
+  border: 1px solid var(--border);
+  border-left: none;
+  box-shadow: var(--clay-hi), 0 18px 42px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  opacity: 0;
+  transform: translate3d(-104%, 0, 0);
+  will-change: transform, opacity;
+  transition:
+    transform 190ms var(--ls-ease-out),
+    opacity 160ms var(--ls-ease-out);
+}
+
+.ls-root.is-open .ls-panel {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 260ms var(--ls-ease-drawer),
+    opacity 200ms var(--ls-ease-out);
+}
+
+/* Frosted lift when custom wallpaper or panel alpha override is active */
+body[data-bg="media"] .ls-panel,
+body[data-bg="media"] .ls-handle {
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+}
+
+[data-alpha-panels="1"] .ls-panel,
+[data-alpha-panels="1"] .ls-handle {
+  background-color: oklch(from var(--board) l c h / var(--user-panel-alpha));
+  backdrop-filter: blur(18px) saturate(1.28);
+  -webkit-backdrop-filter: blur(18px) saturate(1.28);
+}
+
+/* ---------- Drawer Header (Inline Flex Row) ---------- */
+.ls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 10px 14px;
+  border-bottom: 1px solid var(--border-subtle, var(--border));
+  flex-shrink: 0;
+}
+
+.ls-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ls-title-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink-muted);
+  opacity: 0.4;
+  flex-shrink: 0;
+  transition: background-color 180ms ease, opacity 180ms ease;
+}
+
+.ls-title-dot.is-active {
+  background: var(--ls-live-dot);
+  opacity: 1;
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--ls-live-dot) 24%, transparent);
+}
+
+.ls-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ls-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ls-ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.ls-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-icon-btn:hover {
+    color: var(--ink);
+    background: var(--surface-hover);
+    border-color: var(--border);
+  }
+}
+
+.ls-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.ls-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2.5px var(--focus-ring);
+}
+
+.ls-icon-btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.ls-icon-btn.is-spinning svg {
+  animation: ls-spin 720ms linear infinite;
+}
+
+@keyframes ls-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Segmented Tabs (YouTube / Twitch) ---------- */
+.ls-tabs-bar {
+  padding: 10px 12px 0;
+  flex-shrink: 0;
+}
+
+.ls-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--well);
+  border: 1px solid var(--border-subtle, var(--border));
+  box-shadow: var(--well-shadow);
+}
+
+.ls-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    transform 140ms var(--ls-ease-out),
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ls-tab svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-tab:hover:not(.is-active) {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+  }
+}
+
+.ls-tab:active {
+  transform: scale(0.97);
+}
+
+.ls-tab.is-active {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface-elev);
+  border-color: var(--border);
+  box-shadow: var(--clay-hi), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.ls-tab.is-active svg {
+  opacity: 1;
+}
+
+.ls-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ls-tab-badge.is-live {
+  background: color-mix(in srgb, var(--ls-live-dot) 18%, transparent);
+  color: var(--ok, #22c55e);
+}
+
+.ls-tab-badge[hidden] {
+  display: none;
+}
+
+/* ---------- Inline Add Form (Zero Double-Nested Inputs) ---------- */
+.ls-add-wrap {
+  padding: 10px 12px 0;
+  flex-shrink: 0;
+}
+
+.ls-add-wrap[hidden] {
+  display: none;
+}
+
+.ls-add-well {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 12px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: var(--well-shadow);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ls-add-well:focus-within {
+  background: var(--well-focus, var(--well));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2.5px var(--focus-ring);
+}
+
+.ls-add-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-family: inherit;
+}
+
+.ls-add-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.ls-add-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 140ms var(--ls-ease-out), background-color 140ms ease, opacity 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-add-submit:hover {
+    background: var(--accent-hover, var(--accent));
+  }
+}
+
+.ls-add-submit:active {
+  transform: scale(0.96);
+}
+
+.ls-add-submit:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.ls-add-hint {
+  margin-top: 5px;
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.ls-add-hint.is-error {
+  color: var(--danger);
+}
+
+/* ---------- Sub-toolbar (Subscriptions Toggle + Mark Seen) ---------- */
+.ls-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 6px;
+  flex-shrink: 0;
+}
+
+.ls-sub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms var(--ls-ease-out);
+}
+
+.ls-sub-btn svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0.78;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-sub-btn:hover {
+    color: var(--ink);
+    background: var(--surface-hover);
+    border-color: var(--border);
+  }
+}
+
+.ls-sub-btn:active {
+  transform: scale(0.97);
+}
+
+.ls-sub-btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ls-sub-btn[hidden] {
+  display: none;
+}
+
+/* ---------- Subscriptions Manager Drawer (Inline Collapsible) ---------- */
+.ls-subs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px 8px;
+  max-height: 168px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border-subtle, var(--border));
+  flex-shrink: 0;
+}
+
+.ls-subs-list[hidden] {
+  display: none;
+}
+
+.ls-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle, var(--border));
+}
+
+.ls-sub-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ls-sub-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-sub-handle {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-sub-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--ls-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-sub-del:hover {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+}
+
+.ls-sub-del:active {
+  transform: scale(0.94);
+}
+
+.ls-sub-del svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- Feed Scroll Container ---------- */
+.ls-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ls-body::-webkit-scrollbar,
+.ls-subs-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ls-body::-webkit-scrollbar-track,
+.ls-subs-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ls-body::-webkit-scrollbar-thumb,
+.ls-subs-list::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, rgba(128, 128, 128, 0.28));
+  border-radius: 999px;
+}
+
+.ls-body::-webkit-scrollbar-thumb:hover,
+.ls-subs-list::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover, rgba(128, 128, 128, 0.45));
+}
+
+/* ---------- YouTube Video Item Card ---------- */
+.ls-yt-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle, var(--border));
+  overflow: hidden;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms var(--ls-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-yt-card:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-elev);
+  }
+}
+
+.ls-yt-link {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  text-decoration: none;
+  color: inherit;
+  align-items: flex-start;
+}
+
+.ls-yt-thumb-wrap {
+  position: relative;
+  width: 104px;
+  aspect-ratio: 16 / 9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--well);
+  flex-shrink: 0;
+}
+
+.ls-yt-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ls-new-pill {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+.ls-yt-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ls-yt-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ls-yt-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.ls-yt-channel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.ls-yt-time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 8px 7px;
+}
+
+.ls-peek-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: var(--well);
+  border: 1px solid var(--border-subtle, var(--border));
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms var(--ls-ease-out);
+}
+
+.ls-peek-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-peek-btn:hover {
+    color: var(--ink);
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+  }
+}
+
+.ls-peek-btn:active {
+  transform: scale(0.96);
+}
+
+/* ---------- Twitch Streamer Card ---------- */
+.ls-section-label {
+  padding: 6px 2px 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ls-tw-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle, var(--border));
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.ls-tw-card.is-live {
+  border-color: color-mix(in srgb, var(--ls-live-dot) 34%, var(--border));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-tw-card:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-elev);
+  }
+}
+
+.ls-tw-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.ls-tw-preview-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--well);
+}
+
+.ls-tw-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ls-tw-live-chip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 16, 20, 0.82);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ls-tw-live-chip::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ls-live-dot);
+}
+
+.ls-tw-viewers-chip {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 16, 20, 0.82);
+  color: #f3f4f6;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-tw-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.ls-tw-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--well);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.ls-tw-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-tw-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ls-tw-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-tw-game {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-tw-stream-title {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: var(--ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Offline Compact Row */
+.ls-tw-offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle, var(--border));
+  text-decoration: none;
+  color: inherit;
+  opacity: 0.76;
+  transition: opacity 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-tw-offline:hover {
+    opacity: 1;
+    border-color: var(--border-strong);
+    background: var(--surface-elev);
+  }
+}
+
+.ls-tw-off-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ls-tw-off-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ink-muted);
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.ls-tw-off-status {
+  font-size: 11px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+/* ---------- Empty & Status States ---------- */
+.ls-empty {
+  margin: auto 0;
+  padding: 24px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ls-empty-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--ink-secondary);
+}
+
+.ls-empty-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ls-empty h3 {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+
+.ls-empty p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  margin: 0;
+  max-width: 240px;
+}
+
+.ls-empty-cta {
+  margin-top: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms var(--ls-ease-out), background-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ls-empty-cta:hover {
+    background: var(--accent-hover, var(--accent));
+  }
+}
+
+.ls-empty-cta:active {
+  transform: scale(0.96);
+}
+
+/* ---------- Footer Status Line ---------- */
+.ls-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+  font-size: 11px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.ls-foot-ts {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Built-in Lightweight Peek Modal (YouTube / Twitch Preview) ---------- */
+.ls-peek-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ls-z-peek);
+  background: var(--overlay-bg, rgba(12, 14, 20, 0.62));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  opacity: 0;
+  transition: opacity 180ms var(--ls-ease-out);
+}
+
+.ls-peek-backdrop.is-visible {
+  opacity: 1;
+}
+
+.ls-peek-dialog {
+  width: min(860px, 92vw);
+  border-radius: 18px;
+  background: var(--modal-bg, var(--board));
+  border: 1px solid var(--modal-border, var(--border-strong));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transform: scale(0.96);
+  opacity: 0;
+  transition: transform 220ms var(--ls-ease-out), opacity 180ms var(--ls-ease-out);
+}
+
+.ls-peek-backdrop.is-visible .ls-peek-dialog {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.ls-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  background: var(--modal-header, var(--surface));
+  border-bottom: 1px solid var(--border);
+}
+
+.ls-peek-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-peek-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ls-peek-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 140ms var(--ls-ease-out), background-color 140ms ease;
+}
+
+.ls-peek-open-link:active {
+  transform: scale(0.96);
+}
+
+.ls-peek-frame-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0c10;
+}
+
+.ls-peek-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* =========================================================================
+   THEME-SPECIFIC REFINEMENTS (All 4 Home Desk Themes)
+   ========================================================================= */
+
+/* 1. GTA VI · Vice HUD — Sharp 2px HUD Geometry & Condensed Display Title */
+[data-theme="gta6"] .ls-handle {
+  border-radius: 0 2px 2px 0;
+  background: var(--modal-bg);
+  border-color: var(--border-strong);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+
+[data-theme="gta6"] .ls-panel {
+  border-radius: 0 2px 2px 0;
+  background: var(--modal-bg);
+  border-color: var(--border-strong);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+}
+
+[data-theme="gta6"] .ls-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="gta6"] .ls-tabs,
+[data-theme="gta6"] .ls-tab,
+[data-theme="gta6"] .ls-add-well,
+[data-theme="gta6"] .ls-add-submit,
+[data-theme="gta6"] .ls-icon-btn,
+[data-theme="gta6"] .ls-yt-card,
+[data-theme="gta6"] .ls-yt-thumb-wrap,
+[data-theme="gta6"] .ls-tw-card,
+[data-theme="gta6"] .ls-tw-preview-wrap,
+[data-theme="gta6"] .ls-tw-offline,
+[data-theme="gta6"] .ls-sub-row,
+[data-theme="gta6"] .ls-peek-dialog,
+[data-theme="gta6"] .ls-peek-open-link,
+[data-theme="gta6"] .ls-empty-cta {
+  border-radius: 2px;
+}
+
+[data-theme="gta6"] .ls-tab.is-active {
+  border-left: 3px solid var(--accent);
+}
+
+[data-theme="gta6"] .ls-tw-card.is-live {
+  border-left: 3px solid var(--ls-live-dot);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="gta6"] .ls-yt-card:hover,
+  [data-theme="gta6"] .ls-tw-card:hover,
+  [data-theme="gta6"] .ls-tw-offline:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+}
+
+/* 2. Liquid Glass — Frosted 28px Specular Slab */
+[data-theme="liquid"] .ls-handle,
+[data-theme="liquid"] .ls-panel {
+  background: var(--glass-tint-strong, rgba(24, 28, 36, 0.72));
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  border-color: var(--glass-edge, rgba(255, 255, 255, 0.16));
+  box-shadow: var(--glass-hi), var(--glass-lo), var(--glass-shadow);
+}
+[data-theme="liquid"] .ls-panel {
+  border-radius: 0 22px 22px 0;
+}
+[data-theme="liquid"] .ls-tab,
+[data-theme="liquid"] .ls-empty-cta,
+[data-theme="liquid"] .ls-peek-open-link {
+  border-radius: 999px;
+}
+
+[data-theme="liquid"] .ls-yt-card,
+[data-theme="liquid"] .ls-tw-card,
+[data-theme="liquid"] .ls-tw-offline,
+[data-theme="liquid"] .ls-sub-row {
+  background: color-mix(in srgb, var(--surface-elev) 42%, transparent);
+  border-color: var(--border);
+  border-radius: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-theme="liquid"] .ls-yt-card:hover,
+  [data-theme="liquid"] .ls-tw-card:hover,
+  [data-theme="liquid"] .ls-tw-offline:hover {
+    background: color-mix(in srgb, var(--surface-elev) 64%, transparent);
+    border-color: var(--border-strong);
+  }
+}
+
+/* 3. Studio Matte · Nothing (Obsidian / Graphite / Chalk Day) */
+[data-theme="nothing"] .ls-panel {
+  border-radius: 0 12px 12px 0;
+  background: var(--board);
+  border-color: var(--border-strong);
+}
+
+[data-theme="nothing"] .ls-head {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 0);
+  background-size: 10px 10px;
+}
+
+[data-theme="nothing"] .ls-handle {
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+[data-theme="nothing"] .ls-yt-card,
+[data-theme="nothing"] .ls-tw-card,
+[data-theme="nothing"] .ls-tw-offline {
+  border-radius: 8px;
+}
+
+[data-theme="nothing"] .ls-tab.is-active {
+  background: var(--surface-elev);
+  border-color: var(--border-strong);
+}
+
+[data-theme="nothing"] .ls-tab.is-active::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+[data-theme="nothing"] .ls-yt-time,
+[data-theme="nothing"] .ls-foot-ts {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. Clay Studio · Warm Paper / Nocturne — Sharp 6px Editorial & Tactile Press */
+[data-theme="clay"] .ls-panel {
+  border-radius: 0 6px 6px 0;
+  border-color: var(--border-strong);
+}
+[data-theme="clay"] .ls-handle {
+  border-radius: 0 6px 6px 0;
+}
+[data-theme="clay"] .ls-tabs,
+[data-theme="clay"] .ls-tab,
+[data-theme="clay"] .ls-icon-btn,
+[data-theme="clay"] .ls-yt-card,
+[data-theme="clay"] .ls-tw-card,
+[data-theme="clay"] .ls-tw-preview-wrap,
+[data-theme="clay"] .ls-tw-offline,
+[data-theme="clay"] .ls-sub-row,
+[data-theme="clay"] .ls-empty-cta,
+[data-theme="clay"] .ls-peek-dialog,
+[data-theme="clay"] .ls-peek-open-link {
+  border-radius: var(--radius-control, 4px);
+}
+[data-theme="clay"] .ls-empty-cta:active,
+[data-theme="clay"] .ls-icon-btn:active {
+  transform: translateY(1px);
+}
+
+/* ---------- Reduced Motion Compliance ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ls-panel,
+  .ls-handle,
+  .ls-icon-btn,
+  .ls-tab,
+  .ls-yt-card,
+  .ls-peek-backdrop,
+  .ls-peek-dialog {
+    transition-duration: 1ms !important;
+  }
+  .ls-icon-btn.is-spinning svg {
+    animation: none !important;
+  }
+}

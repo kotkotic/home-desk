@@ -1,0 +1,1262 @@
+/* =========================================================================
+   Home Desk — Quick Canvas (Miro / Excalidraw-style Sketchpad)
+   Supports all 4 Home Desk themes:
+   - Clay Studio (Sand, Almond, Espresso)
+   - GTA VI · Vice HUD (Day, Dusk, Night)
+   - Liquid Glass (Noir, Midsummer)
+   - Studio Matte · Nothing (Obsidian Dot, Graphite Mono)
+   ========================================================================= */
+
+:root {
+  --qc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --qc-dock-r: 14px;
+  --qc-dock-pad: 5px;
+  --qc-btn-r: 9px;
+  --qc-dock-bg: color-mix(in srgb, var(--surface-elev) 92%, var(--desk));
+  --qc-dock-border: var(--border);
+  --qc-dock-shadow: 0 10px 28px rgba(24, 18, 12, 0.14), 0 2px 6px rgba(24, 18, 12, 0.08);
+}
+
+/* =========================================================================
+   1. COMPACT WIDGET TILE (Home Desk Grid)
+   ========================================================================= */
+.card.sketchpad .card-body {
+  padding: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.qc-compact [hidden],
+.qc-studio [hidden] {
+  display: none !important;
+}
+
+.qc-compact {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+}
+
+.qc-compact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.qc-compact-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qc-compact-board-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qc-compact-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.qc-compact-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qc-mini-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-chip, 8px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: transform 140ms var(--qc-ease-out), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.qc-mini-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.qc-mini-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.qc-mini-btn:active {
+  transform: scale(0.95);
+}
+
+.qc-mini-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.qc-compact-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 96px;
+  overflow: hidden;
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.qc-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+.qc-compact-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.qc-compact-empty span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  max-width: 210px;
+}
+
+/* =========================================================================
+   2. FULLSCREEN STUDIO MODE (Expanded Modal Override)
+   ========================================================================= */
+.expand-modal[data-widget-type="sketchpad"] {
+  width: min(98vw, 1860px);
+  max-width: none;
+  height: 94vh;
+  max-height: 94vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.expand-modal[data-widget-type="sketchpad"] .expand-head {
+  padding: 10px 16px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.expand-modal[data-widget-type="sketchpad"] .expand-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+}
+
+.expand-modal[data-widget-type="sketchpad"] .expanded-card {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.expand-modal[data-widget-type="sketchpad"] .expanded-card .card-body {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.qc-studio {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+}
+
+.qc-studio.is-drop-target::after {
+  content: 'Отпустите изображение, чтобы вставить на холст';
+  position: absolute;
+  inset: 16px;
+  z-index: 60;
+  border: 2px dashed var(--accent);
+  border-radius: var(--qc-dock-r);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* =========================================================================
+   3. FLOATING TOOLBARS & CONCENTRIC CHROME
+   ========================================================================= */
+.qc-float {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--qc-dock-pad);
+  border-radius: var(--qc-dock-r);
+  background: var(--qc-dock-bg);
+  border: 1px solid var(--qc-dock-border);
+  box-shadow: var(--clay-hi), var(--clay-lo), var(--qc-dock-shadow);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+}
+
+.qc-boards-pill {
+  top: 14px;
+  left: 14px;
+}
+
+.qc-tool-dock {
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+}
+
+.qc-actions-pill {
+  top: 14px;
+  right: 14px;
+}
+
+.qc-zoom-pill {
+  bottom: 14px;
+  left: 14px;
+}
+
+.qc-meta-pill {
+  bottom: 14px;
+  right: 14px;
+  gap: 6px;
+}
+
+.qc-dock-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: var(--border-subtle);
+  flex-shrink: 0;
+}
+
+/* Tool & Icon Buttons */
+.qc-tool-btn,
+.qc-icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--qc-btn-r);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: transform 140ms var(--qc-ease-out), background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.qc-tool-btn svg,
+.qc-icon-btn svg,
+.qc-pill-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.qc-tool-btn.is-active,
+.qc-width-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+  transition: none; /* Instant feedback on keyboard or click tool switch */
+}
+
+.qc-tool-kbd {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.qc-tool-btn.is-active .qc-tool-kbd {
+  opacity: 0.85;
+}
+
+.qc-tool-btn:active,
+.qc-icon-btn:active,
+.qc-pill-btn:active,
+.qc-width-btn:active,
+.qc-swatch:active {
+  transform: scale(0.95);
+}
+
+.qc-icon-btn:disabled,
+.qc-pill-btn:disabled {
+  opacity: 0.36;
+  pointer-events: none;
+}
+
+.qc-icon-btn.is-danger {
+  color: var(--danger);
+}
+
+/* Text + Icon Pill Buttons */
+.qc-pill-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--qc-btn-r);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: transform 140ms var(--qc-ease-out), background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.qc-pill-btn.is-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.qc-board-label {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qc-zoom-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 34px;
+  padding: 0 7px;
+  border: none;
+  background: transparent;
+  border-radius: var(--qc-btn-r);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.qc-save-state {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+/* =========================================================================
+   4. LEFT CONTEXTUAL STYLE RAIL
+   ========================================================================= */
+.qc-style-rail {
+  top: 70px;
+  left: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 11px;
+  width: 174px;
+  padding: 11px;
+  transition: opacity 150ms var(--qc-ease-out), transform 150ms var(--qc-ease-out);
+}
+.qc-style-rail.is-hidden {
+  opacity: 0;
+  transform: translateX(-8px);
+  pointer-events: none;
+}
+
+.qc-rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qc-rail-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.qc-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 20px);
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.qc-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--sw);
+  border: 1px solid var(--border-strong);
+  position: relative;
+  transition: transform 140ms var(--qc-ease-out), box-shadow 120ms ease;
+}
+
+.qc-swatch.is-none {
+  background:
+    linear-gradient(135deg, transparent 44%, var(--danger) 45%, var(--danger) 55%, transparent 56%),
+    var(--well);
+}
+
+.qc-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--qc-dock-bg), 0 0 0 4px var(--accent);
+}
+
+.qc-width-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.qc-width-btn {
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--well);
+  color: var(--ink);
+  border: 1px solid var(--border-subtle);
+  transition: transform 140ms var(--qc-ease-out), background-color 120ms ease;
+}
+
+.qc-width-btn span {
+  display: block;
+  width: 16px;
+  border-radius: 99px;
+  background: currentColor;
+}
+
+.qc-width-btn .qc-dash-preview {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px);
+}
+
+.qc-sel-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.qc-sel-btns .qc-icon-btn {
+  width: 100%;
+  height: 30px;
+  background: var(--well);
+}
+
+/* =========================================================================
+   5. POPOVERS (Boards List & Shortcuts Help) + INLINE TEXT EDITOR
+   ========================================================================= */
+.qc-popover {
+  position: absolute;
+  z-index: 35;
+  min-width: 220px;
+  padding: 8px;
+  border-radius: var(--qc-dock-r);
+  background: var(--qc-dock-bg);
+  border: 1px solid var(--qc-dock-border);
+  box-shadow: var(--clay-hi), var(--qc-dock-shadow);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  transform-origin: top left;
+  animation: qc-pop-in 160ms var(--qc-ease-out);
+}
+
+.qc-boards-pop {
+  top: calc(100% + 8px);
+  left: 0;
+  width: 248px;
+}
+
+.qc-help-pop {
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: 276px;
+  transform-origin: bottom right;
+}
+
+@keyframes qc-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.qc-pop-head,
+.qc-help-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 6px;
+}
+
+.qc-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.qc-board-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--qc-btn-r);
+  padding: 2px;
+}
+
+.qc-board-row.is-active {
+  background: var(--accent-soft);
+}
+
+.qc-board-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--ink);
+  border-radius: 7px;
+}
+
+.qc-board-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.qc-board-row-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.qc-board-row-act {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.qc-board-row-act.is-danger {
+  color: var(--danger);
+}
+
+.qc-help-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  padding: 2px 6px 4px;
+  font-size: 12px;
+}
+
+.qc-help-grid span:nth-child(odd) {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--well);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.qc-help-grid span:nth-child(even) {
+  color: var(--ink-secondary);
+  align-self: center;
+}
+
+/* Inline Canvas Text / Sticky Editor */
+.qc-inline-editor-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.qc-inline-ta {
+  position: absolute;
+  pointer-events: auto;
+  resize: none;
+  outline: none;
+  font-family: var(--font);
+  font-weight: 500;
+  line-height: 1.35;
+  overflow: hidden;
+}
+
+.qc-inline-ta.is-text {
+  background: transparent;
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  padding: 2px 4px;
+  min-height: 30px;
+}
+
+.qc-inline-ta.is-sticky {
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  padding: 18px 14px 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+/* Empty State Hint in Studio Mode */
+.qc-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.qc-empty-card {
+  padding: 12px 18px;
+  border-radius: var(--qc-dock-r);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-muted);
+  font-size: 13px;
+  max-width: 360px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.qc-empty-card kbd {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--well);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
+/* =========================================================================
+   6. POINTER-FINE HOVER STATES (Emil Design-Eng)
+   ========================================================================= */
+@media (hover: hover) and (pointer: fine) {
+  .qc-mini-btn:hover:not(.is-active),
+  .qc-tool-btn:hover:not(.is-active),
+  .qc-icon-btn:hover,
+  .qc-pill-btn:hover:not(.is-accent),
+  .qc-zoom-val:hover,
+  .qc-board-select:hover,
+  .qc-board-row-act:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .qc-pill-btn.is-accent:hover {
+    background: var(--accent-hover);
+  }
+
+  .qc-icon-btn.is-danger:hover,
+  .qc-board-row-act.is-danger:hover {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+    color: var(--danger);
+  }
+
+  .qc-swatch:hover {
+    transform: scale(1.08);
+  }
+}
+
+/* =========================================================================
+   7. THEME-SPECIFIC ADAPTATIONS (All 4 Home Desk Themes)
+   ========================================================================= */
+
+/* Theme 1: Clay Studio (Sand / Almond / Espresso) — Tactile Ceramic */
+[data-theme="clay"] .qc-float {
+  --qc-dock-r: 14px;
+  --qc-btn-r: 9px;
+  --qc-dock-bg: color-mix(in srgb, var(--surface-elev) 94%, var(--desk));
+}
+
+[data-theme="clay"][data-palette="espresso"] .qc-float {
+  --qc-dock-shadow: 0 12px 28px rgba(0, 0, 0, 0.44), 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+/* Theme 2: GTA VI · Vice HUD — Sharp 2px Tactical HUD */
+[data-theme="gta6"] .qc-float,
+[data-theme="gta6"] .qc-popover,
+[data-theme="gta6"] .qc-empty-card {
+  --qc-dock-r: 2px;
+  --qc-btn-r: 2px;
+  --qc-dock-bg: color-mix(in srgb, var(--surface-elev) 88%, var(--desk));
+  --qc-dock-border: color-mix(in srgb, var(--accent) 34%, var(--border));
+  --qc-dock-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+
+[data-theme="gta6"] .qc-swatch,
+[data-theme="gta6"] .qc-width-btn,
+[data-theme="gta6"] .qc-mini-btn {
+  border-radius: 2px;
+}
+
+/* Theme 3: Liquid Glass (Noir / Midsummer) — Frosted Specular Glass */
+[data-theme="liquid"] .qc-float,
+[data-theme="liquid"] .qc-popover {
+  --qc-dock-r: 16px;
+  --qc-btn-r: 11px;
+  --qc-dock-bg: rgba(28, 30, 38, 0.62);
+  --qc-dock-border: rgba(255, 255, 255, 0.16);
+  --qc-dock-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+}
+
+/* Theme 4: Studio Matte · Nothing (Obsidian Dot / Graphite Mono / Chalk Matte) */
+[data-theme="nothing"] .qc-float,
+[data-theme="nothing"] .qc-popover {
+  --qc-dock-r: 12px;
+  --qc-btn-r: 8px;
+  --qc-dock-bg: var(--surface-elev);
+  --qc-dock-border: var(--border-strong);
+  --qc-dock-shadow: var(--clay-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Responsive layout for narrow viewports */
+@media (max-width: 960px) {
+  .qc-pill-btn span {
+    display: none;
+  }
+  .qc-style-rail {
+    top: auto;
+    bottom: 62px;
+    left: 14px;
+    width: 172px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qc-popover {
+    animation: none;
+  }
+}
+
+.qce-root [hidden] {
+  display: none !important;
+}
+.qc-host-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.qc-engine-host {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.qce-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  user-select: none;
+}
+
+.qce-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  background: transparent;
+}
+.qce-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ── Excalidraw / Miro Floating Islands ── */
+.qc-board-island,
+.qc-export-island,
+.qce-toolbar,
+.qce-style-dock,
+.qce-zoom-pill {
+  position: absolute;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-control, 10px);
+  background: color-mix(in srgb, var(--surface-elev) 90%, var(--desk));
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), 0 1px 4px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* Compact board card: discreet top-left board pill (leaves top-right free for .card-expand-btn) + bottom-center floating tools pill */
+.qc-board-island {
+  top: 8px;
+  left: 8px;
+  padding: 3px 4px;
+  gap: 3px;
+}
+.qc-host-wrap.is-expanded .qc-board-island {
+  top: 12px;
+  left: 14px;
+  padding: 4px 5px;
+}
+.qc-export-island {
+  top: 12px;
+  right: 14px;
+}
+.qc-board-select {
+  height: 24px;
+  max-width: 126px;
+  padding: 0 7px;
+  border-radius: var(--radius-chip, 6px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.qc-host-wrap.is-expanded .qc-board-select {
+  height: 28px;
+  max-width: 168px;
+  font-size: 12.5px;
+}
+.qc-board-select:hover {
+  background: var(--surface-hover);
+}
+
+.qce-root.is-compact .qce-toolbar {
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 14px);
+  flex-wrap: nowrap;
+  padding: 3px 4px;
+  gap: 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.qce-root.is-compact .qce-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.qce-root.is-compact .qce-tools {
+  gap: 1px;
+}
+.qce-root.is-compact .qce-sep {
+  height: 14px;
+  margin: 0 2px;
+}
+
+.qce-root:not(.is-compact) .qce-toolbar {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 280px);
+  flex-wrap: nowrap;
+  padding: 4px 6px;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.qce-root:not(.is-compact) .qce-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.qce-style-dock {
+  top: 14px;
+  left: 14px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 9px;
+  width: auto;
+  min-width: 134px;
+}
+.has-board-island .qce-style-dock {
+  top: 58px;
+  left: 14px;
+}
+.qce-dock-block {
+  display: flex;
+  flex-direction: column;
+}
+.qce-dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.qce-range-row {
+  gap: 6px;
+}
+.qce-range-row .qce-w-range {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+.qce-dock-sep-h {
+  height: 1px;
+  width: 100%;
+  background: var(--border-subtle, var(--border));
+}
+
+.qce-tools, .qce-widths, .qce-size-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.qce-style-dock .qce-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  gap: 5px;
+}
+.qce-pop .qce-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.qce-style-dock .qce-widths {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.qce-style-dock .qce-wbtn {
+  width: 100%;
+  height: 26px;
+}
+
+.qce-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.qce-btn, .qce-wbtn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-chip, 7px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: transform 140ms var(--qc-ease-out), background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.qce-root.is-compact .qce-btn {
+  width: 21px;
+  height: 21px;
+}
+.qce-btn svg { width: 15px; height: 15px; }
+.qce-root.is-compact .qce-btn svg { width: 12px; height: 12px; }
+.qce-btn:active, .qce-wbtn:active { transform: scale(0.95); }
+.qce-btn:hover, .qce-wbtn:hover { background: var(--surface-hover); color: var(--ink); }
+.qce-btn.is-active, .qce-wbtn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border, var(--accent));
+  color: var(--ink);
+}
+.qce-btn.is-danger:hover { color: var(--danger, #EF4444); border-color: color-mix(in srgb, var(--danger, #EF4444) 40%, transparent); }
+.qce-wbtn i {
+  display: block;
+  width: 14px;
+  border-radius: 99px;
+  background: currentColor;
+}
+.qce-sw {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.24);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.qce-sw.is-active {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent);
+}
+.qce-color-pick {
+  position: relative;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-chip, 7px);
+  border: 1px solid var(--border);
+  background: var(--well);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.qce-color-pick:hover { color: var(--ink); border-color: var(--border-strong); }
+.qce-color-pick svg { width: 14px; height: 14px; }
+.qce-color-native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.qce-w-range {
+  width: 68px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.qce-w-val {
+  min-width: 28px;
+  font-size: 11px;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  text-align: right;
+}
+.qce-style-pop-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.qce-cur-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  display: block;
+}
+.qce-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  top: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 8px 10px;
+  border-radius: var(--radius-control, 12px);
+  background: var(--surface-elev);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 214px;
+}
+.qce-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.qce-size-row {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  justify-content: space-between;
+}
+.qce-inline-text {
+  position: absolute;
+  min-width: 90px;
+  min-height: 28px;
+  max-width: 75%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-weight: 500;
+  line-height: 1.35;
+  resize: both;
+  outline: none;
+  z-index: 5;
+}
+.qce-zoom-pill {
+  right: 14px;
+  bottom: 14px;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+.qce-zoom-pill button {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.qce-zoom-pill button:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.qce-zoom-pill svg { width: 12px; height: 12px; }
+
+/* Theme Harmony for Quick Canvas Floating Islands */
+[data-theme="liquid"] .qc-board-island,
+[data-theme="liquid"] .qc-export-island,
+[data-theme="liquid"] .qce-toolbar,
+[data-theme="liquid"] .qce-style-dock,
+[data-theme="liquid"] .qce-zoom-pill {
+  border-radius: 999px;
+  border-color: var(--glass-edge, rgba(255, 255, 255, 0.18));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+[data-theme="liquid"] .qce-style-dock {
+  border-radius: 18px;
+}
+[data-theme="liquid"] .qce-btn,
+[data-theme="liquid"] .qc-mini-btn {
+  border-radius: 999px;
+}
+
+[data-theme="clay"] .qc-board-island,
+[data-theme="clay"] .qc-export-island,
+[data-theme="clay"] .qce-toolbar,
+[data-theme="clay"] .qce-style-dock {
+  border-radius: var(--radius-control, 6px);
+  box-shadow: 0 4px 14px rgba(24, 18, 12, 0.10);
+}
+[data-theme="clay"] .qce-btn:active,
+[data-theme="clay"] .qc-mini-btn:active {
+  transform: translateY(1px);
+}
+
+[data-theme="gta6"] .qc-board-island,
+[data-theme="gta6"] .qc-export-island,
+[data-theme="gta6"] .qce-toolbar,
+[data-theme="gta6"] .qce-style-dock,
+[data-theme="gta6"] .qce-btn,
+[data-theme="gta6"] .qc-mini-btn,
+[data-theme="gta6"] .qce-zoom-pill {
+  border-radius: 2px;
+}
+[data-theme="gta6"] .qce-btn.is-active,
+[data-theme="gta6"] .qce-wbtn.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+[data-theme="nothing"] .qc-board-island,
+[data-theme="nothing"] .qc-export-island,
+[data-theme="nothing"] .qce-toolbar,
+[data-theme="nothing"] .qce-style-dock {
+  border-radius: var(--radius-control, 8px);
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 900px) {
+  .qce-root:not(.is-compact) .qce-toolbar {
+    max-width: calc(100% - 24px);
+    top: auto;
+    bottom: 12px;
+  }
+  .has-board-island .qce-style-dock,
+  .qce-style-dock {
+    top: 56px;
+    left: 10px;
+    width: 112px;
+  }
+}
+

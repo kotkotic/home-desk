@@ -32,6 +32,7 @@
   let live = null;
   let hiddenOnTab = false;
   let lastSessionId = null;
+  let lastChimedSessionId = '';
   let hostEl = null;
   let shadow = null;
   let pillEl = null;
@@ -918,6 +919,13 @@
     const metaLabel = customGoal || modeInfo.label;
 
     if (live.active && !live.paused && rem <= 0) {
+      if (!showingDone) {
+        const sid = String(live.sessionId || live.endAt || '');
+        if (sid && sid !== lastChimedSessionId) {
+          lastChimedSessionId = sid;
+          window.HDSfxEngine?.play('chord');
+        }
+      }
       showingDone = true;
       pillEl.classList.add('is-done');
       pillEl.classList.remove('is-last-min', 'is-paused');

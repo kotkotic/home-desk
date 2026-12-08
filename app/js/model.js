@@ -2,7 +2,12 @@
 // supports multi-theme + per-theme style variants (Clay Studio & GTA VI Vice HUD),
 // and safely migrates removed legacy widgets (such as teleprompter -> note archive).
 import { QUOTES } from './presets.js';
-import { DEFAULT_HOTKEYS, normalizeHotkeys } from './hotkeys.js';
+import {
+  DEFAULT_HOTKEYS,
+  normalizeHotkeys,
+  DEFAULT_GLOBAL_HOTKEYS,
+  normalizeGlobalHotkeys,
+} from './hotkeys.js';
 import { defaultSurfaceAlpha, normalizeSurfaceAlpha } from './surface_alpha.js';
 import { normalizeIconScale } from './icon_scale.js';
 import { normalizeTextScale } from './text_scale.js';
@@ -20,63 +25,83 @@ export const DENSITIES = {
 };
 export const DEFAULT_DENSITY = 'standard';
 
-// Unified Multi-Theme Registry: each theme defines its own style variants (light/dark/time-of-day/etc.)
+// Unified Multi-Theme Registry: each theme defines its own style variants (including Auto Day/Night)
+export const THEME_DEFAULT_RADIUS = Object.freeze({
+  clay: 6,
+  gta6: 2,
+  liquid: 22,
+  nothing: 12,
+});
+
 export const THEMES = {
   clay: {
     id: 'clay',
-    name: 'Clay Studio',
-    tagline: 'Тактильная матовая керамика и тёплый контраст',
+    name: 'Clay Studio · Warm Paper',
+    tagline: 'Архивная бумага, тонкие линии и ноктюрн',
     supportsRelief: true,
     supportsRadius: true,
     supportsGrain: true,
-    supportsAutoTime: false,
+    supportsAutoTime: true,
     defaultStyle: 'sand',
     styles: [
       {
+        id: 'auto',
+        palette: 'auto',
+        label: 'Авто',
+        shortLabel: 'Авто',
+        toneLabel: 'День / Ночь',
+        tone: 'auto',
+        desc: '07–20 Warm Paper · 20–07 Nocturne',
+        accent: '#C64123',
+        lip: '#8D2811',
+        swatches: ['#FAF7F1', '#C64123', '#1B1917'],
+        preview: { desk: 'linear-gradient(135deg,#EAE5DA 0%,#DFD7C8 50%,#1B1917 100%)', panel: '#FAF7F1', card: '#FAF7F1', accent: '#C64123', note: '#F3E9CB', ink: '#1F1B17' },
+      },
+      {
         id: 'sand',
         palette: 'sand',
-        label: 'Sand Clay',
-        shortLabel: 'Песок',
+        label: 'Warm Paper',
+        shortLabel: 'Бумага',
         toneLabel: 'Светлая',
         tone: 'light',
-        desc: 'Тёплая матовая керамика и лавандовый акцент',
-        accent: '#6E5CB4',
-        lip: '#4E3E8E',
-        swatches: ['#EFE6DB', '#6E5CB4', '#F1D996'],
-        preview: { desk: '#DFD3C5', panel: '#EFE6DB', card: '#F6EFE6', accent: '#6E5CB4', note: '#F1D996', ink: '#2B2520' },
+        desc: 'Тёплая архивная бумага и киноварный акцент',
+        accent: '#C64123',
+        lip: '#8D2811',
+        swatches: ['#EAE5DA', '#FAF7F1', '#C64123'],
+        preview: { desk: '#EAE5DA', panel: '#E2DCD0', card: '#FAF7F1', accent: '#C64123', note: '#F3E9CB', ink: '#1F1B17' },
       },
       {
         id: 'almond',
         palette: 'almond',
-        label: 'Warm Almond',
+        label: 'Almond',
         shortLabel: 'Миндаль',
         toneLabel: 'Тёплая',
         tone: 'light',
-        desc: 'Плотный миндальный фон и терракотовый акцент',
-        accent: '#9E4E28',
-        lip: '#763618',
-        swatches: ['#E8D9C8', '#9E4E28', '#C5D0A2'],
-        preview: { desk: '#D4C1AD', panel: '#E8D9C8', card: '#F0E3D4', accent: '#9E4E28', note: '#C5D0A2', ink: '#29211B' },
+        desc: 'Плотный миндаль и благородный бордовый акцент',
+        accent: '#8F1D3A',
+        lip: '#5B0F23',
+        swatches: ['#E2D9CA', '#F5EFE4', '#8F1D3A'],
+        preview: { desk: '#E2D9CA', panel: '#D9CEBC', card: '#F5EFE4', accent: '#8F1D3A', note: '#DCE4CE', ink: '#1F1A16' },
       },
       {
         id: 'espresso',
         palette: 'espresso',
-        label: 'Espresso Clay',
-        shortLabel: 'Эспрессо',
+        label: 'Nocturne',
+        shortLabel: 'Ноктюрн',
         toneLabel: 'Тёмная',
         tone: 'dark',
-        desc: 'Тёмная матовая керамика для вечера',
-        accent: '#ABA0EA',
-        lip: '#6A58B2',
-        swatches: ['#25211E', '#ABA0EA', '#3D3422'],
-        preview: { desk: '#1C1917', panel: '#25211E', card: '#2F2A26', accent: '#ABA0EA', note: '#3D3422', ink: '#F2EBE3' },
+        desc: 'Графитный ноктюрн и тёплая терракота для вечера',
+        accent: '#DF5D3F',
+        lip: '#A83E25',
+        swatches: ['#131210', '#1B1917', '#DF5D3F'],
+        preview: { desk: '#131210', panel: '#1B1917', card: '#23201D', accent: '#DF5D3F', note: '#2E2719', ink: '#EFECE6' },
       },
     ],
   },
   gta6: {
     id: 'gta6',
-    name: 'GTA VI · Vice HUD',
-    tagline: 'Острый HUD-интерфейс Leonida и Pause Editorial',
+    name: 'Vice HUD · Night Drive',
+    tagline: 'Тонированный индиго-HUD и неоновый контур на ховере',
     supportsRelief: false,
     supportsRadius: false,
     supportsGrain: false,
@@ -94,7 +119,7 @@ export const THEMES = {
         accent: '#FF3B82',
         lip: '#B8215A',
         swatches: ['#3A586E', '#F08A5D', '#38D9C0'],
-        preview: { desk: 'linear-gradient(135deg,#2e4a62 0%,#532f48 52%,#0f1526 100%)', panel: '#181a24', card: 'rgba(34,36,43,0.85)', accent: '#FF3B82', note: '#38D9C0', ink: '#FFFFFF' },
+        preview: { desk: 'linear-gradient(135deg,#2e4a62 0%,#532f48 52%,#0a0d16 100%)', panel: '#121521', card: 'rgba(20,25,38,0.88)', accent: '#FF3B82', note: '#38D9C0', ink: '#FFFFFF' },
       },
       {
         id: 'day',
@@ -106,7 +131,7 @@ export const THEMES = {
         desc: 'Пляж Майами, светлое стекло и Vice Hot Pink',
         accent: '#FF3B82',
         lip: '#B8215A',
-        bgImage: 'assets/gta6/bg_day.jpg',
+        bgImage: 'assets/gta6/bg_day.webp',
         swatches: ['#3A586E', '#F2F1EE', '#FF3B82'],
         preview: { desk: '#2E4A62', panel: '#22242B', card: 'rgba(242,241,238,0.92)', accent: '#FF3B82', note: '#38D9C0', ink: '#17191E' },
       },
@@ -120,7 +145,7 @@ export const THEMES = {
         desc: 'Приглушённый закат, сливовое стекло и янтарь',
         accent: '#F08A5D',
         lip: '#B35D37',
-        bgImage: 'assets/gta6/bg_dusk.jpg',
+        bgImage: 'assets/gta6/bg_dusk.webp',
         swatches: ['#3B2538', '#302734', '#F08A5D'],
         preview: { desk: '#3B2538', panel: '#201B24', card: '#302734', accent: '#F08A5D', note: '#E8B878', ink: '#FFF7F0' },
       },
@@ -131,25 +156,38 @@ export const THEMES = {
         shortLabel: 'Ночь',
         toneLabel: 'Leonida Bay',
         tone: 'dark',
-        desc: 'Глубокий графит-индиго и океанская бирюза',
+        desc: 'Глубокий индиго-графит и бирюза на ховере',
         accent: '#38D9C0',
         lip: '#1D8B7A',
-        bgImage: 'assets/gta6/bg_night.jpg',
-        swatches: ['#0D1018', '#1C2231', '#38D9C0'],
-        preview: { desk: '#0D1018', panel: '#131722', card: '#1C2231', accent: '#38D9C0', note: '#6EA8FF', ink: '#F3F6FC' },
+        bgImage: 'assets/gta6/bg_night.webp',
+        swatches: ['#0A0D16', '#161C2E', '#38D9C0'],
+        preview: { desk: '#0A0D16', panel: '#101522', card: '#161D30', accent: '#38D9C0', note: '#6EA8FF', ink: '#F3F6FC' },
       },
     ],
   },
   liquid: {
     id: 'liquid',
-    name: 'Liquid Glass',
-    tagline: 'Тихий графит, свет сквозь окно и стекло с бликом',
+    name: 'Liquid Glass · macOS',
+    tagline: 'Глубокое стекло, тонкий верхний блик и мягкие сквирклы',
     supportsRelief: false,
     supportsRadius: true,
     supportsGrain: false,
-    supportsAutoTime: false,
+    supportsAutoTime: true,
     defaultStyle: 'noir',
     styles: [
+      {
+        id: 'auto',
+        palette: 'auto',
+        label: 'Авто',
+        shortLabel: 'Авто',
+        toneLabel: 'День / Ночь',
+        tone: 'auto',
+        desc: '07–20 Midsummer · 20–07 Noir',
+        accent: '#F0C98A',
+        lip: '#C79A5B',
+        swatches: ['#2E2A24', '#14161A', '#E8ECF4'],
+        preview: { desk: 'linear-gradient(150deg,#2E2A24 0%,#1F2228 52%,#14161A 100%)', panel: 'rgba(30,32,38,0.55)', card: 'rgba(44,47,55,0.62)', accent: '#F0C98A', note: '#3A3E47', ink: '#FFFFFF' },
+      },
       {
         id: 'noir',
         palette: 'liquid-noir',
@@ -157,11 +195,11 @@ export const THEMES = {
         shortLabel: 'Noir',
         toneLabel: 'Тёмная',
         tone: 'dark',
-        desc: 'Закатное окно в студию: графитовый свет и матовое стекло',
+        desc: 'Чистый графитовый свет сквозь оптическое стекло',
         accent: '#E8ECF4',
         lip: '#B9C0CD',
-        swatches: ['#14161A', '#2A2D34', '#E8ECF4'],
-        preview: { desk: 'linear-gradient(150deg,#2A2D34 0%,#1F2228 46%,#14161A 100%)', panel: 'rgba(30,32,38,0.55)', card: 'rgba(44,47,55,0.62)', accent: '#E8ECF4', note: '#3A3E47', ink: '#FFFFFF' },
+        swatches: ['#14161A', '#242731', '#E8ECF4'],
+        preview: { desk: 'linear-gradient(150deg,#2A2D34 0%,#1F2228 46%,#14161A 100%)', panel: 'rgba(26,28,36,0.58)', card: 'rgba(38,41,52,0.64)', accent: '#E8ECF4', note: '#3A3E47', ink: '#FFFFFF' },
       },
       {
         id: 'midsummer',
@@ -170,7 +208,7 @@ export const THEMES = {
         shortLabel: 'Midsummer',
         toneLabel: 'Тёплая',
         tone: 'light',
-        desc: 'Тёплый медовый свет на закате и янтарное стекло',
+        desc: 'Тёплый медовый свет и янтарное стекло для дня',
         accent: '#F0C98A',
         lip: '#C79A5B',
         swatches: ['#1C1A17', '#2E2A24', '#F0C98A'],
@@ -181,13 +219,26 @@ export const THEMES = {
   nothing: {
     id: 'nothing',
     name: 'Studio Matte · Nothing',
-    tagline: 'Тёмный матовый графит Apple/macOS и акценты Nothing OS',
+    tagline: 'Матовый графит #0A0A0B, точечная фактура и красный акцент',
     supportsRelief: false,
     supportsRadius: true,
     supportsGrain: false,
-    supportsAutoTime: false,
+    supportsAutoTime: true,
     defaultStyle: 'obsidian',
     styles: [
+      {
+        id: 'auto',
+        palette: 'auto',
+        label: 'Авто',
+        shortLabel: 'Авто',
+        toneLabel: 'День / Ночь',
+        tone: 'auto',
+        desc: '07–20 Chalk Matte · 20–07 Obsidian Dot',
+        accent: '#D71921',
+        lip: '#9A1117',
+        swatches: ['#EFEFED', '#0A0A0B', '#D71921'],
+        preview: { desk: 'linear-gradient(135deg,#E8E8E5 0%,#44444A 50%,#0A0A0B 100%)', panel: '#111113', card: '#17171A', accent: '#D71921', note: '#232018', ink: '#F3F4F6' },
+      },
       {
         id: 'obsidian',
         palette: 'nothing-obsidian',
@@ -195,11 +246,11 @@ export const THEMES = {
         shortLabel: 'Obsidian',
         toneLabel: 'Тёмная',
         tone: 'dark',
-        desc: 'Глубокий матовый обсидиан, точечная сетка и фирменный красный акцент',
-        accent: '#E02424',
-        lip: '#9E1414',
-        swatches: ['#0E0F12', '#16171B', '#E02424'],
-        preview: { desk: '#0E0F12', panel: '#16171B', card: '#1C1E24', accent: '#E02424', note: '#232018', ink: '#F2F3F5' },
+        desc: 'Глубокий графит #0A0A0B, строгие 1px рамки и красный #D71921',
+        accent: '#D71921',
+        lip: '#9A1117',
+        swatches: ['#0A0A0B', '#111113', '#D71921'],
+        preview: { desk: '#0A0A0B', panel: '#111113', card: '#17171A', accent: '#D71921', note: '#232018', ink: '#F3F4F6' },
       },
       {
         id: 'graphite',
@@ -208,11 +259,24 @@ export const THEMES = {
         shortLabel: 'Graphite',
         toneLabel: 'Монохром',
         tone: 'dark',
-        desc: 'Чистый студийный графит и монохромный серебряный акцент',
-        accent: '#E6E8EE',
+        desc: 'Чистый студийный графит и серебряный монохром',
+        accent: '#E8EAEF',
         lip: '#9DA3B0',
-        swatches: ['#121316', '#1A1B20', '#E6E8EE'],
-        preview: { desk: '#121316', panel: '#1A1B20', card: '#21232A', accent: '#E6E8EE', note: '#24252B', ink: '#F2F3F5' },
+        swatches: ['#101114', '#16181D', '#E8EAEF'],
+        preview: { desk: '#101114', panel: '#16181D', card: '#1D1F26', accent: '#E8EAEF', note: '#24252B', ink: '#F3F4F6' },
+      },
+      {
+        id: 'day',
+        palette: 'nothing-day',
+        label: 'Chalk Matte',
+        shortLabel: 'Chalk',
+        toneLabel: 'Светлая',
+        tone: 'light',
+        desc: 'Матовый светлый мел и хирургический красный акцент',
+        accent: '#D71921',
+        lip: '#8E0E14',
+        swatches: ['#E8E8E5', '#F5F5F3', '#D71921'],
+        preview: { desk: '#E8E8E5', panel: '#EEEEEB', card: '#F5F5F3', accent: '#D71921', note: '#F3EBD1', ink: '#111113' },
       },
     ],
   },
@@ -220,7 +284,7 @@ export const THEMES = {
 
 // Backward-compatible flat palette map for Clay Studio
 export const CLAY_PALETTES = Object.fromEntries(
-  THEMES.clay.styles.map((st) => [st.id, st]),
+  THEMES.clay.styles.filter((st) => st.id !== 'auto').map((st) => [st.id, st]),
 );
 
 export function getGtaAutoTimeKey(now = new Date()) {
@@ -228,6 +292,16 @@ export function getGtaAutoTimeKey(now = new Date()) {
   if (h >= 6 && h < 17) return 'day';
   if (h >= 17 && h < 21) return 'dusk';
   return 'night';
+}
+
+export function getAutoStyleForTheme(themeId, now = new Date()) {
+  const h = now.getHours();
+  if (themeId === 'gta6') return getGtaAutoTimeKey(now);
+  const isDay = h >= 7 && h < 20;
+  if (themeId === 'clay') return isDay ? 'sand' : 'espresso';
+  if (themeId === 'liquid') return isDay ? 'midsummer' : 'noir';
+  if (themeId === 'nothing') return isDay ? 'day' : 'obsidian';
+  return 'sand';
 }
 
 export function resolveThemeConfig(settings = {}, now = new Date()) {
@@ -243,9 +317,9 @@ export function resolveThemeConfig(settings = {}, now = new Date()) {
   }
   const selectedStyle = theme.styles.find((x) => x.id === styleId) || theme.styles[0];
   let effectiveStyle = selectedStyle;
-  if (themeId === 'gta6' && selectedStyle.id === 'auto') {
-    const autoKey = getGtaAutoTimeKey(now);
-    effectiveStyle = theme.styles.find((x) => x.id === autoKey) || theme.styles[1];
+  if (selectedStyle.id === 'auto') {
+    const autoKey = getAutoStyleForTheme(themeId, now);
+    effectiveStyle = theme.styles.find((x) => x.id === autoKey) || theme.styles[1] || selectedStyle;
   }
   return {
     themeId,
@@ -270,6 +344,7 @@ export const WIDGET_CATEGORIES = [
 export const EXPANDABLE_TYPES = new Set([
   'kanban', 'note', 'calendar', 'habits', 'market', 'todo', 'breathing',
   'pomodoro', 'snippets', 'ambient', 'sessions', 'progress', 'moodtracker', 'rss',
+  'ghpulse', 'bmfolder', 'readlater', 'sketchpad', 'deadlines',
 ]);
 
 // Unconstrained board resize bounds; quick menu presets & Auto-Tidy use `presetMax`.
@@ -337,6 +412,7 @@ export const WIDGET_DEFS = {
   pingpong: {
     name: 'Ping-Pong',
     cat: 'relax',
+    hidden: true,
     desc: 'Мини-игра пинг-понг в стиле Nothing',
     glow: '#6E5CB4',
     span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
@@ -358,7 +434,7 @@ export const WIDGET_DEFS = {
   search: {
     name: 'Поиск',
     cat: 'tools',
-    desc: 'Поиск в Google, Яндекс, Brave, Perplexity, Wikipedia и др.',
+    desc: 'Поиск в Google, Яндекс, Brave и Perplexity',
     glow: '#94a3b8',
     span: [8, 2], min: [2, 1], presetMax: [16, 2], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
@@ -400,6 +476,7 @@ export const WIDGET_DEFS = {
   moodtracker: {
     name: 'Трекер настроения',
     cat: 'relax',
+    hidden: true,
     desc: 'Ежедневные отметки настроения и тренд',
     glow: '#f472b6',
     span: [6, 5], min: [2, 2], presetMax: [10, 9], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
@@ -407,6 +484,7 @@ export const WIDGET_DEFS = {
   coinflip: {
     name: 'Монетка',
     cat: 'relax',
+    hidden: true,
     desc: '3D-монетка с 4 скинами и плавной физикой',
     glow: '#d99e34',
     span: [3, 3], min: [1, 1], presetMax: [6, 6], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
@@ -428,21 +506,21 @@ export const WIDGET_DEFS = {
   ambient: {
     name: 'Фоновые звуки',
     cat: 'relax',
-    desc: 'Автономный микшер шума и звуков природы на Web Audio API',
+    desc: 'Микшер белого шума и звуков природы',
     glow: '#38bdf8',
     span: [6, 5], min: [2, 2], presetMax: [10, 8], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   sessions: {
     name: 'Сессии вкладок',
     cat: 'tools',
-    desc: 'Сохранение и восстановление открытых вкладок окна',
+    desc: 'Сохранение и восстановление открытых вкладок',
     glow: '#60a5fa',
     span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
   converter: {
     name: 'Конвертер валют',
     cat: 'info',
-    desc: 'Двусторонний пересчёт фиатных валют и криптовалют',
+    desc: 'Быстрый пересчёт фиатных и крипто-валют',
     glow: '#22c55e',
     span: [5, 4], min: [2, 2], presetMax: [9, 7], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
@@ -456,15 +534,52 @@ export const WIDGET_DEFS = {
   rss: {
     name: 'RSS Новости',
     cat: 'info',
-    desc: 'Чистая лента новостей из ваших RSS и Atom источников',
+    desc: 'Лента новостей из ваших RSS и Atom лент',
     glow: '#fb923c',
     span: [5, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
   },
+  ghpulse: {
+    name: 'GitHub Pulse',
+    cat: 'productivity',
+    desc: 'График коммитов, свежие PR и Issues по репам',
+    glow: '#60a5fa',
+    span: [7, 5], min: [3, 2], presetMax: [14, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  },
+  bmfolder: {
+    name: 'Папка закладок',
+    cat: 'tools',
+    desc: 'Живой доступ к выбранной папке закладок Chrome',
+    glow: '#fbbf24',
+    span: [7, 4], min: [2, 2], presetMax: [14, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  },
+  readlater: {
+    name: 'Прочитать позже',
+    cat: 'productivity',
+    desc: 'Очередь отложенных статей и видео с архивом',
+    glow: '#f472b6',
+    span: [6, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  },
+  sketchpad: {
+    name: 'Quick Canvas',
+    cat: 'productivity',
+    desc: 'Векторный скетчпад со схемами и картинками',
+    glow: '#8b5cf6',
+    span: [5, 5], min: [2, 2], presetMax: [12, 10], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  },
+  deadlines: {
+    name: 'Дедлайны',
+    cat: 'time',
+    desc: 'Обратный отсчёт до ближайших важных дат',
+    glow: '#f59e0b',
+    span: [6, 4], min: [2, 2], presetMax: [12, 8], max: [FREE_MAX_COLS, FREE_MAX_ROWS],
+  },
 };
 
-export const WIDGETS = Object.entries(WIDGET_DEFS).map(([type, d]) => ({
-  type, ...d, span: d.span.slice(), min: d.min.slice(), presetMax: (d.presetMax || d.max).slice(), max: d.max.slice(),
-}));
+export const WIDGETS = Object.entries(WIDGET_DEFS)
+  .filter(([, d]) => !d.hidden)
+  .map(([type, d]) => ({
+    type, ...d, span: d.span.slice(), min: d.min.slice(), presetMax: (d.presetMax || d.max).slice(), max: d.max.slice(),
+  }));
 
 export function defOf(type) {
   return WIDGET_DEFS[type] || {
@@ -504,6 +619,30 @@ export function isValidLauncherTheme(val) {
   return Boolean(THEMES[tid] && THEMES[tid].styles.some((s) => s.id === sid));
 }
 
+export const DEFAULT_MODULES = Object.freeze({
+  launcher: true,
+  clipboard: true,
+  note: true,
+  forceDark: true,
+  boosts: true,
+  reader: true,
+  screenshot: true,
+  peek: true,
+  hoverZoom: true,
+  vinyl: true,
+  selectionSquare: true,
+  liveSidebar: true,
+});
+
+export function normalizeExcludedDomain(raw) {
+  let s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  s = s.replace(/^[a-z]+:\/\//, '').split('/')[0].split('?')[0].split('#')[0].split(':')[0];
+  s = s.replace(/^\*\./, '').replace(/^www\./, '').replace(/\.+$/, '');
+  if (!s || !/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/i.test(s)) return '';
+  return s;
+}
+
 export function defaultSettings() {
   return {
     theme: 'clay',       // clay | gta6 | liquid
@@ -519,290 +658,612 @@ export function defaultSettings() {
     relief: 'tactile',   // tactile | flat (Clay)
     press: true,
     grain: true,
+    perfMode: 'auto',    // auto | lite | full
     density: DEFAULT_DENSITY,
     cols: 12,
     customAccent: null,
     surfaceAlpha: defaultSurfaceAlpha(),
     iconScale: null,
     textScale: null,
-    radius: 20,
+    radius: null,
     showNetBadge: true,
     netBadgeMetric: 'ping', // ping | speed
+    netHomeCountry: 'RU',
     hotkeysEnabled: true,
     hotkeys: { ...DEFAULT_HOTKEYS },
+    globalHotkeys: { ...DEFAULT_GLOBAL_HOTKEYS },
+    modules: { ...DEFAULT_MODULES },
+    excludedDomains: [],
     launcherTheme: 'sync', // sync | dark | <themeId>:<styleId>
-    background: { type: 'theme', value: '', mediaId: '', dim: 18, blur: 0, fit: 'cover', videoPaused: false, playbackRate: 1, adaptive: true, adaptiveIntensity: 'balanced', adaptiveSurfaces: true, adaptiveSwatch: '', cachedPalette: null }, // theme | color | media | image
+    background: { type: 'theme', value: '', mediaId: '', dim: 18, blur: 0, fit: 'cover', videoPaused: false, playbackRate: 1, adaptive: true, adaptiveIntensity: 'balanced', adaptiveSurfaces: true, adaptiveSwatch: '', cachedPalette: null, eveningDimEnabled: false, eveningDimStart: 21, eveningDimEnd: 7, eveningDimExtra: 28 }, // theme | color | media | image
   };
 }
 
-// Curated Bento Starter Templates (24-col desktop, 16-col medium, 12-col compact).
-// Every layout is a 100% solid rectangle with zero holes, zero overlaps, and balanced widget proportions.
-function _homeLinks() {
-  return [
-    { label: 'YouTube', url: 'https://www.youtube.com', icon: '▶', iconId: 'youtube', color: '#ff2b4a' },
-    { label: 'Telegram', url: 'https://web.telegram.org', icon: '✈', iconId: 'telegram', color: '#29b6f6' },
-    { label: 'GitHub', url: 'https://github.com', icon: '⌘', iconId: 'github', color: '#c9d1d9' },
-    { label: 'ChatGPT', url: 'https://chatgpt.com', icon: '✳', iconId: 'chatgpt', color: '#10a37f' },
-    { label: 'Gmail', url: 'https://mail.google.com', icon: 'M', iconId: 'gmail', color: '#ea4335' },
-    { label: 'Google Drive', url: 'https://drive.google.com', icon: '△', iconId: 'gdrive', color: '#34a853' },
-  ];
+function _futureDateIso(daysAhead = 7) {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysAhead);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`;
 }
 
-function _studyLinks() {
-  return [
-    { label: 'Google Drive', url: 'https://drive.google.com', icon: '△', iconId: 'gdrive', color: '#34a853' },
-    { label: 'Notion', url: 'https://www.notion.so', icon: 'N', iconId: 'notion', color: '#e5e7eb' },
-    { label: 'Wikipedia', url: 'https://ru.wikipedia.org', icon: 'W', iconId: 'wikipedia', color: '#cbd5e1' },
-    { label: 'Переводчик', url: 'https://translate.google.com', icon: 'A文', iconId: 'translate', color: '#4285f4' },
-    { label: 'ChatGPT', url: 'https://chatgpt.com', icon: '✳', iconId: 'chatgpt', color: '#10a37f' },
-    { label: 'GitHub', url: 'https://github.com', icon: '⌘', iconId: 'github', color: '#c9d1d9' },
-  ];
+function _bm(label, url, color, extra = {}) {
+  return { label, url, icon: '', iconMode: 'auto', color, ...extra };
 }
 
-function _homeNoteText() {
-  return 'Home Desk — твой рабочий стол\n\n• N — добавить виджет, E — настроить сетку\n• Темы Clay Studio, GTA VI · Vice HUD и Liquid Glass\n• AI-поиск, живые обои и полноэкранный режим на виджетах';
-}
+function _scaleBentoLayout(items, baseCols, baseRows, targetCols) {
+  const cols = Math.max(12, Math.round(Number(targetCols) || baseCols));
 
-function _homeTodos() {
-  return [
-    { id: uid(), text: 'Выбрать тему и живые обои в настройках', done: false },
-    { id: uid(), text: 'Настроить быстрые ссылки под свои сервисы', done: false },
-    { id: uid(), text: 'Попробовать полноэкранный режим у заметок или задач', done: false },
-  ];
+  // Narrow compact screens (<16 cols): clean 2-column vertical Bento stack
+  if (cols < 16) {
+    const half = Math.floor(cols / 2);
+    let leftY = 0;
+    let rightY = 0;
+    const sorted = items.slice().sort((a, b) => (a.pos[1] - b.pos[1]) || (a.pos[0] - b.pos[0]));
+    return sorted.map((it) => {
+      const copy = { ...it };
+      const isFull = ['search', 'minifolder', 'market', 'kanban', 'sketchpad'].includes(it.type) || it.span[0] >= baseCols * 0.55;
+      const h = Math.max(defOf(it.type).min[1] || 2, Math.min(6, it.span[1]));
+      if (isFull) {
+        const y = Math.max(leftY, rightY);
+        copy.pos = [0, y];
+        copy.span = [cols, Math.min(h, it.type === 'search' ? 2 : 5)];
+        leftY = y + copy.span[1];
+        rightY = leftY;
+      } else if (leftY <= rightY) {
+        copy.pos = [0, leftY];
+        copy.span = [half, h];
+        leftY += h;
+      } else {
+        copy.pos = [half, rightY];
+        copy.span = [cols - half, h];
+        rightY += h;
+      }
+      return copy;
+    });
+  }
+
+  // Canonical fit (small margin around baseCols)
+  if (cols >= baseCols && cols <= baseCols + 3) {
+    return items;
+  }
+
+  // Monotonic boundary mapping preserves 100% solid rectangles with 0 overlaps and 0 gaps
+  const sx = cols < baseCols ? (cols / baseCols) : Math.min(1.45, cols / baseCols);
+  const sy = cols > baseCols + 3 && sx > 1.2 ? 1.1 : 1;
+
+  const xs = new Set([0, baseCols]);
+  const ys = new Set([0, baseRows]);
+  for (const it of items) {
+    xs.add(it.pos[0]);
+    xs.add(it.pos[0] + it.span[0]);
+    ys.add(it.pos[1]);
+    ys.add(it.pos[1] + it.span[1]);
+  }
+  const sortedX = Array.from(xs).sort((a, b) => a - b);
+  const sortedY = Array.from(ys).sort((a, b) => a - b);
+
+  const mapX = new Map();
+  let prevX = -1;
+  sortedX.forEach((x, idx) => {
+    if (idx === 0) {
+      mapX.set(x, 0);
+      prevX = 0;
+      return;
+    }
+    let nx = Math.round(x * sx);
+    if (idx === sortedX.length - 1 && cols < baseCols) nx = cols;
+    const minStep = cols < baseCols ? 2 : 2;
+    if (nx <= prevX) nx = prevX + minStep;
+    mapX.set(x, nx);
+    prevX = nx;
+  });
+
+  // If compression pushed total width slightly past cols, clamp proportionally
+  const finalW = mapX.get(baseCols) || cols;
+  if (cols < baseCols && finalW > cols) {
+    const ratio = cols / finalW;
+    let last = 0;
+    sortedX.forEach((x, idx) => {
+      if (idx === 0) { mapX.set(x, 0); return; }
+      if (idx === sortedX.length - 1) { mapX.set(x, cols); return; }
+      let nx = Math.max(last + 2, Math.round(mapX.get(x) * ratio));
+      nx = Math.min(cols - (sortedX.length - 1 - idx) * 2, nx);
+      mapX.set(x, nx);
+      last = nx;
+    });
+  }
+
+  const mapY = new Map();
+  let prevY = -1;
+  sortedY.forEach((y, idx) => {
+    if (idx === 0) {
+      mapY.set(y, 0);
+      prevY = 0;
+      return;
+    }
+    let ny = Math.round(y * sy);
+    if (ny <= prevY) ny = prevY + 1;
+    mapY.set(y, ny);
+    prevY = ny;
+  });
+
+  return items.map((it) => {
+    const x1 = mapX.get(it.pos[0]) ?? it.pos[0];
+    const x2 = mapX.get(it.pos[0] + it.span[0]) ?? (x1 + it.span[0]);
+    const y1 = mapY.get(it.pos[1]) ?? it.pos[1];
+    const y2 = mapY.get(it.pos[1] + it.span[1]) ?? (y1 + it.span[1]);
+    return {
+      ...it,
+      pos: [x1, y1],
+      span: [Math.max(1, x2 - x1), Math.max(1, y2 - y1)],
+    };
+  });
 }
 
 export const STARTER_TEMPLATES = [
   {
-    id: 'home',
-    name: 'Главный стол',
-    short: 'Главный',
+    id: 'daily',
+    name: 'Повседневный стол',
+    short: 'Главная',
     icon: '🏠',
-    desc: 'Часы, погода, поиск, быстрые ссылки, задачи, привычки и заметка',
-    previewCols: 24,
-    previewRows: 12,
+    tag: 'Баланс',
+    desc: 'Часы, погода, цитата, поиск, панель ссылок, задачи и быстрая заметка',
+    previewCols: 22,
+    previewRows: 11,
     build(cols = 24) {
-      if (cols >= 24) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [6, 4] },
-          { ...createItem('weather'), pos: [0, 4], span: [6, 4], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('quote'), pos: [0, 8], span: [6, 4] },
-          { ...createItem('search'), pos: [6, 0], span: [10, 2] },
-          { ...createItem('minifolder'), pos: [6, 2], span: [10, 4], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-          { ...createItem('habits'), pos: [6, 6], span: [10, 6] },
-          { ...createItem('todo'), pos: [16, 0], span: [8, 6], todos: _homeTodos() },
-          { ...createItem('note'), pos: [16, 6], span: [8, 6], text: _homeNoteText() },
-        ];
-      }
-      if (cols >= 16) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-          { ...createItem('weather'), pos: [6, 0], span: [5, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('quote'), pos: [11, 0], span: [5, 3] },
-          { ...createItem('search'), pos: [0, 3], span: [16, 2] },
-          { ...createItem('minifolder'), pos: [0, 5], span: [8, 5], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-          { ...createItem('todo'), pos: [8, 5], span: [8, 5], todos: _homeTodos() },
-          { ...createItem('habits'), pos: [0, 10], span: [8, 6] },
-          { ...createItem('note'), pos: [8, 10], span: [8, 6], text: _homeNoteText() },
-        ];
-      }
-      return [
-        { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-        { ...createItem('weather'), pos: [6, 0], span: [6, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-        { ...createItem('search'), pos: [0, 3], span: [12, 2] },
-        { ...createItem('minifolder'), pos: [0, 5], span: [12, 3], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-        { ...createItem('todo'), pos: [0, 8], span: [6, 5], todos: _homeTodos() },
-        { ...createItem('note'), pos: [6, 8], span: [6, 5], text: _homeNoteText() },
+      const items = [
+        { ...createItem('clock'), pos: [0, 0], span: [6, 4], label: 'Часы', showDate: true, showSeconds: false, format24: true, worldClocks: [] },
+        { ...createItem('weather'), pos: [0, 4], span: [6, 4], label: 'Погода', city: 'Москва', lat: 55.7558, lon: 37.6173 },
+        { ...createItem('quote'), pos: [0, 8], span: [6, 3], label: 'Цитата дня', offset: 0 },
+        { ...createItem('search'), pos: [6, 0], span: [10, 2], label: 'Поиск', engine: 'google', aiMode: false, aiEngine: 'google_ai' },
+        {
+          ...createItem('minifolder'),
+          pos: [6, 2],
+          span: [10, 4],
+          label: 'Ежедневные',
+          iconSize: 'auto',
+          gridCols: 6,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('YouTube', 'https://www.youtube.com', '#ff2b4a'),
+            _bm('Telegram', 'https://web.telegram.org', '#29b6f6', { faviconDomain: 'telegram.org' }),
+            _bm('Gmail', 'https://mail.google.com', '#ea4335'),
+            _bm('ChatGPT', 'https://chatgpt.com', '#10a37f', { darkIcon: true }),
+            _bm('Google Drive', 'https://drive.google.com', '#34a853'),
+            _bm('Карты', 'https://maps.google.com', '#34d399'),
+          ],
+        },
+        {
+          ...createItem('todo'),
+          pos: [6, 6],
+          span: [10, 5],
+          label: 'Задачи на сегодня',
+          todos: [
+            { id: uid(), text: 'Настроить свои ссылки в папке «Ежедневные»', done: false },
+            { id: uid(), text: 'Попробовать темы Clay, Nothing, Liquid и Vice HUD', done: false },
+            { id: uid(), text: 'Нажать E для режима сетки или N для нового виджета', done: false },
+          ],
+        },
+        {
+          ...createItem('note'),
+          pos: [16, 0],
+          span: [6, 11],
+          label: 'Быстрая заметка',
+          text: 'Добро пожаловать в Home Desk\n\n• N — добавить виджет\n• E — редактировать сетку\n• Alt+T — поиск по вкладкам\n• Alt+N — плавающая заметка поверх сайтов\n\nЗаписывай сюда мысли, ссылки и короткие планы дня.',
+          html: '',
+          checks: [],
+        },
       ];
+      return _scaleBentoLayout(items, 22, 11, cols);
     },
   },
   {
-    id: 'work',
-    name: 'Работа и фокус',
-    short: 'Работа',
-    icon: '💻',
-    desc: 'Канбан, таймер Помодоро, поиск, сессии вкладок, задачи и заметки',
-    previewCols: 24,
-    previewRows: 13,
+    id: 'dev',
+    name: 'Код и Инженерия',
+    short: 'Работа / Dev',
+    icon: '⌘',
+    tag: 'Dev & AI',
+    desc: 'Мировое время, Deep Work, канбан спринта, AI-поиск, GitHub Pulse и сниппеты',
+    previewCols: 22,
+    previewRows: 11,
     build(cols = 24) {
-      if (cols >= 24) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-          { ...createItem('progress'), pos: [0, 3], span: [6, 3] },
-          { ...createItem('pomodoro'), pos: [6, 0], span: [6, 6] },
-          { ...createItem('search'), pos: [12, 0], span: [12, 2] },
-          { ...createItem('note'), pos: [12, 2], span: [6, 4], text: 'Фокус на сегодня:\n• Главная задача дня\n• Что закрыть до вечера' },
-          { ...createItem('sessions'), pos: [18, 2], span: [6, 4] },
-          { ...createItem('kanban'), pos: [0, 6], span: [18, 7] },
-          { ...createItem('todo'), pos: [18, 6], span: [6, 7] },
-        ];
-      }
-      if (cols >= 16) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [5, 3] },
-          { ...createItem('progress'), pos: [0, 3], span: [5, 3] },
-          { ...createItem('pomodoro'), pos: [5, 0], span: [5, 6] },
-          { ...createItem('search'), pos: [10, 0], span: [6, 2] },
-          { ...createItem('note'), pos: [10, 2], span: [6, 4], text: 'Фокус на сегодня:\n• ' },
-          { ...createItem('kanban'), pos: [0, 6], span: [16, 7] },
-        ];
-      }
-      return [
-        { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-        { ...createItem('progress'), pos: [0, 3], span: [6, 3] },
-        { ...createItem('pomodoro'), pos: [6, 0], span: [6, 6] },
-        { ...createItem('kanban'), pos: [0, 6], span: [12, 6] },
+      const items = [
+        {
+          ...createItem('clock'),
+          pos: [0, 0],
+          span: [5, 3],
+          label: 'Часы · UTC',
+          showDate: true,
+          showSeconds: true,
+          format24: true,
+          worldClocks: [
+            { id: 'wc_utc', label: 'UTC', timeZone: 'UTC' },
+            { id: 'wc_sf', label: 'SF', timeZone: 'America/Los_Angeles' },
+          ],
+        },
+        {
+          ...createItem('pomodoro'),
+          pos: [0, 3],
+          span: [5, 4],
+          label: 'Deep Work',
+          timerMode: 'pomodoro',
+          timerMin: 25,
+          timerSec: 0,
+          mode: 'work',
+          workMin: 25,
+          shortMin: 5,
+          longMin: 15,
+          sessions: 0,
+          goal: 'Спринт без отвлечений',
+          showOverlay: true,
+        },
+        { ...createItem('sessions'), pos: [0, 7], span: [5, 4], label: 'Сессии вкладок', sessions: [] },
+        { ...createItem('search'), pos: [5, 0], span: [11, 2], label: 'AI / Dev Поиск', engine: 'google', aiMode: true, aiEngine: 'claude' },
+        {
+          ...createItem('kanban'),
+          pos: [5, 2],
+          span: [11, 6],
+          label: 'Спринт',
+          columns: [
+            { id: 'backlog', name: 'Backlog', color: '#6E88B8' },
+            { id: 'progress', name: 'В работе', color: '#D71921' },
+            { id: 'review', name: 'Ревью', color: '#8B6CC4' },
+            { id: 'done', name: 'Готово', color: '#5A9E4B' },
+          ],
+          tasks: [
+            { id: uid(), col: 'progress', title: 'Рефакторинг сетки 24 cols', tag: 'UI' },
+            { id: uid(), col: 'review', title: 'PR #42: Auto-Tidy правила', tag: 'Core' },
+            { id: uid(), col: 'backlog', title: 'Написать тесты responsive_grid', tag: 'QA' },
+          ],
+        },
+        {
+          ...createItem('minifolder'),
+          pos: [5, 8],
+          span: [11, 3],
+          label: 'Dev & AI',
+          iconSize: 'auto',
+          gridCols: 6,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('GitHub', 'https://github.com', '#c9d1d9', { darkIcon: true }),
+            _bm('Claude', 'https://claude.ai', '#d97757'),
+            _bm('ChatGPT', 'https://chatgpt.com', '#10a37f', { darkIcon: true }),
+            _bm('MDN Docs', 'https://developer.mozilla.org', '#83d0f2'),
+            _bm('Stack Overflow', 'https://stackoverflow.com', '#f48024'),
+            _bm('Vercel', 'https://vercel.com', '#e2e8f0', { darkIcon: true }),
+          ],
+        },
+        { ...createItem('ghpulse'), pos: [16, 0], span: [6, 5], label: 'GitHub Pulse', username: '', repos: '', mode: 'commits' },
+        {
+          ...createItem('snippets'),
+          pos: [16, 5],
+          span: [6, 6],
+          label: 'Сниппеты',
+          snippets: [
+            { id: uid(), title: 'Git clean squash', text: 'git rebase -i HEAD~3 && git push --force-with-lease' },
+            { id: uid(), title: 'Local HTTP server', text: 'python3 -m http.server 8080' },
+            { id: uid(), title: 'PR Checklist', text: '- [ ] Lint & types\n- [ ] Responsive 1440×900\n- [ ] Zero console errors' },
+          ],
+        },
       ];
+      return _scaleBentoLayout(items, 22, 11, cols);
     },
   },
   {
     id: 'study',
-    name: 'Учёба и проекты',
+    name: 'Учёба и Конспекты',
     short: 'Учёба',
     icon: '📚',
-    desc: 'Календарь, таймер, задачи, заметки, сниппеты и быстрые ссылки',
-    previewCols: 24,
-    previewRows: 13,
+    tag: 'Обучение',
+    desc: 'Календарь, Помодоро, AI-тьютор, конспект лекции, дедлайны и статьи',
+    previewCols: 22,
+    previewRows: 11,
     build(cols = 24) {
-      if (cols >= 24) {
-        return [
-          { ...createItem('calendar'), pos: [0, 0], span: [9, 7] },
-          { ...createItem('pomodoro'), pos: [0, 7], span: [9, 6] },
-          { ...createItem('search'), pos: [9, 0], span: [8, 2] },
-          { ...createItem('todo'), pos: [9, 2], span: [8, 6] },
-          { ...createItem('snippets'), pos: [9, 8], span: [8, 5] },
-          { ...createItem('minifolder'), pos: [17, 0], span: [7, 4], label: 'Ресурсы', bookmarks: _studyLinks() },
-          { ...createItem('note'), pos: [17, 4], span: [7, 9], text: 'Конспект и идеи:\n• ' },
-        ];
-      }
-      if (cols >= 16) {
-        return [
-          { ...createItem('calendar'), pos: [0, 0], span: [8, 7] },
-          { ...createItem('search'), pos: [8, 0], span: [8, 2] },
-          { ...createItem('todo'), pos: [8, 2], span: [8, 5] },
-          { ...createItem('note'), pos: [0, 7], span: [8, 5], text: 'Конспект и идеи:\n• ' },
-          { ...createItem('snippets'), pos: [8, 7], span: [8, 5] },
-        ];
-      }
-      return [
-        { ...createItem('calendar'), pos: [0, 0], span: [6, 6] },
-        { ...createItem('todo'), pos: [6, 0], span: [6, 6] },
-        { ...createItem('note'), pos: [0, 6], span: [6, 5], text: 'Конспект и идеи:\n• ' },
-        { ...createItem('snippets'), pos: [6, 6], span: [6, 5] },
+      const items = [
+        { ...createItem('calendar'), pos: [0, 0], span: [6, 6], label: 'Календарь', events: [] },
+        {
+          ...createItem('pomodoro'),
+          pos: [0, 6],
+          span: [6, 5],
+          label: 'Помодоро 25/5',
+          timerMode: 'pomodoro',
+          timerMin: 25,
+          timerSec: 0,
+          mode: 'work',
+          workMin: 25,
+          shortMin: 5,
+          longMin: 15,
+          sessions: 0,
+          goal: 'Сессия подготовки',
+          showOverlay: true,
+        },
+        { ...createItem('search'), pos: [6, 0], span: [10, 2], label: 'Поиск и AI-тьютор', engine: 'google', aiMode: true, aiEngine: 'google_ai' },
+        {
+          ...createItem('note'),
+          pos: [6, 2],
+          span: [10, 6],
+          label: 'Конспект лекции',
+          text: 'Тема недели: Когнитивная эргономика\n\n1. Ключевой тезис:\n• Закон Фиттса определяет скорость клика по площади и дистанции.\n\n2. Вопросы к семинару:\n• Как снизить индекс Хика на стартовом экране?\n\n(Нажми иконку разворота, чтобы открыть полноэкранный редактор)',
+          html: '',
+          checks: [],
+        },
+        {
+          ...createItem('minifolder'),
+          pos: [6, 8],
+          span: [10, 3],
+          label: 'Учёба и База',
+          iconSize: 'auto',
+          gridCols: 6,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('Notion', 'https://www.notion.so', '#e5e7eb', { darkIcon: true }),
+            _bm('Wikipedia', 'https://ru.wikipedia.org', '#cbd5e1', { faviconDomain: 'wikipedia.org', darkIcon: true }),
+            _bm('Переводчик', 'https://translate.google.com', '#4285f4'),
+            _bm('Google Drive', 'https://drive.google.com', '#34a853'),
+            _bm('ChatGPT', 'https://chatgpt.com', '#10a37f', { darkIcon: true }),
+            _bm('Gemini', 'https://gemini.google.com', '#60a5fa'),
+          ],
+        },
+        {
+          ...createItem('deadlines'),
+          pos: [16, 0],
+          span: [6, 5],
+          label: 'Дедлайны',
+          deadlines: [
+            { id: uid(), title: 'Сдать лабораторную №4', date: _futureDateIso(6), createdAt: Date.now() },
+            { id: uid(), title: 'Защита курсового проекта', date: _futureDateIso(16), createdAt: Date.now() },
+          ],
+        },
+        { ...createItem('readlater'), pos: [16, 5], span: [6, 6], label: 'Прочитать позже', filter: 'unread' },
       ];
+      return _scaleBentoLayout(items, 22, 11, cols);
     },
   },
   {
-    id: 'calm',
-    name: 'Спокойствие',
-    short: 'Спокойствие',
-    icon: '🧘',
-    desc: 'Часы, погода, цитата, дыхание, фоновые звуки, привычки и настроение',
-    previewCols: 24,
-    previewRows: 12,
+    id: 'creative',
+    name: 'Дизайн-студия',
+    short: 'Дизайн',
+    icon: '❖',
+    tag: 'Арт-дирекшн',
+    desc: 'Палитра OKLCH, Quick Canvas, мудборд, референсы и ревью макетов',
+    previewCols: 20,
+    previewRows: 11,
     build(cols = 24) {
-      if (cols >= 24) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [6, 4] },
-          { ...createItem('weather'), pos: [6, 0], span: [6, 4], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('quote'), pos: [12, 0], span: [12, 4] },
-          { ...createItem('breathing'), pos: [0, 4], span: [8, 8] },
-          { ...createItem('ambient'), pos: [8, 4], span: [8, 8] },
-          { ...createItem('habits'), pos: [16, 4], span: [8, 4] },
-          { ...createItem('moodtracker'), pos: [16, 8], span: [8, 4] },
-        ];
-      }
-      if (cols >= 16) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [5, 3] },
-          { ...createItem('weather'), pos: [5, 0], span: [5, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('quote'), pos: [10, 0], span: [6, 3] },
-          { ...createItem('breathing'), pos: [0, 3], span: [8, 6] },
-          { ...createItem('ambient'), pos: [8, 3], span: [8, 6] },
-          { ...createItem('habits'), pos: [0, 9], span: [9, 4] },
-          { ...createItem('moodtracker'), pos: [9, 9], span: [7, 4] },
-        ];
-      }
-      return [
-        { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-        { ...createItem('weather'), pos: [6, 0], span: [6, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-        { ...createItem('breathing'), pos: [0, 3], span: [6, 6] },
-        { ...createItem('ambient'), pos: [6, 3], span: [6, 6] },
-        { ...createItem('habits'), pos: [0, 9], span: [12, 4] },
+      const items = [
+        { ...createItem('clock'), pos: [0, 0], span: [5, 3], label: 'Студия', showDate: true, showSeconds: false, format24: true, worldClocks: [] },
+        {
+          ...createItem('colorpicker'),
+          pos: [0, 3],
+          span: [5, 8],
+          label: 'Палитра OKLCH',
+          hex: '#C64123',
+          alpha: 1,
+          activeFormat: 'OKLCH',
+          showAllFormats: true,
+          saved: ['#C64123', '#EAE5DA', '#1F1B17', '#38D9C0', '#FF3B82', '#D71921', '#8F1D3A', '#60A5FA'],
+        },
+        { ...createItem('search'), pos: [5, 0], span: [10, 2], label: 'Поиск референсов', engine: 'google', aiMode: false, aiEngine: 'google_ai' },
+        { ...createItem('sketchpad'), pos: [5, 2], span: [10, 6], label: 'Quick Canvas', activeBoardId: '' },
+        {
+          ...createItem('minifolder'),
+          pos: [5, 8],
+          span: [10, 3],
+          label: 'Дизайн и Референсы',
+          iconSize: 'auto',
+          gridCols: 6,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('Figma', 'https://www.figma.com', '#a259ff'),
+            _bm('Dribbble', 'https://dribbble.com', '#ea4c89'),
+            _bm('Behance', 'https://www.behance.net', '#1769ff'),
+            _bm('Pinterest', 'https://www.pinterest.com', '#e60023'),
+            _bm('Uiverse', 'https://uiverse.io', '#818cf8'),
+            _bm('ChatGPT', 'https://chatgpt.com', '#10a37f', { darkIcon: true }),
+          ],
+        },
+        { ...createItem('photo'), pos: [15, 0], span: [5, 6], label: 'Мудборд', images: [], activeIndex: 0, fit: 'cover', intervalSec: 0 },
+        {
+          ...createItem('todo'),
+          pos: [15, 6],
+          span: [5, 5],
+          label: 'Ревью макета',
+          todos: [
+            { id: uid(), text: 'Проверить концентричность радиусов R_out = R_in + pad', done: true },
+            { id: uid(), text: 'Сверить контраст WCAG AA на светлой и тёмной теме', done: false },
+            { id: uid(), text: 'Экспортировать превью 1440×900', done: false },
+          ],
+        },
       ];
+      return _scaleBentoLayout(items, 20, 11, cols);
     },
   },
   {
-    id: 'finance',
-    name: 'Финансы и рынки',
+    id: 'market',
+    name: 'Финансы и Бриф',
     short: 'Финансы',
-    icon: '📊',
-    desc: 'Живые курсы и крипта, конвертер валют, калькулятор, часы и заметки',
-    previewCols: 24,
-    previewRows: 12,
+    icon: '📈',
+    tag: 'Рынки & RSS',
+    desc: 'Курсы валют и крипты, конвертер, мировое время бирж, ссылки и RSS-лента',
+    previewCols: 22,
+    previewRows: 10,
     build(cols = 24) {
-      if (cols >= 24) {
-        return [
-          { ...createItem('search'), pos: [0, 0], span: [12, 2] },
-          { ...createItem('market'), pos: [0, 2], span: [12, 10] },
-          { ...createItem('converter'), pos: [12, 0], span: [6, 5] },
-          { ...createItem('calc'), pos: [12, 5], span: [6, 7] },
-          { ...createItem('clock'), pos: [18, 0], span: [6, 3] },
-          { ...createItem('weather'), pos: [18, 3], span: [6, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('note'), pos: [18, 6], span: [6, 6], label: 'Вотчлист', text: 'Финансовые заметки:\n• ' },
-        ];
-      }
-      if (cols >= 16) {
-        return [
-          { ...createItem('search'), pos: [0, 0], span: [10, 2] },
-          { ...createItem('clock'), pos: [10, 0], span: [6, 2] },
-          { ...createItem('market'), pos: [0, 2], span: [10, 10] },
-          { ...createItem('converter'), pos: [10, 2], span: [6, 4] },
-          { ...createItem('calc'), pos: [10, 6], span: [6, 6] },
-        ];
-      }
-      return [
-        { ...createItem('market'), pos: [0, 0], span: [12, 6] },
-        { ...createItem('converter'), pos: [0, 6], span: [6, 6] },
-        { ...createItem('calc'), pos: [6, 6], span: [6, 6] },
+      const items = [
+        {
+          ...createItem('clock'),
+          pos: [0, 0],
+          span: [5, 2],
+          label: 'Часы · Биржи',
+          showDate: true,
+          showSeconds: false,
+          format24: true,
+          worldClocks: [{ id: 'wc1', label: 'NYC', timeZone: 'America/New_York' }],
+        },
+        { ...createItem('search'), pos: [5, 0], span: [9, 2], label: 'Поиск рынков', engine: 'google', aiMode: true, aiEngine: 'google_ai' },
+        {
+          ...createItem('market'),
+          pos: [0, 2],
+          span: [14, 5],
+          label: 'Рынки и валюты',
+          activeId: 'USDRUB',
+          pinned: ['USDRUB', 'EURUSD', 'USDTRUB', 'BTC', 'ETH', 'SPX'],
+          timeframe: '1D',
+          filter: 'all',
+        },
+        { ...createItem('converter'), pos: [0, 7], span: [6, 3], label: 'Конвертер валют', from: 'USD', to: 'RUB', amount: '100' },
+        {
+          ...createItem('minifolder'),
+          pos: [6, 7],
+          span: [8, 3],
+          label: 'Бизнес и Инфо',
+          iconSize: 'auto',
+          gridCols: 3,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('Gmail', 'https://mail.google.com', '#ea4335'),
+            _bm('Google Drive', 'https://drive.google.com', '#34a853'),
+            _bm('Notion', 'https://www.notion.so', '#e5e7eb', { darkIcon: true }),
+            _bm('X', 'https://x.com', '#e2e8f0', { darkIcon: true }),
+            _bm('Reddit', 'https://www.reddit.com', '#ff4500'),
+            _bm('Хабр', 'https://habr.com', '#65a3be'),
+          ],
+        },
+        {
+          ...createItem('rss'),
+          pos: [14, 0],
+          span: [8, 10],
+          label: 'RSS Бриф дня',
+          feeds: [
+            { id: 'habr', name: 'Хабр', url: 'https://habr.com/ru/rss/best/daily/?fl=ru', color: '#5E8CA8', enabled: true },
+            { id: '3dnews', name: '3DNews', url: 'https://3dnews.ru/news/rss/', color: '#C86D4E', enabled: true },
+          ],
+          activeFeed: 'all',
+          showImages: true,
+          readIds: [],
+        },
       ];
+      return _scaleBentoLayout(items, 22, 10, cols);
     },
   },
   {
-    id: 'minimal',
-    name: 'Минимализм',
-    short: 'Минимализм',
-    icon: '🌙',
-    desc: 'Воздушный стол для обоев: часы, погода, поиск, ссылки и цитата',
-    previewCols: 18,
-    previewRows: 9,
+    id: 'focus',
+    name: 'Глубокий фокус',
+    short: 'Фокус',
+    icon: '🎯',
+    tag: 'Deep Work',
+    desc: 'Помодоро 25/5, фоновые звуки, план сессии, база знаний, дедлайны и конспект',
+    previewCols: 20,
+    previewRows: 10,
     build(cols = 24) {
-      if (cols >= 18) {
-        return [
-          { ...createItem('clock'), pos: [0, 0], span: [6, 4] },
-          { ...createItem('weather'), pos: [0, 4], span: [6, 5], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-          { ...createItem('search'), pos: [6, 0], span: [12, 2] },
-          { ...createItem('minifolder'), pos: [6, 2], span: [12, 4], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-          { ...createItem('quote'), pos: [6, 6], span: [12, 3] },
-        ];
-      }
-      return [
-        { ...createItem('clock'), pos: [0, 0], span: [6, 3] },
-        { ...createItem('weather'), pos: [6, 0], span: [6, 3], city: 'Ростов-на-Дону', lat: 47.2357, lon: 39.7015 },
-        { ...createItem('search'), pos: [0, 3], span: [12, 2] },
-        { ...createItem('minifolder'), pos: [0, 5], span: [12, 3], label: 'Быстрые ссылки', bookmarks: _homeLinks() },
-        { ...createItem('quote'), pos: [0, 8], span: [12, 3] },
+      const items = [
+        {
+          ...createItem('pomodoro'),
+          pos: [0, 0],
+          span: [6, 5],
+          label: 'Помодоро 25/5',
+          timerMode: 'pomodoro',
+          timerMin: 25,
+          timerSec: 0,
+          mode: 'work',
+          workMin: 25,
+          shortMin: 5,
+          longMin: 15,
+          sessions: 0,
+          goal: 'Сессия глубокого фокуса',
+          showOverlay: true,
+        },
+        {
+          ...createItem('ambient'),
+          pos: [0, 5],
+          span: [6, 5],
+          label: 'Фон для фокуса',
+          master: 0.65,
+          channels: { rain: 0.55, brown: 0.4, fire: 0, wind: 0, pink: 0, white: 0 },
+          activePreset: 'focus',
+        },
+        { ...createItem('search'), pos: [6, 0], span: [8, 2], label: 'Поиск и ИИ', engine: 'google', aiMode: true, aiEngine: 'chatgpt' },
+        {
+          ...createItem('todo'),
+          pos: [6, 2],
+          span: [8, 4],
+          label: 'План сессии',
+          todos: [
+            { id: uid(), text: 'Прочитать главу и выписать 3 тезиса', done: false },
+            { id: uid(), text: 'Решить практический блок (2 помодоро)', done: false },
+            { id: uid(), text: 'Повторить карточки за вчера', done: true },
+          ],
+        },
+        {
+          ...createItem('minifolder'),
+          pos: [6, 6],
+          span: [8, 4],
+          label: 'База знаний',
+          iconSize: 'auto',
+          gridCols: 3,
+          align: 'center',
+          hideLabels: false,
+          bookmarks: [
+            _bm('Notion', 'https://www.notion.so', '#e5e7eb', { darkIcon: true }),
+            _bm('Google Drive', 'https://drive.google.com', '#34a853'),
+            _bm('Wikipedia', 'https://ru.wikipedia.org', '#cbd5e1', { faviconDomain: 'wikipedia.org', darkIcon: true }),
+            _bm('Переводчик', 'https://translate.google.com', '#4285f4'),
+            _bm('ChatGPT', 'https://chatgpt.com', '#10a37f', { darkIcon: true }),
+            _bm('Claude', 'https://claude.ai', '#d97757'),
+          ],
+        },
+        {
+          ...createItem('deadlines'),
+          pos: [14, 0],
+          span: [6, 4],
+          label: 'Дедлайны',
+          deadlines: [
+            { id: uid(), title: 'Сдача курсового модуля', date: _futureDateIso(10), createdAt: Date.now() },
+            { id: uid(), title: 'Финальное ревью проекта', date: _futureDateIso(18), createdAt: Date.now() },
+          ],
+        },
+        {
+          ...createItem('note'),
+          pos: [14, 4],
+          span: [6, 6],
+          label: 'Конспект',
+          text: 'Тезисы сессии:\n• Главная гипотеза:\n• Вопросы к разбору:\n• Следующий шаг после перерыва:',
+          html: '',
+          checks: [],
+        },
       ];
+      return _scaleBentoLayout(items, 20, 10, cols);
     },
   },
 ];
 
-export function createTemplateItems(templateId = 'home', cols = 24) {
-  const tpl = STARTER_TEMPLATES.find((t) => t.id === templateId) || STARTER_TEMPLATES[0];
-  return tpl.build(cols);
+const TEMPLATE_ALIASES = {
+  minimal: 'daily',
+  home: 'daily',
+  daily_clay: 'daily',
+  work: 'dev',
+  dev_nothing: 'dev',
+  study_vault: 'study',
+  calm: 'creative',
+  media: 'creative',
+  creative_studio: 'creative',
+  finance: 'market',
+  preset_market: 'market',
+  preset_focus: 'focus',
+};
+
+export function createTemplateItems(templateId = 'daily', cols = 24) {
+  const canonicalId = TEMPLATE_ALIASES[templateId] || templateId;
+  const tpl = STARTER_TEMPLATES.find((t) => t.id === canonicalId) || STARTER_TEMPLATES[0];
+  const targetCols = Math.max(12, Math.min(34, Math.floor((Number(cols) || 24) * 0.72)));
+  return tpl.build(targetCols);
 }
 
 export function createStarterItems(cols = 24) {
-  return createTemplateItems('home', cols);
+  return createTemplateItems('daily', cols);
 }
 
 export function createBuiltinAuthorEvent(daysAhead = 3) {
@@ -835,13 +1296,13 @@ export function defaultState() {
 }
 
 export function createPage(name, icon = '🏠') {
-  return { id: uid(), name, icon, background: null, sourceCols: null, items: [] };
+  return { id: uid(), name, icon, background: null, themeOverride: null, tabGroup: null, sourceCols: null, items: [] };
 }
 
 export function createItem(type, extra = {}) {
   const def = defOf(type);
   const base = { id: uid(), type, span: def.span.slice() };
-  if (type === 'shortcut') return { ...base, label: 'YouTube', url: 'https://www.youtube.com', icon: '▶', color: '#ff2b4a', ...extra };
+  if (type === 'shortcut') return { ...base, label: 'YouTube', url: 'https://www.youtube.com', icon: '', iconMode: 'auto', color: '#ff2b4a', ...extra };
   if (type === 'note') return { ...base, label: 'Заметка', text: '', html: '', checks: [], ...extra };
   if (type === 'clock') return { ...base, label: 'Часы', showDate: true, showSeconds: false, format24: true, worldClocks: [], ...extra };
   if (type === 'todo') return { ...base, label: 'Задачи', todos: [], ...extra };
@@ -870,10 +1331,10 @@ export function createItem(type, extra = {}) {
     align: 'center',
     hideLabels: false,
     bookmarks: [
-      { label: 'YouTube', url: 'https://www.youtube.com', icon: '▶', color: '#ff2b4a' },
-      { label: 'GitHub', url: 'https://github.com', icon: '⌘', color: '#c9d1d9' },
-      { label: 'Telegram', url: 'https://web.telegram.org', icon: '✈', color: '#29b6f6' },
-      { label: 'Pinterest', url: 'https://www.pinterest.com', icon: 'P', color: '#e60023' },
+      { label: 'YouTube', url: 'https://www.youtube.com', icon: '', iconMode: 'auto', color: '#ff2b4a' },
+      { label: 'GitHub', url: 'https://github.com', icon: '', iconMode: 'auto', darkIcon: true, color: '#c9d1d9' },
+      { label: 'Telegram', url: 'https://web.telegram.org', icon: '', iconMode: 'auto', faviconDomain: 'telegram.org', color: '#29b6f6' },
+      { label: 'Pinterest', url: 'https://www.pinterest.com', icon: '', iconMode: 'auto', color: '#e60023' },
     ],
     ...extra,
   };
@@ -985,6 +1446,11 @@ export function createItem(type, extra = {}) {
     readIds: [],
     ...extra,
   };
+  if (type === 'ghpulse') return { ...base, label: 'GitHub Pulse', username: '', repos: '', mode: 'commits', cache: null, updatedAt: 0, ...extra };
+  if (type === 'bmfolder') return { ...base, label: 'Закладки', folderId: '1', hideLabels: false, align: 'center', ...extra };
+  if (type === 'readlater') return { ...base, label: 'Прочитать позже', filter: 'unread', ...extra };
+  if (type === 'sketchpad') return { ...base, label: 'Quick Canvas', activeBoardId: '', ...extra };
+  if (type === 'deadlines') return { ...base, label: 'Дедлайны', deadlines: [], ...extra };
   if (type === 'photo') return {
     ...base,
     label: 'Фото',
@@ -1260,11 +1726,19 @@ export function normalizeItem(raw, fromV1 = false) {
     } else {
       item.images = item.images
         .filter((img) => img && typeof img === 'object' && typeof img.src === 'string' && img.src.trim())
-        .map((img) => ({
-          id: img.id || uid(),
-          src: String(img.src).trim(),
-          caption: String(img.caption || '').trim(),
-        }));
+        .map((img) => {
+          const px = Number(img.posX);
+          const py = Number(img.posY);
+          const zm = Number(img.zoom);
+          return {
+            id: img.id || uid(),
+            src: String(img.src).trim(),
+            caption: String(img.caption || '').trim(),
+            posX: Number.isFinite(px) ? Math.max(0, Math.min(100, Math.round(px * 10) / 10)) : 50,
+            posY: Number.isFinite(py) ? Math.max(0, Math.min(100, Math.round(py * 10) / 10)) : 50,
+            zoom: Number.isFinite(zm) ? Math.max(100, Math.min(300, Math.round(zm))) : 100,
+          };
+        });
     }
     const maxIdx = Math.max(0, item.images.length - 1);
     const idx = Math.floor(Number(item.activeIndex) || 0);
@@ -1272,6 +1746,19 @@ export function normalizeItem(raw, fromV1 = false) {
     if (!['cover', 'contain'].includes(item.fit)) item.fit = 'cover';
     const sec = Math.floor(Number(item.intervalSec) || 0);
     item.intervalSec = sec >= 0 ? Math.min(sec, 3600) : 0;
+  }
+  if (item.type === 'deadlines') {
+    item.deadlines = Array.isArray(item.deadlines)
+      ? item.deadlines
+          .filter((d) => d && typeof d === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || '').trim()))
+          .slice(0, 4)
+          .map((d) => ({
+            id: d.id || uid(),
+            title: String(d.title || 'Дедлайн').trim().slice(0, 80) || 'Дедлайн',
+            date: String(d.date).trim(),
+            createdAt: Number(d.createdAt) || Date.now(),
+          }))
+      : [];
   }
   return item;
 }
@@ -1313,8 +1800,22 @@ export function normalizeState(raw) {
   if (typeof state.settings.grain !== 'boolean') state.settings.grain = true;
   if (typeof state.settings.showNetBadge !== 'boolean') state.settings.showNetBadge = true;
   if (!['ping', 'speed'].includes(state.settings.netBadgeMetric)) state.settings.netBadgeMetric = 'ping';
+  const rawHomeCc = String(rawSet.netHomeCountry || 'RU').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+  state.settings.netHomeCountry = rawHomeCc.length === 2 ? rawHomeCc : 'RU';
   if (typeof state.settings.hotkeysEnabled !== 'boolean') state.settings.hotkeysEnabled = true;
   state.settings.hotkeys = normalizeHotkeys(rawSet.hotkeys);
+  state.settings.globalHotkeys = normalizeGlobalHotkeys(rawSet.globalHotkeys);
+  const rawMods = rawSet.modules && typeof rawSet.modules === 'object' ? rawSet.modules : {};
+  const modules = { ...DEFAULT_MODULES };
+  for (const k of Object.keys(DEFAULT_MODULES)) {
+    if (typeof rawMods[k] === 'boolean') modules[k] = rawMods[k];
+  }
+  state.settings.modules = modules;
+  const rawExcl = Array.isArray(rawSet.excludedDomains) ? rawSet.excludedDomains : [];
+  state.settings.excludedDomains = [...new Set(rawExcl.map(normalizeExcludedDomain).filter(Boolean))];
+  state.settings.radius = (rawSet.radius === null || rawSet.radius === undefined || !Number.isFinite(Number(rawSet.radius)))
+    ? null
+    : clampNum(Math.round(Number(rawSet.radius)), 2, 28);
   state.settings.launcherTheme = isValidLauncherTheme(rawSet.launcherTheme) ? rawSet.launcherTheme : 'sync';
   delete state.settings.surface;
   delete state.settings.glassOpacity;
@@ -1368,6 +1869,10 @@ export function normalizeState(raw) {
     adaptiveSurfaces: rawBg.adaptiveSurfaces !== false,
     adaptiveSwatch: /^#[0-9a-f]{6}$/i.test(String(rawBg.adaptiveSwatch || '')) ? String(rawBg.adaptiveSwatch) : '',
     cachedPalette: rawPal,
+    eveningDimEnabled: rawBg.eveningDimEnabled === true,
+    eveningDimStart: clampNum(Math.round(Number(rawBg.eveningDimStart ?? 21)), 0, 23),
+    eveningDimEnd: clampNum(Math.round(Number(rawBg.eveningDimEnd ?? 7)), 0, 23),
+    eveningDimExtra: clampNum(Math.round(Number(rawBg.eveningDimExtra ?? 28)), 5, 55),
   };
 
   const pages = Array.isArray(raw.pages) ? raw.pages : [];
@@ -1378,6 +1883,8 @@ export function normalizeState(raw) {
       name: String(p.name || 'Страница'),
       icon: (!p.icon || p.icon === '◈') ? '🏠' : p.icon,
       background: p.background ?? null,
+      themeOverride: (p.themeOverride && typeof p.themeOverride === 'object') ? { ...p.themeOverride } : null,
+      tabGroup: (p.tabGroup && typeof p.tabGroup === 'object') ? { enabled: Boolean(p.tabGroup.enabled), title: String(p.tabGroup.title || ''), color: String(p.tabGroup.color || 'blue') } : null,
       sourceCols: (Number.isFinite(Number(p.sourceCols)) && Number(p.sourceCols) >= 4) ? Math.round(Number(p.sourceCols)) : null,
       items: (Array.isArray(p.items) ? p.items : [])
         .map(migrateLegacyItem)

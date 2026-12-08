@@ -266,3 +266,57 @@ export function hasCustomHotkeys(hotkeysMap) {
   if (!hotkeysMap) return false;
   return HOTKEY_ACTIONS.some((act) => (hotkeysMap[act.id] ?? act.defaultCombo) !== act.defaultCombo);
 }
+
+// =========================================================================
+// Global Overlays Hotkeys (Work on websites + New Tab)
+// =========================================================================
+
+export const GLOBAL_HOTKEY_ACTIONS = [
+  { id: 'launcher',   label: 'Быстрый поиск и конвертер',  defaultCombo: 'Alt+KeyT', sub: 'Лаунчер поверх сайтов' },
+  { id: 'clipboard',  label: 'История буфера обмена',      defaultCombo: 'Alt+KeyV', sub: 'Ссылки, фрагменты и фото' },
+  { id: 'note',       label: 'Быстрая плавающая заметка',  defaultCombo: 'Alt+KeyN', sub: 'Заметка поверх сайтов' },
+  { id: 'boosts',     label: 'Настройки сайта (Boosts)',   defaultCombo: 'Alt+KeyB', sub: 'Smart Dark, Zapper и шрифт' },
+  { id: 'reader',     label: 'Режим чтения (Reader Mode)', defaultCombo: 'Alt+KeyR', sub: 'Очистка статьи без рекламы' },
+  { id: 'screenshot', label: 'Pin Screenshot',             defaultCombo: 'Alt+KeyS', sub: 'Обрезка и пин поверх окон' },
+  { id: 'pip',        label: 'Откреплённое видео (PiP)',   defaultCombo: 'Alt+KeyP', sub: 'Отдельное окно вне браузера' },
+  { id: 'vinyl',      label: 'Виниловый плеер',           defaultCombo: 'Alt+KeyM', sub: 'Показать или скрыть пластинку' },
+];
+
+export const DEFAULT_GLOBAL_HOTKEYS = Object.freeze(
+  Object.fromEntries(GLOBAL_HOTKEY_ACTIONS.map((a) => [a.id, a.defaultCombo])),
+);
+
+export function normalizeGlobalHotkeys(raw) {
+  const out = { ...DEFAULT_GLOBAL_HOTKEYS };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const act of GLOBAL_HOTKEY_ACTIONS) {
+    if (Object.prototype.hasOwnProperty.call(raw, act.id)) {
+      const norm = normalizeComboString(raw[act.id]);
+      if (norm !== null) out[act.id] = norm;
+    }
+  }
+  return out;
+}
+
+export function findGlobalHotkeyConflict(combo, targetActionId, globalHotkeysMap, boardHotkeysMap = null) {
+  if (!combo) return null;
+  for (const act of GLOBAL_HOTKEY_ACTIONS) {
+    if (act.id === targetActionId) continue;
+    if (globalHotkeysMap && globalHotkeysMap[act.id] === combo) {
+      return { type: 'global', id: act.id, label: act.label };
+    }
+  }
+  if (boardHotkeysMap && typeof boardHotkeysMap === 'object') {
+    for (const act of HOTKEY_ACTIONS) {
+      if (boardHotkeysMap[act.id] === combo) {
+        return { type: 'action', id: act.id, label: `${act.label} (доска)` };
+      }
+    }
+  }
+  return null;
+}
+
+export function hasCustomGlobalHotkeys(globalHotkeysMap) {
+  if (!globalHotkeysMap) return false;
+  return GLOBAL_HOTKEY_ACTIONS.some((act) => (globalHotkeysMap[act.id] ?? act.defaultCombo) !== act.defaultCombo);
+}

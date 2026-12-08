@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ru" data-theme="clay" data-palette="sand" data-relief="tactile" data-press="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Режим фокуса — Home Desk</title>
+  <link rel="stylesheet" href="css/theme_tokens.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/theme_gta6.css">
+  <link rel="stylesheet" href="css/theme_liquid.css">
+  <link rel="stylesheet" href="css/theme_nothing.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--desk, var(--bg));
+      color: var(--ink);
+      font-family: var(--font, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 24px 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .blk-shell {
+      width: min(500px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+      z-index: 2;
+      animation: blkEnter 240ms var(--ease-out) both;
+    }
+
+    @keyframes blkEnter {
+      from { opacity: 0; transform: translateY(8px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Top bar: quiet brand + daily counter */
+    .blk-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .blk-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .blk-brand svg {
+      width: 15px;
+      height: 15px;
+      color: var(--accent);
+    }
+    .blk-hits {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+    }
+
+    /* Main ceramic/matte card — concentric radius: 20px outer -> 12px inner -> 8px chips */
+    .blk-card {
+      border-radius: var(--radius-card, 20px);
+      background: var(--card, var(--surface));
+      border: 1px solid var(--card-border, var(--border));
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 22px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Blocked domain header */
+    .blk-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .blk-shield {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--accent-soft, color-mix(in srgb, var(--accent) 16%, transparent));
+      border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .blk-shield svg { width: 22px; height: 22px; }
+    .blk-head-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .blk-domain {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    .blk-subtitle {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-secondary);
+    }
+    .blk-url-preview {
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Live Focus Timer panel */
+    .blk-timer-box {
+      padding: 16px;
+      border-radius: var(--radius-control, 12px);
+      background: var(--well);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--well-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .blk-timer-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .blk-timer-digits {
+      font-family: var(--mono);
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .blk-timer-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+    .blk-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .blk-mode-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .blk-timer-hint {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .blk-prog-track {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-subtle);
+      overflow: hidden;
+    }
+    .blk-prog-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 300ms linear;
+    }
+
+    /* Current Focus Task */
+    .blk-task {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: var(--radius-control, 12px);
+      background: color-mix(in srgb, var(--accent) 8%, var(--well));
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border-subtle));
+    }
+    .blk-task-ico {
+      width: 18px;
+      height: 18px;
+      color: var(--accent);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+    .blk-task-ico svg { width: 16px; height: 16px; }
+    .blk-task-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .blk-task-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+    .blk-task-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    /* Mini Ambient Noise strip */
+    .blk-ambient {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: var(--radius-control, 12px);
+      background: var(--well);
+      border: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+    .blk-amb-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .blk-amb-toggle {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-elev, var(--card));
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--ease-out);
+    }
+    .blk-amb-toggle svg { width: 13px; height: 13px; }
+    .blk-amb-toggle.is-playing {
+      background: var(--accent-soft, color-mix(in srgb, var(--accent) 16%, transparent));
+      border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+      color: var(--accent);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .blk-amb-toggle:hover { border-color: var(--border-strong); }
+    }
+    .blk-amb-toggle:active { transform: scale(0.97); }
+
+    .blk-amb-modes {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .blk-amb-mode {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .blk-amb-mode:hover { color: var(--ink); }
+    }
+    .blk-amb-mode.active {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .blk-amb-vol {
+      width: 68px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Actions */
+    .blk-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    .blk-btn {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: var(--radius-control, 12px);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 150ms var(--ease-out), opacity 140ms ease;
+    }
+    .blk-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .blk-btn:active { transform: scale(0.97); }
+    .blk-btn:focus-visible {
+      outline: 2px solid var(--focus-ring, var(--accent));
+      outline-offset: 2px;
+    }
+    .blk-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .blk-btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink, #FFFFFF);
+      border: 1px solid var(--accent-lip, var(--accent));
+      box-shadow: var(--clay-shadow-sm);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .blk-btn-primary:hover { background: var(--accent-hover, var(--accent)); }
+    }
+
+    .blk-btn-secondary {
+      background: var(--surface-elev, var(--well));
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .blk-btn-secondary:hover {
+        background: var(--surface-hover);
+        border-color: var(--border-strong);
+      }
+    }
+
+    .blk-foot {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .blk-foot kbd {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--well);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+    }
+
+    @media (max-width: 480px) {
+      .blk-actions { grid-template-columns: 1fr; }
+      .blk-timer-digits { font-size: 34px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .blk-shell { animation: none; }
+      .blk-btn, .blk-amb-toggle, .blk-prog-fill { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="blk-shell">
+    <div class="blk-top">
+      <span class="blk-brand">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 1.8 13.2 3.8v4c0 3.2-2.2 5.4-5.2 6.4-3-1-5.2-3.2-5.2-6.4v-4L8 1.8Z"/>
+          <path d="M5.7 8.1 7.3 9.7 10.6 6.4"/>
+        </svg>
+        Home Desk · Режим фокуса
+      </span>
+      <span class="blk-hits" id="blkHits">Перехватов сегодня: 1</span>
+    </div>
+
+    <section class="blk-card" aria-label="Сайт заблокирован в режиме фокуса">
+      <div class="blk-head">
+        <div class="blk-shield" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3 19 6v5.5c0 4.5-3 7.7-7 9.5-4-1.8-7-5-7-9.5V6l7-3Z"/>
+            <path d="M9.5 9.5 14.5 14.5M14.5 9.5 9.5 14.5"/>
+          </svg>
+        </div>
+        <div class="blk-head-text">
+          <h1 class="blk-domain" id="blkDomain">сайт заблокирован</h1>
+          <p class="blk-subtitle">Доступ приостановлен, чтобы не сбивать ритм работы.</p>
+          <div class="blk-url-preview" id="blkUrlPreview" hidden></div>
+        </div>
+      </div>
+
+      <div class="blk-timer-box">
+        <div class="blk-timer-row">
+          <div class="blk-timer-digits" id="blkTimerDigits">--:--</div>
+          <div class="blk-timer-meta">
+            <span class="blk-mode-badge">
+              <span class="blk-mode-dot"></span>
+              <span id="blkModeLabel">Фокус</span>
+            </span>
+            <span class="blk-timer-hint" id="blkTimerHint">Таймер фокуса</span>
+          </div>
+        </div>
+        <div class="blk-prog-track" id="blkProgTrack" hidden>
+          <div class="blk-prog-fill" id="blkProgFill"></div>
+        </div>
+      </div>
+
+      <div class="blk-task" id="blkTaskBox">
+        <span class="blk-task-ico" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+            <circle cx="8" cy="8" r="5.5"/>
+            <circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <div class="blk-task-body">
+          <span class="blk-task-lbl" id="blkTaskLabel">В фокусе</span>
+          <span class="blk-task-text" id="blkTaskText">Продолжай текущую сессию в Home Desk</span>
+        </div>
+      </div>
+
+      <div class="blk-ambient" aria-label="Амбиент-шум">
+        <div class="blk-amb-left">
+          <button type="button" class="blk-amb-toggle" id="blkAmbToggle" aria-pressed="false">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 9.8V6.2h2.7L9 3.2v9.6L5.2 9.8H2.5Z"/>
+              <path d="M11.4 5.5a3.5 3.5 0 0 1 0 5"/>
+            </svg>
+            <span id="blkAmbLabel">Шум</span>
+          </button>
+          <div class="blk-amb-modes" role="group" aria-label="Тип амбиент-шума">
+            <button type="button" class="blk-amb-mode active" data-noise="brown">Глубокий</button>
+            <button type="button" class="blk-amb-mode" data-noise="rain">Дождь</button>
+            <button type="button" class="blk-amb-mode" data-noise="white">Воздух</button>
+          </div>
+        </div>
+        <input type="range" class="blk-amb-vol" id="blkAmbVol" min="5" max="100" value="35" aria-label="Громкость шума">
+      </div>
+
+      <div class="blk-actions">
+        <button type="button" class="blk-btn blk-btn-primary" id="blkBackBtn">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.5 3.5 5.5 8l5 4.5"/>
+          </svg>
+          <span>Вернуться к работе</span>
+        </button>
+        <button type="button" class="blk-btn blk-btn-secondary" id="blkPassBtn">
+          <span>Пустить на 5 минут</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="blk-foot">
+      <kbd>Enter</kbd> вернуться к работе · <kbd>M</kbd> амбиент-шум
+    </div>
+  </main>
+
+  <script type="module" src="js/blocked.js"></script>
+</body>
+</html>

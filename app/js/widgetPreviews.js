@@ -56,6 +56,12 @@ export const SUPPORTED_WIDGET_IDS = Object.freeze([
   'sessions',
   'converter',
   'photo',
+  'rss',
+  'ghpulse',
+  'bmfolder',
+  'readlater',
+  'sketchpad',
+  'deadlines',
 ]);
 
 const PREVIEW_BUILDERS = Object.freeze({
@@ -629,6 +635,100 @@ const PREVIEW_BUILDERS = Object.freeze({
               <span class="wp-rss-l2 short"></span>
             </div>
           </div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 27. GitHub Pulse — contribution grid & commit stream */
+  ghpulse() {
+    const levels = [0, 1, 2, 0, 3, 2, 1, 1, 3, 4, 2, 0, 2, 3, 0, 1, 2, 4, 3, 1, 2, 1, 0, 3, 4, 2, 1, 0];
+    const cells = levels.map((l) => `<span class="wp-gh-c l${l}${l >= 3 ? ' wp-anim' : ''}"></span>`).join('');
+    return `
+      <div class="wp-card wp-ghpulse" aria-hidden="true">
+        <div class="wp-gh-head">
+          <span class="wp-gh-av"></span>
+          <span class="wp-gh-user">@dev · 90д</span>
+        </div>
+        <div class="wp-gh-grid">${cells}</div>
+        <div class="wp-gh-row">
+          <span class="wp-gh-dot"></span>
+          <span class="wp-gh-line"></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 29. Bookmark Folder — select header & 2x3 quick tiles */
+  bmfolder() {
+    return `
+      <div class="wp-card wp-bmf" aria-hidden="true">
+        <div class="wp-bmf-head">
+          <span class="wp-bmf-sel">Закладки ▾</span>
+          <span class="wp-bmf-plus">+</span>
+        </div>
+        <div class="wp-bmf-grid">
+          <span class="wp-bmf-tile a"><i></i><u></u></span>
+          <span class="wp-bmf-tile b"><i></i><u></u></span>
+          <span class="wp-bmf-tile c"><i></i><u></u></span>
+          <span class="wp-bmf-tile d"><i></i><u></u></span>
+          <span class="wp-bmf-tile e wp-anim"><i></i><u></u></span>
+          <span class="wp-bmf-tile f"><i></i><u></u></span>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 30. Read Later — compact queue with unread markers */
+  readlater() {
+    return `
+      <div class="wp-card wp-rl" aria-hidden="true">
+        <div class="wp-rl-tabs">
+          <span class="wp-rl-tab is-on">Очередь</span>
+          <span class="wp-rl-tab">Архив</span>
+        </div>
+        <div class="wp-rl-list">
+          <div class="wp-rl-row"><span class="wp-rl-ico a"></span><span class="wp-rl-txt"></span><span class="wp-rl-chk wp-anim"></span></div>
+          <div class="wp-rl-row"><span class="wp-rl-ico b"></span><span class="wp-rl-txt short"></span><span class="wp-rl-chk"></span></div>
+          <div class="wp-rl-row"><span class="wp-rl-ico c"></span><span class="wp-rl-txt"></span><span class="wp-rl-chk"></span></div>
+        </div>
+      </div>
+    `;
+  },
+
+  /** 31. Quick Canvas — dot grid, pen stroke, sticky note & tool dock */
+  sketchpad() {
+    return `
+      <div class="wp-card wp-qc" aria-hidden="true">
+        <div class="wp-qc-dock">
+          <span class="is-on"></span><span></span><span></span><span></span>
+        </div>
+        <svg class="wp-qc-svg" viewBox="0 0 150 68" fill="none">
+          <path class="wp-qc-stroke wp-anim" d="M16 44 C 30 18, 52 52, 74 28" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M74 28 L 96 36" stroke="var(--ink-muted)" stroke-width="1.5" stroke-dasharray="3 2" stroke-linecap="round"/>
+        </svg>
+        <div class="wp-qc-sticky wp-anim"><span></span><span></span></div>
+      </div>
+    `;
+  },
+
+  /** Deadlines — 2 upcoming date countdown rows with progress bars */
+  deadlines() {
+    return `
+      <div class="wp-card wp-progress">
+        <div class="wp-prog-head">
+          <span class="wp-prog-title">Релиз v7.2</span>
+          <span class="wp-prog-pct">3 д</span>
+        </div>
+        <div class="wp-prog-track" aria-hidden="true">
+          <span class="wp-prog-fill wp-anim"></span>
+        </div>
+        <div class="wp-prog-head" style="margin-top:6px">
+          <span class="wp-prog-title">Демо</span>
+          <span class="wp-prog-pct">14 д</span>
+        </div>
+        <div class="wp-prog-track" aria-hidden="true">
+          <span class="wp-prog-fill" style="transform:scaleX(0.45)"></span>
         </div>
       </div>
     `;

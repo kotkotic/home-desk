@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Home Desk",
-  "version": "6.13.0",
-  "description": "Home Desk — личный рабочий стол в новой вкладке и быстрый плавающий поиск (Alt+T) поверх любых сайтов: история, закладки, уравнения, конвертер, живые обои и 26 виджетов",
+  "version": "7.2.0",
+  "description": "Home Desk v7.2 — личный рабочий стол в новой вкладке, умное выделение, быстрый поиск Alt+T, буфер обмена, заметки и Studio, Boosts, виниловый плеер, Peek/PiP, Site Blocker, Pin Screenshot, Live Sidebar, Quick Canvas и Gist Sync",
   "permissions": [
     "storage",
+    "activeTab",
     "unlimitedStorage",
     "sidePanel",
     "tabs",
@@ -12,7 +13,14 @@
     "nativeMessaging",
     "history",
     "bookmarks",
-    "topSites"
+    "topSites",
+    "downloads",
+    "favicon",
+    "declarativeNetRequest",
+    "alarms",
+    "tabGroups",
+    "sessions",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>",
@@ -30,19 +38,57 @@
     "https://dns.adguard-dns.com/*",
     "https://api.github.com/*",
     "https://suggestqueries.google.com/*",
-    "https://suggest.yandex.ru/*"
+    "https://suggest.yandex.ru/*",
+    "https://translate.googleapis.com/*",
+    "https://api.mymemory.translated.net/*",
+    "https://www.youtube.com/*",
+    "https://i.ytimg.com/*",
+    "https://gql.twitch.tv/*",
+    "https://www.twitch.tv/*",
+    "https://static-cdn.jtvnw.net/*"
   ],
   "commands": {
     "open-zen-launcher": {
-      "suggested_key": {
-        "default": "Alt+T",
-        "mac": "Alt+T"
-      },
       "description": "Открыть быстрый поиск Home Desk поверх сайтов"
+    },
+    "toggle-clipboard-history": {
+      "suggested_key": {
+        "default": "Alt+V",
+        "mac": "Alt+V"
+      },
+      "description": "Открыть историю буфера обмена Home Desk (Alt+V)"
+    },
+    "toggle-floating-note": {
+      "suggested_key": {
+        "default": "Alt+N",
+        "mac": "Alt+N"
+      },
+      "description": "Открыть плавающую заметку Home Desk (Alt+N)"
+    },
+    "pin-screenshot": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Alt+S"
+      },
+      "description": "Выделить и закрепить скриншот поверх страницы (Pin Screenshot)"
+    },
+    "open-site-boosts": {
+      "suggested_key": {
+        "default": "Alt+B",
+        "mac": "Alt+B"
+      },
+      "description": "Открыть панель Home Desk · Boost для текущего сайта (Alt+B)"
+    },
+    "toggle-floating-pip": {
+      "description": "Перевести текущую страницу в летающее PiP-окно Home Desk (Alt+P)"
+    },
+    "toggle-vinyl-player": {
+      "description": "Показать или скрыть виниловый плеер Home Desk (Alt+M)"
     }
   },
   "action": {
-    "default_title": "Открыть боковую панель"
+    "default_title": "Home Desk — Быстрые функции",
+    "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "js/background.js"
@@ -56,10 +102,11 @@
         "<all_urls>"
       ],
       "js": [
-        "js/pomodoro_overlay.js",
-        "js/zen_launcher_overlay.js"
+        "js/site_boosts_apply.js",
+        "js/hotkey_router.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "chrome_url_overrides": {
@@ -75,7 +122,10 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "css/theme_tokens.css"
+        "css/theme_tokens.css",
+        "js/overlay_theme_kit.js",
+        "blocked.html",
+        "newtab.html"
       ],
       "matches": [
         "<all_urls>"

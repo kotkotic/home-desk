@@ -156,13 +156,28 @@ function drawFrame() {
   ctx.fillRect(0, 0, w, h);
 }
 
+function isReducedOrLite() {
+  return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    || document.documentElement?.getAttribute('data-perf') === 'lite';
+}
+
 function loop() {
-  if (!enabled) return;
-  if (!document.hidden) {
-    t += 0.012;
-    drawFrame();
+  if (!enabled || document.hidden) {
+    rafId = 0;
+    return;
   }
+  t += 0.012;
+  drawFrame();
   rafId = requestAnimationFrame(loop);
+}
+
+let visBound = false;
+function onVisChange() {
+  if (document.hidden) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  } else if (enabled && activeTheme && !isReducedOrLite() && !rafId) {
+    rafId = requestAnimationFrame(loop);
+  }
 }
 
 export function initBgEngine(canvasEl) {
@@ -171,12 +186,16 @@ export function initBgEngine(canvasEl) {
   ctx = canvas.getContext('2d', { alpha: false });
   resize();
   window.addEventListener('resize', resize);
+  if (!visBound) {
+    visBound = true;
+    document.addEventListener('visibilitychange', onVisChange);
+  }
 }
 
 export function setLiveTheme(themeKey) {
   const theme = COLOR_THEMES[themeKey] || null;
   activeTheme = theme;
-  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = isReducedOrLite();
   if (!theme || !canvas) {
     enabled = false;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -186,7 +205,7 @@ export function setLiveTheme(themeKey) {
   canvas.style.display = 'block';
   enabled = true;
   drawFrame();
-  if (reduced) {
+  if (reduced || document.hidden) {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     return;
   }

@@ -9,6 +9,7 @@
 // =========================================================================
 
 import { playSoftChime } from './widgets_gridpeek.js';
+import { createFocusBlockerUI } from './focus_blocker_ui.js';
 
 const DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -17,7 +18,7 @@ const FOCUS_PRESETS = [15, 25, 45, 60];
 const BREAK_PRESETS = [5, 10, 15, 20];
 
 const CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></svg>';
-const TARGET_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/></svg>';
+const TARGET_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V4A1.5 1.5 0 0 1 4 2.5h1.5"/><path d="M10.5 2.5H12A1.5 1.5 0 0 1 13.5 4v1.5"/><path d="M13.5 10.5V12a1.5 1.5 0 0 1-1.5 1.5h-1.5"/><path d="M5.5 13.5H4A1.5 1.5 0 0 1 2.5 12v-1.5"/><circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r=".7" fill="currentColor" stroke="none"/></svg>';
 const DEL_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>';
 
@@ -53,10 +54,22 @@ export function createZenMode(api) {
   let pomoSec = 25 * 60;
   let pomoRunning = false;
   let pomoInterval = null;
+  let pomoEndAt = 0;
   let editingTimer = false;
 
   // Session tasks state
   let tasks = [];
+
+  // Focus Site Blocker UI instance
+  const siteBlocker = createFocusBlockerUI(api);
+  function notifyBlockerTimer() {
+    siteBlocker.onTimerStateChange({
+      running: pomoRunning,
+      mode: timerMode,
+      remainingSec: pomoSec,
+      totalSec: getActiveDurationMin() * 60,
+    });
+  }
 
   function getActiveDurationMin() {
     return timerMode === 'break' ? breakMin : focusMin;
@@ -146,10 +159,31 @@ export function createZenMode(api) {
 
   function stopPomoInterval() {
     pomoRunning = false;
+    pomoEndAt = 0;
     if (pomoInterval) {
       clearInterval(pomoInterval);
       pomoInterval = null;
     }
+  }
+
+  function startPomoInterval() {
+    if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+    if (document.hidden || !pomoRunning) return;
+    pomoInterval = setInterval(() => {
+      if (document.hidden) return;
+      pomoSec = pomoEndAt > 0
+        ? Math.max(0, Math.ceil((pomoEndAt - Date.now()) / 1000))
+        : Math.max(0, pomoSec - 1);
+      if (pomoSec > 0) {
+        renderTimer();
+      } else {
+        stopPomoInterval();
+        renderTimer();
+        notifyBlockerTimer();
+        playSoftChime();
+        api.toast(timerMode === 'break' ? 'Перерыв завершён' : 'Фокус-сессия завершена');
+      }
+    }, 1000);
   }
 
   function renderTimer() {
@@ -234,6 +268,7 @@ export function createZenMode(api) {
         pomoSec = raw * 60;
         saveTimerPrefs();
         renderTimer();
+        notifyBlockerTimer();
         pulseTimerDisplay();
       } else {
         renderTimer();
@@ -379,6 +414,7 @@ export function createZenMode(api) {
       </div>`;
     document.body.appendChild(el);
     stageEl = el;
+    siteBlocker.mount(el.querySelector('.zen-center'));
 
     el.querySelector('.zen-exit').addEventListener('click', () => setActive(false));
     el.querySelector('.zen-cmdk').addEventListener('click', () => api.openCommandPalette());
@@ -438,23 +474,16 @@ export function createZenMode(api) {
     // Start / Pause
     el.querySelector('.zen-pomo-toggle').addEventListener('click', () => {
       if (pomoRunning) {
+        if (pomoEndAt > 0) pomoSec = Math.max(0, Math.ceil((pomoEndAt - Date.now()) / 1000));
         stopPomoInterval();
       } else {
         if (pomoSec <= 0) pomoSec = getActiveDurationMin() * 60;
         pomoRunning = true;
-        pomoInterval = setInterval(() => {
-          if (pomoSec > 0) {
-            pomoSec -= 1;
-            renderTimer();
-          } else {
-            stopPomoInterval();
-            renderTimer();
-            playSoftChime();
-            api.toast(timerMode === 'break' ? 'Перерыв завершён' : 'Фокус-сессия завершена');
-          }
-        }, 1000);
+        pomoEndAt = Date.now() + pomoSec * 1000;
+        startPomoInterval();
       }
       renderTimer();
+      notifyBlockerTimer();
     });
 
     // Reset
@@ -462,6 +491,7 @@ export function createZenMode(api) {
       stopPomoInterval();
       pomoSec = getActiveDurationMin() * 60;
       renderTimer();
+      notifyBlockerTimer();
       pulseTimerDisplay();
     });
 
@@ -478,6 +508,31 @@ export function createZenMode(api) {
     stageEl.querySelector('.zen-date').textContent = `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`;
   }
 
+  const onZenVisChange = () => {
+    if (!active) return;
+    if (document.hidden) {
+      if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+      if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
+    } else {
+      updateClock();
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(updateClock, 5000);
+      if (pomoRunning) {
+        pomoSec = pomoEndAt > 0 ? Math.max(0, Math.ceil((pomoEndAt - Date.now()) / 1000)) : pomoSec;
+        if (pomoSec <= 0) {
+          stopPomoInterval();
+          renderTimer();
+          notifyBlockerTimer();
+          playSoftChime();
+          api.toast(timerMode === 'break' ? 'Перерыв завершён' : 'Фокус-сессия завершена');
+        } else {
+          renderTimer();
+          startPomoInterval();
+        }
+      }
+    }
+  };
+
   function setActive(next) {
     const val = Boolean(next);
     if (val === active) return;
@@ -489,12 +544,16 @@ export function createZenMode(api) {
       renderTimer();
       renderTasks();
       updateClock();
+      siteBlocker.sync();
       document.body.classList.add('is-zen');
+      document.addEventListener('visibilitychange', onZenVisChange);
       if (tickTimer) clearInterval(tickTimer);
-      tickTimer = setInterval(updateClock, 5000);
+      if (!document.hidden) tickTimer = setInterval(updateClock, 5000);
     } else {
       document.body.classList.remove('is-zen');
+      document.removeEventListener('visibilitychange', onZenVisChange);
       if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+      if (pomoInterval) { clearInterval(pomoInterval); pomoInterval = null; }
     }
   }
 
