@@ -2833,6 +2833,11 @@ html[data-theme="gta6"] #board .card.calc .calc-key {
 #board .card.snippets .snip-wrap:not(.snip-expanded) .snip-add-btn {
   width: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
   height: calc(34px * var(--content-scale, 1) * var(--user-control-scale, 1));
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 #board .card.snippets .snip-icon-btn {
   width: calc(24px * var(--content-scale, 1) * var(--user-control-scale, 1));
